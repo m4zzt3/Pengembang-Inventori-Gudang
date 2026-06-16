@@ -89,6 +89,7 @@
             showLogin: false,
             currentPage: 'dashboard',
             sidebarOpen: false, // Ditambahkan untuk mobile
+            showScrollTop: false, // Tombol scroll ke atas di inventori
             initialDataLoaded: false,
 
             loginData: { username: '', password: '', currentUsername: '', role: 'user', aksesMenu: [] },
@@ -433,7 +434,24 @@
                 } catch (e) {
                     console.warn('localStorage is blocked:', e);
                 }
+
+                // Setup scroll listener untuk tombol "Ke Atas" di halaman inventori
+                const self = this;
+                const contentArea = document.querySelector('.flex-1.overflow-y-auto');
+                if (contentArea) {
+                    contentArea.addEventListener('scroll', () => {
+                        self.showScrollTop = contentArea.scrollTop > 200;
+                    }, { passive: true });
+                }
+
                 this.fetchData();
+            },
+
+            scrollToTopInventori() {
+                const contentArea = document.querySelector('.flex-1.overflow-y-auto');
+                if (contentArea) {
+                    contentArea.scrollTo({ top: 0, behavior: 'smooth' });
+                }
             },
 
             toggleDarkMode() {
