@@ -3062,7 +3062,7 @@
 
         <!-- === ADMIN NAV (only when logged in) === -->
         <!-- Dashboard Admin -->
-        <button x-show="isLoggedIn" @click="currentPage = 'dashboard'"
+        <button x-show="isLoggedIn" @click="currentPage = 'dashboard'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'dashboard' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-chart-pie text-lg"></i>
@@ -3070,7 +3070,7 @@
         </button>
 
         <!-- Inventori Obat Admin -->
-        <button x-show="isLoggedIn" @click="currentPage = 'admin-inventori'"
+        <button x-show="isLoggedIn" @click="currentPage = 'admin-inventori'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'admin-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-boxes text-lg"></i>
@@ -3078,7 +3078,7 @@
         </button>
 
         <!-- Stok Masuk Admin -->
-        <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-masuk'"
+        <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-masuk'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'admin-stok-masuk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-arrow-down text-lg"></i>
@@ -3086,7 +3086,7 @@
         </button>
 
         <!-- Stok Keluar Admin -->
-        <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-keluar'"
+        <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-keluar'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'admin-stok-keluar' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-arrow-up text-lg"></i>
@@ -3104,7 +3104,7 @@
 
         <!-- === PUBLIC NAV (only when NOT logged in) === -->
         <!-- Dashboard Publik -->
-        <button x-show="!isLoggedIn" @click="currentPage = 'dashboard'"
+        <button x-show="!isLoggedIn" @click="currentPage = 'dashboard'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'dashboard' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-chart-pie text-lg"></i>
@@ -3112,7 +3112,7 @@
         </button>
 
         <!-- Inventori & Permintaan Publik -->
-        <button x-show="!isLoggedIn" @click="currentPage = 'public-inventori'"
+        <button x-show="!isLoggedIn" @click="currentPage = 'public-inventori'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'public-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-capsules text-lg"></i>
@@ -3120,7 +3120,7 @@
         </button>
 
         <!-- SBBK Publik -->
-        <button x-show="!isLoggedIn" @click="currentPage = 'public-sbbk'"
+        <button x-show="!isLoggedIn" @click="currentPage = 'public-sbbk'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'public-sbbk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-receipt text-lg"></i>
