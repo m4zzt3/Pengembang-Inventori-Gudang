@@ -29,7 +29,7 @@
     <?!= include('Stylesheet'); ?>
 </head>
 
-<body x-data="appData()" x-init="initApp()" class="flex h-screen overflow-hidden text-gray-800 relative w-full">
+<body x-data="appData()" x-init="initApp()" class="flex h-screen h-[100dvh] overflow-hidden text-gray-800 relative w-full">
     <script>
         // Data awal di-inject dari server (Optimization)
         window.serverInitialData = <?!= serverData ?>;
