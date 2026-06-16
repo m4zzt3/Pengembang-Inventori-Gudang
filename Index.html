@@ -224,8 +224,8 @@
     <main class="flex-1 flex flex-col min-w-0 overflow-hidden h-full"
         :class="isDarkMode ? 'bg-slate-900' : 'bg-gradient-to-br from-slate-50 via-gray-50 to-blue-50/30'">
         <!-- Header -->
-        <header class="shadow-sm border-b py-4 px-4 sm:px-6 flex justify-between items-center z-10 shrink-0"
-            :class="isDarkMode ? 'bg-slate-800/95 border-slate-700' : 'bg-white/95 border-gray-100/80'">
+        <header class="floating-header py-3 px-4 sm:px-6 flex justify-between items-center shrink-0"
+            :class="isDarkMode ? 'floating-header-dark' : 'floating-header-light'">
             <div class="flex items-center space-x-4">
                 <button @click="sidebarOpen = !sidebarOpen"
                     class="md:hidden p-2.5 rounded-xl transition active:scale-90 transform-gpu"
