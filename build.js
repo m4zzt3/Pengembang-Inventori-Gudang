@@ -34,26 +34,58 @@ function downloadFile(url, dest) {
 async function main() {
     console.log('Starting build process...');
 
-    // 1. Setup App Logo
-    const localLogoPath = path.join(srcDir, 'logo.png');
+    // 1. Setup App Logo & Favicon
+    const localLogo192 = path.join(srcDir, 'logo-192.png');
+    const localLogo512 = path.join(srcDir, 'logo-512.png');
+    const localFavicon = path.join(srcDir, 'favicon.png');
+    const localLogo = path.join(srcDir, 'logo.png');
     const logoUrl = 'https://cdn-icons-png.flaticon.com/512/754/754877.png';
+
     const logo512Path = path.join(distDir, 'logo-512.png');
     const logo192Path = path.join(distDir, 'logo-192.png');
+    const faviconPath = path.join(distDir, 'favicon.png');
 
     try {
-        if (fs.existsSync(localLogoPath)) {
-            console.log('Found local logo.png, copying to PWA icons...');
-            fs.copyFileSync(localLogoPath, logo512Path);
-            fs.copyFileSync(localLogoPath, logo192Path);
-            console.log('App icons saved successfully from local logo.png.');
-        } else {
-            console.log('Local logo.png not found. Downloading app icons from fallback URL...');
+        // Handle logo-192.png
+        if (fs.existsSync(localLogo192)) {
+            console.log('Copying local logo-192.png to dist...');
+            fs.copyFileSync(localLogo192, logo192Path);
+        } else if (fs.existsSync(localLogo)) {
+            console.log('Copying local logo.png to logo-192.png...');
+            fs.copyFileSync(localLogo, logo192Path);
+        }
+
+        // Handle logo-512.png
+        if (fs.existsSync(localLogo512)) {
+            console.log('Copying local logo-512.png to dist...');
+            fs.copyFileSync(localLogo512, logo512Path);
+        } else if (fs.existsSync(localLogo)) {
+            console.log('Copying local logo.png to logo-512.png...');
+            fs.copyFileSync(localLogo, logo512Path);
+        }
+
+        // Handle favicon.png
+        if (fs.existsSync(localFavicon)) {
+            console.log('Copying local favicon.png to dist...');
+            fs.copyFileSync(localFavicon, faviconPath);
+        } else if (fs.existsSync(localLogo)) {
+            console.log('Copying local logo.png to favicon.png...');
+            fs.copyFileSync(localLogo, faviconPath);
+        }
+
+        // If files are missing, run fallback download
+        if (!fs.existsSync(logo192Path) || !fs.existsSync(logo512Path)) {
+            console.log('PWA icons missing. Downloading from fallback URL...');
             await downloadFile(logoUrl, logo512Path);
             fs.copyFileSync(logo512Path, logo192Path);
-            console.log('App icons downloaded and saved successfully.');
         }
+        if (!fs.existsSync(faviconPath)) {
+            fs.copyFileSync(logo192Path, faviconPath);
+        }
+
+        console.log('PWA icons and favicon setup completed successfully.');
     } catch (err) {
-        console.error('Failed to set up PWA icons:', err.message);
+        console.error('Failed to set up PWA icons and favicon:', err.message);
     }
 
     // 2. Copy manifest.json and sw.js to dist
