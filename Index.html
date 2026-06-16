@@ -1519,7 +1519,7 @@
 
     <!-- Modal Form User Admin -->
     <div x-show="modalUser.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center backdrop-blur-sm p-4"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-md shadow-2xl relative flex flex-col max-h-[90vh]">
             <div
@@ -1593,7 +1593,7 @@
 
     <!-- Modal Menu Sidebar -->
     <div x-show="modalMenu.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center backdrop-blur-sm p-4"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
         style="display: none;">
         <div
             class="bg-white rounded-xl w-full max-w-4xl shadow-2xl relative flex flex-col max-h-[95vh] md:max-h-[90vh]">
@@ -1698,7 +1698,7 @@
 
     <!-- Modal Informasi Dashboard -->
     <div x-show="modalInfo.show"
-        class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center modal-backdrop p-4"
+        class="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center modal-backdrop p-4"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200"
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" style="display: none;">
@@ -1744,7 +1744,7 @@
 
     <!-- Modal Kartu Stok -->
     <div x-show="modalKartuStok.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center backdrop-blur-sm p-4"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[90vh]">
             <div class="px-6 py-4 border-b bg-gray-50 flex justify-between items-center rounded-t-xl shrink-0">
@@ -1811,7 +1811,7 @@
 
     <!-- Modal Riwayat Masuk (Riwayat Penuh) -->
     <div x-show="modalRiwayatMasuk.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center backdrop-blur-sm p-4"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[90vh]">
             <div class="px-6 py-4 border-b bg-gray-50 flex justify-between items-center rounded-t-xl shrink-0">
@@ -1918,7 +1918,7 @@
 
     <!-- Modal Detail Stok (Masuk/Keluar) -->
     <div x-show="modalDetailStok.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center backdrop-blur-sm p-4"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-4xl shadow-2xl relative flex flex-col max-h-[90vh]">
             <div class="px-6 py-4 border-b bg-gray-50 flex justify-between items-center rounded-t-xl shrink-0">
@@ -2030,7 +2030,7 @@
     </div>
 
     <!-- Modal Login -->
-    <div x-show="showLogin" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center modal-backdrop"
+    <div x-show="showLogin" class="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center modal-backdrop"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200"
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" style="display: none;">
@@ -2078,7 +2078,7 @@
 
     <!-- Modal Form Obat -->
     <div x-show="modalObat.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-start justify-center backdrop-blur-sm overflow-y-auto py-10"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-start justify-center backdrop-blur-sm overflow-y-auto py-10"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-4xl shadow-2xl relative">
             <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
@@ -2221,7 +2221,7 @@
 
     <!-- Modal Validasi Permintaan -->
     <div x-show="modalValidasi.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center backdrop-blur-sm p-4"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[90vh]">
             <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center shrink-0">
@@ -2342,7 +2342,7 @@
 
     <!-- Modal Stok Masuk (Multi-Item) -->
     <div x-show="modalStok.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 overflow-y-auto flex items-start justify-center backdrop-blur-sm py-10"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] overflow-y-auto flex items-start justify-center backdrop-blur-sm py-10"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-6xl shadow-2xl relative my-auto">
             <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
@@ -2509,7 +2509,7 @@
 
     <!-- Modal Stok Keluar (Multi-Item) -->
     <div x-show="modalStokKeluar.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 overflow-y-auto flex items-start justify-center backdrop-blur-sm py-10"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] overflow-y-auto flex items-start justify-center backdrop-blur-sm py-10"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-6xl shadow-2xl relative my-auto">
             <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
@@ -2955,7 +2955,7 @@
 
     <!-- Modal Keranjang Permintaan -->
     <div x-show="isCartModalOpen"
-        class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center modal-backdrop p-4"
+        class="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center modal-backdrop p-4"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200"
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" style="display: none;">
