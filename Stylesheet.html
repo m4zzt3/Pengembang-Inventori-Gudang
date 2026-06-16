@@ -375,31 +375,43 @@
 
     /* ===== FLOATING NAVBAR ===== */
     .floating-header {
+        /* Desktop: sticky inside flex-col */
         position: sticky;
         top: 0;
         z-index: 50;
         transition: box-shadow 0.3s ease, background-color 0.3s ease;
     }
 
+    /* Mobile: fixed so Chrome cannot scroll it away */
+    @media (max-width: 767px) {
+        .floating-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 60;
+        }
+    }
+
     .floating-header-light {
-        background: rgba(255, 255, 255, 0.85);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border-bottom: 1px solid rgba(226, 232, 240, 0.6);
-        box-shadow: 0 1px 20px -4px rgba(0, 0, 0, 0.08), 0 1px 4px -1px rgba(0, 0, 0, 0.05);
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+        box-shadow: 0 2px 24px -4px rgba(0, 0, 0, 0.10), 0 1px 4px -1px rgba(0, 0, 0, 0.06);
     }
 
     .floating-header-dark {
-        background: rgba(30, 41, 59, 0.88);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border-bottom: 1px solid rgba(51, 65, 85, 0.7);
-        box-shadow: 0 1px 20px -4px rgba(0, 0, 0, 0.3), 0 1px 4px -1px rgba(0, 0, 0, 0.2);
+        background: rgba(30, 41, 59, 0.92);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border-bottom: 1px solid rgba(51, 65, 85, 0.8);
+        box-shadow: 0 2px 24px -4px rgba(0, 0, 0, 0.35), 0 1px 4px -1px rgba(0, 0, 0, 0.25);
     }
 
     /* Override dark mode shadow removal for floating header */
     html.dark .floating-header {
-        box-shadow: 0 1px 20px -4px rgba(0, 0, 0, 0.3), 0 1px 4px -1px rgba(0, 0, 0, 0.2) !important;
+        box-shadow: 0 2px 24px -4px rgba(0, 0, 0, 0.35), 0 1px 4px -1px rgba(0, 0, 0, 0.25) !important;
     }
     /* ============================= */
 
