@@ -260,12 +260,13 @@
         </header>
 
         <!-- Pages Content -->
-        <div class="flex-1 overflow-y-auto p-6 pb-24 md:pb-6">
+        <div class="flex-1 overflow-hidden relative">
 
             <!-- Dashboard Page (Informasi) -->
             <div x-show="currentPage === 'dashboard'" x-cloak x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                class="max-w-5xl mx-auto">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6">
+                <div class="max-w-5xl mx-auto">
 
                 <div class="flex justify-between items-center mb-6">
                     <div class="flex items-center space-x-2 text-gray-600 font-bold uppercase tracking-widest text-xs">
@@ -394,12 +395,14 @@
                         <p class="text-sm text-gray-400 mt-1">Pengumuman baru akan muncul di sini.</p>
                     </div>
                 </div>
+                </div>
             </div>
 
             <!-- Public Inventory Catalog Page -->
             <div x-show="currentPage === 'public-inventori'" x-cloak
                 x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1"
-                x-transition:enter-end="opacity-100 translate-y-0" class="max-w-6xl mx-auto">
+                x-transition:enter-end="opacity-100 translate-y-0" class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6">
+                <div class="max-w-6xl mx-auto">
 
                 <!-- Header & Filters -->
                 <div class="bg-white/95 rounded-2xl p-6 mb-8 shadow-sm border border-gray-100/80">
@@ -524,12 +527,14 @@
                     <h3 class="text-xl font-extrabold text-gray-700 mb-2">Obat Tidak Ditemukan</h3>
                     <p class="text-gray-400 text-sm">Coba gunakan kata kunci lain atau ubah filter Anda.</p>
                 </div>
+                </div>
             </div>
 
             <!-- Public SBBK Page -->
             <div x-show="currentPage === 'public-sbbk'" x-cloak x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                class="max-w-6xl mx-auto" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-6xl mx-auto">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -638,12 +643,13 @@
                         </div>
                     </div>
                 </div>
+                </div>
             </div>
 
             <!-- Custom Menu Detail Page (Grid of Links) -->
             <div x-show="currentPage.startsWith('custom-')" x-cloak
                 x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1"
-                x-transition:enter-end="opacity-100 translate-y-0" style="display: none;">
+                x-transition:enter-end="opacity-100 translate-y-0" class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="activeCustomMenu">
                     <div class="max-w-6xl mx-auto">
                         <div class="bg-white/95 rounded-3xl p-8 mb-8 shadow-sm border border-gray-100/80 text-center">
@@ -677,7 +683,7 @@
             <!-- Admin: Daftar Permintaan -->
             <div x-show="currentPage === 'admin-permintaan'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white">
@@ -766,7 +772,7 @@
             <!-- Admin: Inventori Obat -->
             <div x-show="currentPage === 'admin-inventori'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div class="border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white overflow-x-auto">
                         <div class="p-4 flex justify-between items-center min-w-max gap-2">
@@ -1042,7 +1048,7 @@
             <!-- Admin: Stok Masuk -->
             <div x-show="currentPage === 'admin-stok-masuk'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -1165,7 +1171,7 @@
             <!-- Admin: Stok Keluar -->
             <div x-show="currentPage === 'admin-stok-keluar'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -1299,7 +1305,8 @@
             <!-- Admin: Pengaturan Menu -->
             <div x-show="currentPage === 'admin-menus'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                style="display: none;" class="max-w-4xl">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-4xl">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                     <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
                         <h3 class="text-lg font-extrabold text-gray-800">Pengaturan Menu Sidebar</h3>
@@ -1380,12 +1387,14 @@
                         </table>
                     </div>
                 </div>
+                </div>
             </div>
 
             <!-- Admin: Manajemen User -->
             <div x-show="currentPage === 'admin-users'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                style="display: none;" class="max-w-5xl">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-5xl">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                     <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
                         <div>
@@ -1464,6 +1473,7 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
                 </div>
             </div>
 

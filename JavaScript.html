@@ -436,21 +436,32 @@
                 }
 
                 // Setup scroll listener untuk tombol "Ke Atas" di halaman inventori
+                // Setiap halaman sekarang punya scroll container sendiri (absolute inset-0 overflow-y-auto)
                 const self = this;
-                const contentArea = document.querySelector('.flex-1.overflow-y-auto');
-                if (contentArea) {
-                    contentArea.addEventListener('scroll', () => {
-                        self.showScrollTop = contentArea.scrollTop > 200;
-                    }, { passive: true });
+                const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
+                if (mainWrapper) {
+                    mainWrapper.addEventListener('scroll', (e) => {
+                        if (e.target && e.target.classList.contains('overflow-y-auto')) {
+                            if (self.currentPage === 'admin-inventori') {
+                                self.showScrollTop = e.target.scrollTop > 200;
+                            }
+                        }
+                    }, { passive: true, capture: true });
                 }
 
                 this.fetchData();
             },
 
             scrollToTopInventori() {
-                const contentArea = document.querySelector('.flex-1.overflow-y-auto');
-                if (contentArea) {
-                    contentArea.scrollTo({ top: 0, behavior: 'smooth' });
+                // Cari scroll container aktif (halaman admin-inventori)
+                const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
+                if (mainWrapper) {
+                    const activeScroller = Array.from(mainWrapper.children).find(el => 
+                        el.style.display !== 'none' && el.classList.contains('overflow-y-auto')
+                    );
+                    if (activeScroller) {
+                        activeScroller.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
                 }
             },
 
