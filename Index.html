@@ -258,7 +258,7 @@
         <div class="flex-1 overflow-y-auto p-6">
 
             <!-- Dashboard Page (Informasi) -->
-            <div x-show="currentPage === 'dashboard'" x-cloak class="max-w-5xl mx-auto">
+            <div x-show="currentPage === 'dashboard'" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="max-w-5xl mx-auto">
 
                 <div class="flex justify-between items-center mb-6">
                     <div class="flex items-center space-x-2 text-gray-600 font-bold uppercase tracking-widest text-xs">
@@ -390,7 +390,7 @@
             </div>
 
             <!-- Public Inventory Catalog Page -->
-            <div x-show="currentPage === 'public-inventori'" x-cloak class="max-w-6xl mx-auto">
+            <div x-show="currentPage === 'public-inventori'" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="max-w-6xl mx-auto">
 
                 <!-- Header & Filters -->
                 <div class="bg-white/95 rounded-2xl p-6 mb-8 shadow-sm border border-gray-100/80">
@@ -518,7 +518,7 @@
             </div>
 
             <!-- Public SBBK Page -->
-            <div x-show="currentPage === 'public-sbbk'" x-cloak class="max-w-6xl mx-auto" style="display: none;">
+            <div x-show="currentPage === 'public-sbbk'" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="max-w-6xl mx-auto" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -589,7 +589,7 @@
             </div>
 
             <!-- Custom Menu Detail Page (Grid of Links) -->
-            <div x-show="currentPage.startsWith('custom-')" x-cloak style="display: none;">
+            <div x-show="currentPage.startsWith('custom-')" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;">
                 <template x-if="activeCustomMenu">
                     <div class="max-w-6xl mx-auto">
                         <div class="bg-white/95 rounded-3xl p-8 mb-8 shadow-sm border border-gray-100/80 text-center">
@@ -621,7 +621,7 @@
             </div>
 
             <!-- Admin: Daftar Permintaan -->
-            <div x-show="currentPage === 'admin-permintaan'" style="display: none;">
+            <div x-show="currentPage === 'admin-permintaan'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white">
@@ -708,7 +708,7 @@
             </div>
 
             <!-- Admin: Inventori Obat -->
-            <div x-show="currentPage === 'admin-inventori'" style="display: none;">
+            <div x-show="currentPage === 'admin-inventori'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div class="border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white overflow-x-auto">
                         <div class="p-4 flex justify-between items-center min-w-max gap-2">
@@ -884,7 +884,7 @@
             </div>
 
             <!-- Admin: Stok Masuk -->
-            <div x-show="currentPage === 'admin-stok-masuk'" style="display: none;">
+            <div x-show="currentPage === 'admin-stok-masuk'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -964,7 +964,7 @@
             </div>
 
             <!-- Admin: Stok Keluar -->
-            <div x-show="currentPage === 'admin-stok-keluar'" style="display: none;">
+            <div x-show="currentPage === 'admin-stok-keluar'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -1055,7 +1055,7 @@
             </div>
 
             <!-- Admin: Pengaturan Menu -->
-            <div x-show="currentPage === 'admin-menus'" style="display: none;" class="max-w-4xl">
+            <div x-show="currentPage === 'admin-menus'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;" class="max-w-4xl">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                     <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
                         <h3 class="text-lg font-extrabold text-gray-800">Pengaturan Menu Sidebar</h3>
@@ -1139,7 +1139,7 @@
             </div>
 
             <!-- Admin: Manajemen User -->
-            <div x-show="currentPage === 'admin-users'" style="display: none;" class="max-w-5xl">
+            <div x-show="currentPage === 'admin-users'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="display: none;" class="max-w-5xl">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                     <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
                         <div>
@@ -1288,9 +1288,11 @@
             <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
                 <button @click="modalUser.show = false"
                     class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
-                <button @click="simpanUserAction()"
-                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center shadow-sm">
-                    <i class="fas fa-save mr-2"></i> Simpan
+                <button @click="simpanUserAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center shadow-sm transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
                 </button>
             </div>
         </div>
@@ -1391,9 +1393,11 @@
                 <p class="text-xs text-gray-500 flex items-center"><i
                         class="fas fa-info-circle mr-1.5 text-blue-500"></i> Disimpan otomatis ke struktur JSON navigasi
                     system.</p>
-                <button @click="simpanMenuAction()"
+                <button @click="simpanMenuAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
                     class="w-full sm:w-auto px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium shadow-md flex justify-center items-center transition hover:shadow-lg active:scale-95 transform-gpu">
-                    <i class="fas fa-save mr-2"></i> Simpan Struktur
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan Struktur'"></span>
                 </button>
             </div>
         </div>
@@ -1435,9 +1439,11 @@
             <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl flex justify-end space-x-3">
                 <button @click="modalInfo.show = false"
                     class="px-5 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 font-medium transition active:scale-95 transform-gpu">Batal</button>
-                <button @click="simpanInfoAction()"
+                <button @click="simpanInfoAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
                     class="btn-ripple px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 font-semibold flex items-center shadow-lg shadow-blue-500/20 transition active:scale-95 transform-gpu">
-                    <i class="fas fa-paper-plane mr-2"></i> Publish
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+                    <span x-text="isLoading ? 'Publishing...' : 'Publish'"></span>
                 </button>
             </div>
         </div>
@@ -1884,8 +1890,12 @@
             <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
                 <button @click="modalObat.show = false"
                     class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
-                <button @click="simpanObatAction()"
-                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium">Simpan</button>
+                <button @click="simpanObatAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center transition">
+                    <i class="fas mr-1.5" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
+                </button>
             </div>
         </div>
     </div>
@@ -2001,9 +2011,11 @@
             <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3 shrink-0">
                 <button @click="modalValidasi.show = false"
                     class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
-                <button @click="simpanValidasiAction()"
-                    class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-medium flex items-center">
-                    <i class="fas fa-check-double mr-2"></i> Konfirmasi Validasi
+                <button @click="simpanValidasiAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-medium flex items-center transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-check-double'"></i>
+                    <span x-text="isLoading ? 'Memproses...' : 'Konfirmasi Validasi'"></span>
                 </button>
             </div>
         </div>
@@ -2166,9 +2178,12 @@
             <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
                 <button @click="modalStok.show = false"
                     class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
-                <button @click="simpanStokMasukAction()"
-                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center"><i
-                        class="fas fa-save mr-2"></i> Simpan Stok</button>
+                <button @click="simpanStokMasukAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan Stok'"></span>
+                </button>
             </div>
         </div>
     </div>
@@ -2335,9 +2350,12 @@
             <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
                 <button @click="modalStokKeluar.show = false"
                     class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
-                <button @click="simpanStokKeluarAction()"
-                    class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 font-medium flex items-center"><i
-                        class="fas fa-minus-circle mr-2"></i> Potong Stok</button>
+                <button @click="simpanStokKeluarAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 font-medium flex items-center transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-minus-circle'"></i>
+                    <span x-text="isLoading ? 'Memotong...' : 'Potong Stok'"></span>
+                </button>
             </div>
         </div>
     </div>

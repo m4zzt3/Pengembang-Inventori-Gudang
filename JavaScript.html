@@ -413,6 +413,17 @@
                         this.informasiList = JSON.parse(cachedInfo);
                     }
 
+                    // Load cached all data so it appears immediately
+                    const cachedAllData = localStorage.getItem('GUDANG_ALL_DATA');
+                    if (cachedAllData) {
+                        try {
+                            this.processFetchedData(JSON.parse(cachedAllData));
+                            this.initialDataLoaded = true;
+                        } catch (e) {
+                            console.error('Failed to parse cached all data', e);
+                        }
+                    }
+
                     // Gunakan data yang di-inject dari server jika ada
                     if (window.serverInitialData && Object.keys(window.serverInitialData).length > 0) {
                         console.log("Loading with injected server data...");
@@ -607,6 +618,10 @@
                     this.usersList = Array.isArray(resData.usersList) ? resData.usersList : [];
                 }
 
+                // Cache all data locally for instant loading on Vercel
+                try {
+                    localStorage.setItem('GUDANG_ALL_DATA', JSON.stringify(resData));
+                } catch (e) { /* ignore if blocked */ }
             },
 
             // Auth

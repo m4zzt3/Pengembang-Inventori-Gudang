@@ -5,6 +5,11 @@
         display: none !important;
     }
 
+    /* Disable double-tap zoom to eliminate mobile click delay */
+    a, button, select, input, textarea, [role="button"] {
+        touch-action: manipulation;
+    }
+
     /* Optimize hidden page rendering */
     [x-show]:not([style*="display: none"]) {
         content-visibility: visible;
