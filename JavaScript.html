@@ -49,36 +49,32 @@
                     .withSuccessHandler(resolve)
                     .withFailureHandler(reject)[funcName](...args);
             } else {
-                const webAppUrl = localStorage.getItem('GUDANG_API_URL') || 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
-                if (webAppUrl) {
-                    fetch(webAppUrl, {
-                        method: 'POST',
-                        mode: 'cors',
-                        headers: {
-                            'Content-Type': 'text/plain;charset=utf-8'
-                        },
-                        body: JSON.stringify({ action: funcName, args: args })
-                    })
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error('Network response was not ok: ' + response.statusText);
-                        }
-                        return response.json();
-                    })
-                    .then(data => {
-                        if (data && data.success === false && data.message) {
-                            reject(new Error(data.message));
-                        } else {
-                            resolve(data);
-                        }
-                    })
-                    .catch(err => {
-                        console.error('API Error: ', err);
-                        reject(err);
-                    });
-                } else {
-                    api[funcName](...args).then(resolve).catch(reject);
-                }
+                const webAppUrl = 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
+                fetch(webAppUrl, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify({ action: funcName, args: args })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok: ' + response.statusText);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data && data.success === false && data.message) {
+                        reject(new Error(data.message));
+                    } else {
+                        resolve(data);
+                    }
+                })
+                .catch(err => {
+                    console.error('API Error: ', err);
+                    reject(err);
+                });
             }
         });
     }
@@ -96,37 +92,6 @@
             initialDataLoaded: false,
 
             loginData: { username: '', password: '', currentUsername: '', role: 'user', aksesMenu: [] },
-            
-            showApiSettings: false,
-            gudangApiUrl: localStorage.getItem('GUDANG_API_URL') || '',
-            isVercel: window.location.hostname !== 'script.google.com' && window.location.hostname !== 'script.googleusercontent.com',
-
-            saveApiUrl() {
-                if (this.gudangApiUrl) {
-                    let cleanUrl = this.gudangApiUrl.trim();
-                    localStorage.setItem('GUDANG_API_URL', cleanUrl);
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'API Terhubung',
-                        text: 'URL API Apps Script berhasil disimpan. Aplikasi akan memuat ulang data.',
-                        confirmButtonColor: '#2563eb'
-                    }).then(() => {
-                        this.showApiSettings = false;
-                        this.fetchData();
-                    });
-                } else {
-                    localStorage.removeItem('GUDANG_API_URL');
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'Mode Tiruan/Mock',
-                        text: 'URL API dikosongkan. Aplikasi berjalan dalam mode simulasi offline.',
-                        confirmButtonColor: '#2563eb'
-                    }).then(() => {
-                        this.showApiSettings = false;
-                        this.fetchData();
-                    });
-                }
-            },
 
             // Daftar opsi akses granular (Halaman & Aksi Khusus)
             aksesOptions: [

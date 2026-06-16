@@ -31,57 +31,32 @@
                         .withSuccessHandler(resolve)
                         .withFailureHandler(reject)[method](...args);
                 } else {
-                    const webAppUrl = localStorage.getItem('GUDANG_API_URL') || 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
-                    if (webAppUrl) {
-                        fetch(webAppUrl, {
-                            method: 'POST',
-                            mode: 'cors',
-                            headers: {
-                                'Content-Type': 'text/plain;charset=utf-8'
-                            },
-                            body: JSON.stringify({ action: method, args: args })
-                        })
-                        .then(response => {
-                            if (!response.ok) {
-                                throw new Error('Network response was not ok: ' + response.statusText);
-                            }
-                            return response.json();
-                        })
-                        .then(data => {
-                            if (data && data.success === false && data.message) {
-                                reject(new Error(data.message));
-                            } else {
-                                resolve(data);
-                            }
-                        })
-                        .catch(err => {
-                            console.error('API Error: ', err);
-                            reject(err);
-                        });
-                    } else {
-                        // Fallback to simulation/mock data if no API URL configured
-                        console.warn(`[SIMULATION] Calling ${method}`);
-                        setTimeout(() => {
-                            if (method === 'getAllDataApotek') {
-                                resolve({
-                                    success: true,
-                                    obat: [
-                                        { id: 'O1', nama_obat: 'PARACETAMOL 500 MG', satuan: 'TABLET', stok: 120, stok_minimal: 10 },
-                                        { id: 'O2', nama_obat: 'AMOXICILLIN 500 MG', satuan: 'KAPLET', stok: 8, stok_minimal: 10 },
-                                        { id: 'O3', nama_obat: 'ANTASIDA DOEN', satuan: 'TABLET', stok: 45, stok_minimal: 10 }
-                                    ],
-                                    resep: [],
-                                    masuk: [],
-                                    wilayah: [{ id: 'W-1', nama_wilayah: 'WILAYAH DALAM' }, { id: 'W-2', nama_wilayah: 'WILAYAH LUAR' }],
-                                    aturan: [{ id: 'A-1', teks_aturan: '3 X 1 SEHARI' }, { id: 'A-2', teks_aturan: '2 X 1 SEHARI' }]
-                                });
-                            } else if (method === 'doLogin') {
-                                resolve({ success: true, role: 'apotek', username: 'apotek_test', nama: 'Apotek Simulasi' });
-                            } else {
-                                resolve({ success: true });
-                            }
-                        }, 500);
-                    }
+                    const webAppUrl = 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
+                    fetch(webAppUrl, {
+                        method: 'POST',
+                        mode: 'cors',
+                        headers: {
+                            'Content-Type': 'text/plain;charset=utf-8'
+                        },
+                        body: JSON.stringify({ action: method, args: args })
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok: ' + response.statusText);
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data && data.success === false && data.message) {
+                            reject(new Error(data.message));
+                        } else {
+                            resolve(data);
+                        }
+                    })
+                    .catch(err => {
+                        console.error('API Error: ', err);
+                        reject(err);
+                    });
                 }
             });
         };
