@@ -548,7 +548,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="hidden md:block overflow-x-auto">
                         <table class="w-full min-w-[700px] text-left text-sm text-gray-600">
                             <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
                                 <tr>
@@ -595,6 +595,47 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <!-- Mobile Card Layout for SBBK (block md:hidden) -->
+                    <div class="block md:hidden p-4 space-y-4 bg-gray-50/50 dark:bg-slate-900/30 border-t border-gray-100 dark:border-slate-800">
+                        <template x-for="(group, gIndex) in filteredGroupedStokKeluar" :key="gIndex">
+                            <div @click="openModalDetailStok('Detail SBBK', group.obatList, group)"
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-150 dark:border-slate-700/80 shadow-sm flex flex-col gap-3 active:scale-[0.98] transition cursor-pointer hover:border-blue-400 dark:hover:border-blue-500">
+                                <!-- Top Row: Date & Destination/Unit -->
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500">Tanggal</span>
+                                        <div class="text-sm font-bold text-gray-800 dark:text-slate-200" x-text="group.tanggal"></div>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500">Tujuan / Unit</span>
+                                        <div class="text-sm font-extrabold text-blue-600 dark:text-blue-400 uppercase" x-text="group.unitTujuan || '-'"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Bottom Row: Totals & Click to View Detail -->
+                                <div class="flex justify-between items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700/50 mt-1">
+                                    <div class="flex space-x-3 text-xs">
+                                        <div>
+                                            <span class="text-[9px] text-gray-400 dark:text-slate-500 block uppercase font-bold">Jenis</span>
+                                            <span class="font-extrabold text-red-600 dark:text-red-400" x-text="group.obatList.length + ' Macam'"></span>
+                                        </div>
+                                        <div class="border-l border-gray-200 dark:border-slate-700 pl-3">
+                                            <span class="text-[9px] text-gray-400 dark:text-slate-500 block uppercase font-bold">Total Qty</span>
+                                            <span class="font-extrabold text-gray-700 dark:text-slate-300" x-text="group.totalItems + ' Pcs'"></span>
+                                        </div>
+                                    </div>
+                                    <span class="text-[10px] font-bold text-blue-500 flex items-center gap-1">
+                                        Detail <i class="fas fa-chevron-right text-[8px]"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="filteredGroupedStokKeluar.length === 0" class="text-center py-12 text-sm text-gray-400 dark:text-slate-500">
+                            <i class="fas fa-receipt text-3xl mb-3 text-gray-300 dark:text-slate-700 block"></i>
+                            Tidak ada data SBBK ditemukan.
+                        </div>
                     </div>
                 </div>
             </div>
