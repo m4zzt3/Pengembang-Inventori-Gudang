@@ -2012,7 +2012,7 @@
                 this.modalDetailStok.title = title;
                 this.modalDetailStok.items = sortedItems;
                 this.modalDetailStok.currentGroup = group;
-                this.modalDetailStok.isKeluar = title.includes('Keluar');
+                this.modalDetailStok.isKeluar = title.includes('Keluar') || title.includes('SBBK');
                 this.modalDetailStok.show = true;
             },
             openModalStokMasuk() {
