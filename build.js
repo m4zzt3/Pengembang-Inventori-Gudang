@@ -34,19 +34,26 @@ function downloadFile(url, dest) {
 async function main() {
     console.log('Starting build process...');
 
-    // 1. Download App Logo if they do not exist
+    // 1. Setup App Logo
+    const localLogoPath = path.join(srcDir, 'logo.png');
     const logoUrl = 'https://cdn-icons-png.flaticon.com/512/754/754877.png';
     const logo512Path = path.join(distDir, 'logo-512.png');
     const logo192Path = path.join(distDir, 'logo-192.png');
 
     try {
-        console.log('Downloading app icons...');
-        await downloadFile(logoUrl, logo512Path);
-        // Copy the same image for 192 size
-        fs.copyFileSync(logo512Path, logo192Path);
-        console.log('App icons saved successfully.');
+        if (fs.existsSync(localLogoPath)) {
+            console.log('Found local logo.png, copying to PWA icons...');
+            fs.copyFileSync(localLogoPath, logo512Path);
+            fs.copyFileSync(localLogoPath, logo192Path);
+            console.log('App icons saved successfully from local logo.png.');
+        } else {
+            console.log('Local logo.png not found. Downloading app icons from fallback URL...');
+            await downloadFile(logoUrl, logo512Path);
+            fs.copyFileSync(logo512Path, logo192Path);
+            console.log('App icons downloaded and saved successfully.');
+        }
     } catch (err) {
-        console.error('Failed to download PWA icons:', err.message);
+        console.error('Failed to set up PWA icons:', err.message);
     }
 
     // 2. Copy manifest.json and sw.js to dist
