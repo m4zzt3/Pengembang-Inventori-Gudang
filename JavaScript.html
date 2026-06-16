@@ -504,6 +504,67 @@
                 }
             },
 
+            handleFastScrollTouch(e) {
+                e.preventDefault();
+                const touchY = e.touches[0].clientY;
+                this.performFastScroll(touchY);
+            },
+
+            handleFastScrollMouse(e) {
+                e.preventDefault();
+                const performScroll = (moveEvent) => {
+                    const clientY = moveEvent.clientY || (moveEvent.touches && moveEvent.touches[0].clientY);
+                    this.performFastScroll(clientY);
+                };
+                const stopScroll = () => {
+                    window.removeEventListener('mousemove', performScroll);
+                    window.removeEventListener('mouseup', stopScroll);
+                };
+                window.addEventListener('mousemove', performScroll);
+                window.addEventListener('mouseup', stopScroll);
+                this.performFastScroll(e.clientY);
+            },
+
+            performFastScroll(clientY) {
+                const track = document.getElementById('mobile-fast-scrollbar');
+                if (!track) return;
+                const rect = track.getBoundingClientRect();
+                const percentage = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+                
+                const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
+                if (mainWrapper) {
+                    const activeScroller = Array.from(mainWrapper.children).find(el => 
+                        el.style.display !== 'none' && el.classList.contains('overflow-y-auto')
+                    );
+                    if (activeScroller) {
+                        activeScroller.scrollTop = percentage * (activeScroller.scrollHeight - activeScroller.clientHeight);
+                        this.updateThumbPosition(activeScroller);
+                    }
+                }
+            },
+
+            updateThumbPosition(scroller) {
+                const thumb = document.getElementById('fast-scroll-thumb');
+                const track = document.getElementById('mobile-fast-scrollbar');
+                const container = document.getElementById('mobile-fast-scrollbar-container');
+                if (!thumb || !track || !container) return;
+                
+                const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+                if (maxScroll <= 0) {
+                    container.style.display = 'none';
+                    return;
+                } else {
+                    container.style.display = '';
+                }
+                
+                const percentage = scroller.scrollTop / maxScroll;
+                const trackHeight = track.clientHeight;
+                const thumbHeight = thumb.clientHeight;
+                
+                const topPos = percentage * (trackHeight - thumbHeight);
+                thumb.style.top = `${topPos}px`;
+            },
+
             toggleDarkMode() {
                 this.isDarkMode = !this.isDarkMode;
                 if (this.isDarkMode) {
