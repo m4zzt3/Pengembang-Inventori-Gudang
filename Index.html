@@ -224,8 +224,8 @@
     <main class="flex-1 flex flex-col min-w-0 overflow-hidden h-full"
         :class="isDarkMode ? 'bg-slate-900' : 'bg-gradient-to-br from-slate-50 via-gray-50 to-blue-50/30'">
         <!-- Header -->
-        <header class="floating-header py-3 px-4 sm:px-6 flex justify-between items-center shrink-0"
-            :class="isDarkMode ? 'floating-header-dark' : 'floating-header-light'">
+        <header class="shadow-sm border-b py-3 px-4 sm:px-6 flex justify-between items-center z-10 shrink-0"
+            :class="isDarkMode ? 'bg-slate-800/95 border-slate-700' : 'bg-white/95 border-gray-100/80'">
             <div class="flex items-center space-x-4">
                 <button @click="sidebarOpen = !sidebarOpen"
                     class="md:hidden p-2.5 rounded-xl transition active:scale-90 transform-gpu"
@@ -258,9 +258,6 @@
                 </div>
             </div>
         </header>
-
-        <!-- Mobile Header Spacer (compensates for fixed header on mobile) -->
-        <div class="md:hidden shrink-0" style="height: 60px;"></div>
 
         <!-- Pages Content -->
         <div class="flex-1 overflow-hidden relative">
@@ -3101,6 +3098,55 @@
     </div>
 
     <?!= include('JavaScript'); ?>
+
+    <!-- ===== FLOATING MOBILE BOTTOM NAV ===== -->
+    <nav class="md:hidden mobile-bottom-nav"
+        :class="isDarkMode ? 'mobile-nav-dark' : 'mobile-nav-light'">
+
+        <!-- Dashboard -->
+        <button @click="currentPage = 'dashboard'"
+            class="mobile-nav-item"
+            :class="currentPage === 'dashboard' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-chart-pie text-lg"></i>
+            <span>Dashboard</span>
+        </button>
+
+        <!-- Inventori -->
+        <button @click="currentPage = 'public-inventori'"
+            class="mobile-nav-item"
+            :class="currentPage === 'public-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-capsules text-lg"></i>
+            <span>Inventori</span>
+        </button>
+
+        <!-- SBBK -->
+        <button @click="currentPage = 'public-sbbk'"
+            class="mobile-nav-item"
+            :class="currentPage === 'public-sbbk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-receipt text-lg"></i>
+            <span>SBBK</span>
+        </button>
+
+        <!-- Admin Menu (only when logged in) -->
+        <button x-show="isLoggedIn" @click="sidebarOpen = !sidebarOpen"
+            class="mobile-nav-item"
+            :class="sidebarOpen ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-sliders-h text-lg"></i>
+            <span>Admin</span>
+        </button>
+
+        <!-- Login (only when NOT logged in) -->
+        <button x-show="!isLoggedIn" @click="showLogin = true"
+            class="mobile-nav-item mobile-nav-login">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md">
+                <i class="fas fa-sign-in-alt text-white text-sm"></i>
+            </div>
+            <span class="text-blue-600 font-bold">Login</span>
+        </button>
+
+    </nav>
+    <!-- ========================================== -->
+
 </body>
 
 </html>
