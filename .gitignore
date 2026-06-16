@@ -1,0 +1,13 @@
+# Node dependencies
+node_modules/
+
+# Local build outputs
+dist/
+
+# IDE and temporary files
+.vscode/
+.idea/
+.gemini/
+.antigravityignore
+Thumbs.db
+.DS_Store

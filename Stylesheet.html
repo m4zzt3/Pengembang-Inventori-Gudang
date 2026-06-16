@@ -1,0 +1,951 @@
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    /* Optimize hidden page rendering */
+    [x-show]:not([style*="display: none"]) {
+        content-visibility: visible;
+    }
+
+    /* Removed wildcard transition - causes lag on page switch */
+    .transition-colors {
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.15s ease;
+    }
+
+    body {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 50%, #f0fdf4 100%);
+        min-height: 100vh;
+    }
+
+    /* Scroll performance optimizations */
+    .overflow-y-auto {
+        will-change: scroll-position;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+
+    .sidebar-active {
+        background: linear-gradient(90deg, #e0f2fe 0%, #f0f9ff 100%);
+        color: #0284c7;
+        font-weight: 600;
+        border-right: 3px solid #0284c7;
+        position: relative;
+    }
+
+    .sidebar-active::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 4px;
+        height: 60%;
+        background: #0284c7;
+        border-radius: 0 4px 4px 0;
+    }
+
+    aside {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    aside::-webkit-scrollbar,
+    aside .overflow-y-auto::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+    }
+
+    aside .overflow-y-auto {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    /* Animations */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes fadeInDown {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes fadeInScale {
+        from {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    @keyframes slideInRight {
+        from {
+            opacity: 0;
+            transform: translateX(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    @keyframes shimmer {
+        0% {
+            background-position: -200% 0;
+        }
+
+        100% {
+            background-position: 200% 0;
+        }
+    }
+
+    @keyframes pulse-soft {
+
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.7;
+        }
+    }
+
+    @keyframes float {
+
+        0%,
+        100% {
+            transform: translateY(0px);
+        }
+
+        50% {
+            transform: translateY(-4px);
+        }
+    }
+
+    @keyframes ripple {
+        0% {
+            transform: scale(0);
+            opacity: 0.5;
+        }
+
+        100% {
+            transform: scale(4);
+            opacity: 0;
+        }
+    }
+
+    @keyframes bounceIn {
+        0% {
+            transform: scale(0.3);
+            opacity: 0;
+        }
+
+        50% {
+            transform: scale(1.05);
+        }
+
+        70% {
+            transform: scale(0.9);
+        }
+
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    @keyframes countUp {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in-up {
+        animation: fadeInUp 0.4s ease-out forwards;
+    }
+
+    .animate-fade-in-down {
+        animation: fadeInDown 0.3s ease-out forwards;
+    }
+
+    .animate-fade-in-scale {
+        animation: fadeInScale 0.3s ease-out forwards;
+    }
+
+    .animate-slide-in-right {
+        animation: slideInRight 0.4s ease-out forwards;
+    }
+
+    .animate-bounce-in {
+        animation: bounceIn 0.5s ease-out forwards;
+    }
+
+    .animate-count-up {
+        animation: countUp 0.5s ease-out forwards;
+    }
+
+    .stagger-1 {
+        animation-delay: 0.05s;
+        opacity: 0;
+    }
+
+    .stagger-2 {
+        animation-delay: 0.1s;
+        opacity: 0;
+    }
+
+    .stagger-3 {
+        animation-delay: 0.15s;
+        opacity: 0;
+    }
+
+    .stagger-4 {
+        animation-delay: 0.2s;
+        opacity: 0;
+    }
+
+    .stagger-5 {
+        animation-delay: 0.25s;
+        opacity: 0;
+    }
+
+    .stagger-6 {
+        animation-delay: 0.3s;
+        opacity: 0;
+    }
+
+    /* Glassmorphism */
+    .glass {
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    /* Card hover effects */
+    .card-hover {
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .card-hover:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Button ripple effect */
+    .btn-ripple {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .btn-ripple::after {
+        content: '';
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+        background-image: radial-gradient(circle, rgba(255, 255, 255, 0.3) 10%, transparent 10.01%);
+        background-repeat: no-repeat;
+        background-position: 50%;
+        transform: scale(10, 10);
+        opacity: 0;
+        transition: transform 0.4s, opacity 0.8s;
+    }
+
+    .btn-ripple:active::after {
+        transform: scale(0, 0);
+        opacity: 0.3;
+        transition: 0s;
+    }
+
+    /* Gradient text */
+    .gradient-text {
+        background: linear-gradient(135deg, #0284c7, #7c3aed);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    /* Skeleton loading */
+    .skeleton {
+        background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+        background-size: 200% 100%;
+        animation: shimmer 1.5s infinite;
+        border-radius: 8px;
+    }
+
+    /* Indeterminate Progress Bar for Loader */
+    @keyframes progress-loading {
+        0% {
+            left: -40%;
+            width: 40%;
+        }
+
+        50% {
+            left: 20%;
+            width: 60%;
+        }
+
+        100% {
+            left: 100%;
+            width: 40%;
+        }
+    }
+
+    .progress-bar-shimmer {
+        position: relative;
+    }
+
+    .progress-bar-shimmer::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -40%;
+        width: 40%;
+        background: linear-gradient(90deg, #3b82f6, #6366f1);
+        border-radius: 999px;
+        animation: progress-loading 1.6s infinite cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Floating action button */
+    .fab-pulse {
+        animation: float 3s ease-in-out infinite;
+    }
+
+    /* Modal backdrop */
+    .modal-backdrop {
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Stat card gradient borders */
+    .stat-card {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        border-radius: 999px;
+    }
+
+    .stat-card-blue::before {
+        background: linear-gradient(90deg, #3b82f6, #06b6d4);
+    }
+
+    .stat-card-green::before {
+        background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    .stat-card-yellow::before {
+        background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+
+    .stat-card-indigo::before {
+        background: linear-gradient(90deg, #6366f1, #8b5cf6);
+    }
+
+    .stat-card-teal::before {
+        background: linear-gradient(90deg, #14b8a6, #2dd4bf);
+    }
+
+    .stat-card-red::before {
+        background: linear-gradient(90deg, #ef4444, #f87171);
+    }
+
+    /* Sidebar menu item hover */
+    .menu-item {
+        position: relative;
+        transition: padding-left 0.15s ease, background-color 0.15s ease;
+    }
+
+    .menu-item:hover {
+        padding-left: 1rem;
+    }
+
+    /* Table row animation */
+    .table-row-animate:hover {
+        background-color: #f8fafc;
+    }
+
+    /* Input focus animation */
+    input:focus,
+    select:focus,
+    textarea:focus {
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    /* Badge pulse */
+    .badge-pulse {
+        animation: pulse-soft 2s ease-in-out infinite;
+    }
+
+    /* Print Styles */
+    @media print {
+        body * {
+            visibility: hidden;
+        }
+
+        #print-section,
+        #print-section *,
+        #print-rekap-sbbk,
+        #print-rekap-sbbk * {
+            visibility: visible;
+        }
+
+        #print-section,
+        #print-rekap-sbbk {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+        }
+    }
+
+    /* Dark Mode Styles */
+    html.dark body {
+        background: #0f172a !important;
+        color: #f8fafc;
+    }
+
+    /* Force dark background on main content area */
+    html.dark main {
+        background: #0f172a !important;
+    }
+
+    /* Sidebar dark */
+    html.dark aside {
+        background-color: #1e293b !important;
+        border-color: #334155 !important;
+    }
+
+    /* Header dark */
+    html.dark header {
+        background-color: #1e293b !important;
+        border-color: #334155 !important;
+    }
+
+    html.dark .bg-white,
+    html.dark [class*="bg-white"] {
+        background-color: #1e293b !important;
+    }
+
+    html.dark .bg-gray-50,
+    html.dark [class*="bg-gray-50"] {
+        background-color: #0f172a !important;
+    }
+
+    html.dark .bg-gray-100 {
+        background-color: #1e293b !important;
+    }
+
+    html.dark .bg-gray-200 {
+        background-color: #334155 !important;
+    }
+
+    html.dark .bg-gray-800 {
+        background-color: #0f172a !important;
+    }
+
+    /* Text colors */
+    html.dark .text-gray-800 {
+        color: #f1f5f9 !important;
+    }
+
+    html.dark .text-gray-700 {
+        color: #e2e8f0 !important;
+    }
+
+    html.dark .text-gray-600 {
+        color: #cbd5e1 !important;
+    }
+
+    html.dark .text-gray-500 {
+        color: #94a3b8 !important;
+    }
+
+    html.dark .text-gray-400 {
+        color: #64748b !important;
+    }
+
+    /* Border colors */
+    html.dark .border-gray-100,
+    html.dark [class*="border-gray-100"] {
+        border-color: #334155 !important;
+    }
+
+    html.dark .border-gray-200,
+    html.dark [class*="border-gray-200"] {
+        border-color: #334155 !important;
+    }
+
+    html.dark .border-gray-300 {
+        border-color: #475569 !important;
+    }
+
+    html.dark .border-b,
+    html.dark .border-t,
+    html.dark .border-l,
+    html.dark .border-r,
+    html.dark .border {
+        border-color: #334155;
+    }
+
+    html.dark .border-white {
+        border-color: #1e293b !important;
+    }
+
+    /* Sidebar active state */
+    html.dark .sidebar-active {
+        background: linear-gradient(90deg, rgba(37, 99, 235, 0.2) 0%, rgba(30, 41, 59, 0.5) 100%) !important;
+        color: #60a5fa !important;
+        border-right: 3px solid #60a5fa !important;
+    }
+
+    html.dark .sidebar-active::before {
+        background: #60a5fa !important;
+    }
+
+    /* Menu item hover in dark */
+    html.dark .menu-item:hover {
+        background-color: rgba(51, 65, 85, 0.5) !important;
+    }
+
+    /* Blue shades */
+    html.dark .bg-blue-50,
+    html.dark [class*="bg-blue-50"] {
+        background-color: rgba(30, 58, 138, 0.3) !important;
+    }
+
+    html.dark .bg-blue-100 {
+        background-color: rgba(30, 58, 138, 0.5) !important;
+    }
+
+    html.dark .text-blue-500 {
+        color: #60a5fa !important;
+    }
+
+    html.dark .text-blue-600 {
+        color: #60a5fa !important;
+    }
+
+    html.dark .text-blue-800 {
+        color: #93c5fd !important;
+    }
+
+    /* Red shades */
+    html.dark .bg-red-50,
+    html.dark [class*="bg-red-50"] {
+        background-color: rgba(69, 10, 10, 0.4) !important;
+    }
+
+    html.dark .bg-red-100 {
+        background-color: rgba(127, 29, 29, 0.4) !important;
+    }
+
+    html.dark .text-red-500 {
+        color: #f87171 !important;
+    }
+
+    html.dark .text-red-600 {
+        color: #f87171 !important;
+    }
+
+    html.dark .text-red-800 {
+        color: #fca5a5 !important;
+    }
+
+    /* Green shades */
+    html.dark .bg-green-50,
+    html.dark [class*="bg-green-50"] {
+        background-color: rgba(5, 46, 22, 0.4) !important;
+    }
+
+    html.dark .bg-green-100 {
+        background-color: rgba(20, 83, 45, 0.4) !important;
+    }
+
+    html.dark .text-green-600 {
+        color: #4ade80 !important;
+    }
+
+    html.dark .text-green-700 {
+        color: #4ade80 !important;
+    }
+
+    html.dark .text-green-800 {
+        color: #86efac !important;
+    }
+
+    /* Purple shades */
+    html.dark .bg-purple-50,
+    html.dark [class*="bg-purple-50"] {
+        background-color: rgba(46, 16, 101, 0.3) !important;
+    }
+
+    html.dark .bg-purple-100 {
+        background-color: rgba(76, 29, 149, 0.4) !important;
+    }
+
+    html.dark .text-purple-700 {
+        color: #c084fc !important;
+    }
+
+    html.dark .text-purple-800 {
+        color: #e9d5ff !important;
+    }
+
+    /* Yellow/Amber shades */
+    html.dark .bg-yellow-50 {
+        background-color: rgba(66, 32, 6, 0.4) !important;
+    }
+
+    html.dark .bg-yellow-100 {
+        background-color: rgba(113, 63, 18, 0.4) !important;
+    }
+
+    html.dark .text-yellow-600 {
+        color: #facc15 !important;
+    }
+
+    html.dark .text-yellow-800 {
+        color: #fef08a !important;
+    }
+
+    html.dark .bg-amber-50 {
+        background-color: rgba(69, 26, 3, 0.4) !important;
+    }
+
+    html.dark .bg-amber-100 {
+        background-color: rgba(120, 53, 15, 0.4) !important;
+    }
+
+    html.dark .text-amber-500 {
+        color: #fbbf24 !important;
+    }
+
+    html.dark .text-amber-600 {
+        color: #fbbf24 !important;
+    }
+
+    /* Indigo shades */
+    html.dark .text-indigo-600 {
+        color: #818cf8 !important;
+    }
+
+    html.dark [class*="bg-indigo-50"] {
+        background-color: rgba(49, 46, 129, 0.3) !important;
+    }
+
+    /* Teal shades */
+    html.dark .text-teal-600 {
+        color: #2dd4bf !important;
+    }
+
+    html.dark [class*="bg-teal-50"] {
+        background-color: rgba(13, 74, 67, 0.3) !important;
+    }
+
+    /* Hover states */
+    html.dark .hover\:bg-gray-50:hover,
+    html.dark [class*="hover:bg-gray-50"]:hover {
+        background-color: #1e293b !important;
+    }
+
+    html.dark .hover\:bg-gray-100:hover {
+        background-color: #334155 !important;
+    }
+
+    html.dark .hover\:bg-blue-50:hover,
+    html.dark [class*="hover:bg-blue-50"]:hover {
+        background-color: rgba(30, 58, 138, 0.3) !important;
+    }
+
+    html.dark .hover\:bg-blue-100:hover {
+        background-color: rgba(30, 58, 138, 0.5) !important;
+    }
+
+    /* Form elements */
+    html.dark input,
+    html.dark textarea,
+    html.dark select {
+        background-color: #0f172a !important;
+        color: #f1f5f9 !important;
+        border-color: #475569 !important;
+    }
+
+    html.dark input:focus,
+    html.dark textarea:focus,
+    html.dark select:focus {
+        border-color: #60a5fa !important;
+        box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15) !important;
+    }
+
+    html.dark ::placeholder {
+        color: #64748b !important;
+    }
+
+    /* Table */
+    html.dark th {
+        background-color: #0f172a !important;
+        color: #e2e8f0 !important;
+        border-color: #334155 !important;
+    }
+
+    html.dark td {
+        border-color: #1e293b !important;
+    }
+
+    html.dark tr:hover td {
+        background-color: rgba(30, 41, 59, 0.5) !important;
+    }
+
+    html.dark tbody tr {
+        border-color: #1e293b !important;
+    }
+
+    /* Shadows - remove and replace with borders */
+    html.dark .shadow-sm,
+    html.dark .shadow-md,
+    html.dark .shadow-lg,
+    html.dark .shadow-2xl,
+    html.dark .shadow-xl,
+    html.dark [class*="shadow-"] {
+        box-shadow: none !important;
+    }
+
+    /* Cards and containers in dark mode get subtle border */
+    html.dark .rounded-2xl,
+    html.dark .rounded-xl {
+        border-color: #334155 !important;
+    }
+
+    /* Glassmorphism / backdrop elements */
+    html.dark .glass,
+    html.dark [class*="backdrop-blur"] {
+        background: rgba(30, 41, 59, 0.95) !important;
+        border-color: #334155 !important;
+    }
+
+    /* Gradient backgrounds override */
+    html.dark [class*="bg-gradient-to"] {
+        background: #1e293b !important;
+    }
+
+    /* But keep gradient buttons intact */
+    html.dark button[class*="bg-gradient-to"],
+    html.dark a[class*="bg-gradient-to"] {
+        background: linear-gradient(to right, #2563eb, #4f46e5) !important;
+    }
+
+    html.dark .btn-ripple[class*="from-blue"] {
+        background: linear-gradient(to right, #2563eb, #4f46e5) !important;
+    }
+
+    html.dark .btn-ripple[class*="from-red"] {
+        background: linear-gradient(to right, #dc2626, #be123c) !important;
+    }
+
+    /* Stat card gradient borders still visible */
+    html.dark .stat-card::before {
+        opacity: 0.8;
+    }
+
+    /* Card hover in dark */
+    html.dark .card-hover:hover {
+        border-color: #475569 !important;
+        background-color: #1e293b !important;
+    }
+
+    /* Gradient text in dark */
+    html.dark .gradient-text {
+        background: linear-gradient(135deg, #60a5fa, #a78bfa);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    /* Modal backdrop */
+    html.dark .modal-backdrop {
+        background: rgba(0, 0, 0, 0.8) !important;
+    }
+
+    /* Scrollbar dark */
+    html.dark ::-webkit-scrollbar-track {
+        background: #0f172a;
+    }
+
+    html.dark ::-webkit-scrollbar-thumb {
+        background: #475569;
+    }
+
+    html.dark ::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+    }
+
+    /* Sidebar logo gradient - keep it */
+    html.dark aside .w-11 {
+        background: linear-gradient(135deg, #3b82f6, #6366f1) !important;
+    }
+
+    /* Fix specific gradient from/to classes on non-button elements */
+    html.dark .from-gray-50,
+    html.dark .from-slate-50,
+    html.dark [class*="from-slate-50"],
+    html.dark [class*="from-gray-50"] {
+        --tw-gradient-from: #0f172a !important;
+    }
+
+    html.dark .to-blue-50,
+    html.dark [class*="to-blue-50"] {
+        --tw-gradient-to: #0f172a !important;
+    }
+
+    /* Fix the main content gradient background */
+    html.dark .bg-gradient-to-br {
+        background: #0f172a !important;
+    }
+
+    /* Fix filter bar and section headers */
+    html.dark [class*="from-gray-50"][class*="to-white"] {
+        background: #1e293b !important;
+    }
+
+    /* Specific overrides for border-l-4 colored borders */
+    html.dark .border-l-blue-500,
+    html.dark [class*="border-l-blue"] {
+        border-left-color: #3b82f6 !important;
+    }
+
+    /* Fix the stat card icon containers */
+    html.dark [class*="from-blue-50"][class*="to-blue-100"] {
+        background: rgba(30, 58, 138, 0.3) !important;
+    }
+
+    html.dark [class*="from-green-50"][class*="to-green-100"] {
+        background: rgba(5, 46, 22, 0.4) !important;
+    }
+
+    html.dark [class*="from-yellow-50"][class*="to-yellow-100"] {
+        background: rgba(66, 32, 6, 0.4) !important;
+    }
+
+    html.dark [class*="from-indigo-50"][class*="to-indigo-100"] {
+        background: rgba(49, 46, 129, 0.3) !important;
+    }
+
+    html.dark [class*="from-teal-50"][class*="to-teal-100"] {
+        background: rgba(13, 74, 67, 0.3) !important;
+    }
+
+    html.dark [class*="from-red-50"][class*="to-red-100"] {
+        background: rgba(69, 10, 10, 0.4) !important;
+    }
+
+    /* Fix login/logout sidebar buttons */
+    html.dark [class*="from-blue-50"][class*="to-indigo-50"] {
+        background: rgba(30, 58, 138, 0.2) !important;
+        border-color: #334155 !important;
+    }
+
+    html.dark [class*="from-red-50"][class*="to-pink-50"] {
+        background: rgba(69, 10, 10, 0.2) !important;
+        border-color: #334155 !important;
+    }
+
+    /* Fix filter tabs background */
+    html.dark [class*="bg-gray-100"][class*="rounded-xl"] {
+        background-color: #0f172a !important;
+        border-color: #334155 !important;
+    }
+
+    /* Emerald shades for print button */
+    html.dark [class*="bg-emerald-50"] {
+        background-color: rgba(6, 78, 59, 0.3) !important;
+    }
+
+    html.dark [class*="text-emerald-500"] {
+        color: #34d399 !important;
+    }
+
+    /* Orange shades for edit button */
+    html.dark [class*="bg-orange-50"] {
+        background-color: rgba(124, 45, 18, 0.3) !important;
+    }
+
+    html.dark [class*="text-orange-500"] {
+        color: #fb923c !important;
+    }
+
+    /* Fix the SBBK page title hidden in dark */
+    html.dark .font-extrabold {
+        color: #f1f5f9 !important;
+    }
+
+    /* Fix border-dashed in dark */
+    html.dark [class*="border-dashed"] {
+        border-color: #475569 !important;
+    }
+
+    /* Fix the cart modal header gradient */
+    html.dark [class*="from-blue-50"][class*="to-indigo-50"]:not(button) {
+        background: rgba(30, 58, 138, 0.15) !important;
+    }
+</style>

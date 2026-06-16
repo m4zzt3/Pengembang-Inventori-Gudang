@@ -1,0 +1,2396 @@
+<!-- Application Logic -->
+<script>
+    // Gunakan google.script.run jika berjalan di Apps Script, jika di lokal gunakan mock mock
+    const api = typeof google !== 'undefined' && google.script ? google.script.run : {
+        getAllData: (isAdmin) => new Promise(res => setTimeout(() => {
+            const data = {
+                obatList: [{ "ID": "O1", "Nama Obat": "Paracetamol 500mg", "Satuan": "Tablet", "Stok": "150", "Keterangan Obat": "" }],
+                customMenus: [{ "ID": "M1", "Nama": "LPLPO 2023", "Icon": "fas fa-file-excel", "Link": "#" }],
+                informasiList: [{ "ID Info": "I1", "Tanggal": "17 Feb 2026", "Judul": "SBBK Gudang Obat Sudah di Upload", "Isi": "Silahkan ke Menu dan pilih SBBK" }],
+                stokKeluarList: [
+                    { "ID Keluar": "SK1", "Tanggal": "18/04/2026", "Unit/Tujuan": "Puskesmas A", "Nama Obat": "Paracetamol 500mg", "Jumlah": "10", "Satuan": "Tablet", "Sumber Dana": "APBD" },
+                    { "ID Keluar": "SK2", "Tanggal": "18/04/2026", "Unit/Tujuan": "Puskesmas A", "Nama Obat": "Amoxicillin 500mg", "Jumlah": "5", "Satuan": "Kapsul", "Sumber Dana": "JKN" }
+                ]
+            };
+            if (isAdmin) {
+                data.permintaanList = [];
+                data.stokMasukList = [];
+                data.usersList = [{ "Username": "admin", "Nama Lengkap": "Administrator", "Role": "admin" }];
+            }
+            res(data);
+        }, 500)),
+        getObatList: () => new Promise(res => setTimeout(() => res([{ "ID": "O1", "Nama Obat": "Paracetamol 500mg", "Satuan": "Tablet", "Stok": "150", "Keterangan Obat": "" }]), 500)),
+        getPermintaanList: () => new Promise(res => setTimeout(() => res([]), 500)),
+        getCustomMenus: () => new Promise(res => setTimeout(() => res([{ "ID": "M1", "Nama": "LPLPO 2023", "Icon": "fas fa-file-excel", "Link": "#" }]), 500)),
+        getInformasiList: () => new Promise(res => setTimeout(() => res([{ "ID Info": "I1", "Tanggal": "17 Feb 2026", "Judul": "SBBK Gudang Obat Sudah di Upload", "Isi": "Silahkan ke Menu dan pilih SBBK" }]), 500)),
+        submitPermintaan: (u, d) => new Promise(res => setTimeout(() => res({ success: true, message: "Ok" }), 500)),
+        doLogin: (u, p) => new Promise(res => setTimeout(() => res({ success: (u === 'admin' && (p === 'supermen97' || p === 'admin123')), message: "Result", token: "tok", role: 'admin', username: 'admin' }), 500)),
+        saveObat: (d) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+        deleteObat: (i) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+        selesaikanPermintaan: (i) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+        saveInformasi: (d) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+        deleteInformasi: (i) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+        updateStokKeluar: (d) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Update OK" }), 500)),
+        updateStokMasuk: (d) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Update OK" }), 500)),
+        saveUser: (reqUser, data) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock User Disimpan" }), 500)),
+        deleteUser: (user, req) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+    };
+
+    // Helper untuk mendeteksi lingkungan Vercel/Lokal
+    const isVercelEnv = () => {
+        return window.location.hostname !== 'script.google.com' && window.location.hostname !== 'script.googleusercontent.com';
+    };
+
+    // Helper untuk Promise pembungkus google.script.run
+    function runApi(funcName, ...args) {
+        return new Promise((resolve, reject) => {
+            if (typeof google !== 'undefined' && google.script) {
+                google.script.run
+                    .withSuccessHandler(resolve)
+                    .withFailureHandler(reject)[funcName](...args);
+            } else {
+                const webAppUrl = localStorage.getItem('GUDANG_API_URL') || 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
+                if (webAppUrl) {
+                    fetch(webAppUrl, {
+                        method: 'POST',
+                        mode: 'cors',
+                        headers: {
+                            'Content-Type': 'text/plain;charset=utf-8'
+                        },
+                        body: JSON.stringify({ action: funcName, args: args })
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok: ' + response.statusText);
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data && data.success === false && data.message) {
+                            reject(new Error(data.message));
+                        } else {
+                            resolve(data);
+                        }
+                    })
+                    .catch(err => {
+                        console.error('API Error: ', err);
+                        reject(err);
+                    });
+                } else {
+                    api[funcName](...args).then(resolve).catch(reject);
+                }
+            }
+        });
+    }
+
+    // Data State Utama
+    function appData() {
+        return {
+            _dataUpdateToken: 0,
+            isDarkMode: false,
+            isLoggedIn: false,
+            isLoading: false,
+            showLogin: false,
+            currentPage: 'dashboard',
+            sidebarOpen: false, // Ditambahkan untuk mobile
+            initialDataLoaded: false,
+
+            loginData: { username: '', password: '', currentUsername: '', role: 'user', aksesMenu: [] },
+            
+            showApiSettings: false,
+            gudangApiUrl: localStorage.getItem('GUDANG_API_URL') || '',
+            isVercel: window.location.hostname !== 'script.google.com' && window.location.hostname !== 'script.googleusercontent.com',
+
+            saveApiUrl() {
+                if (this.gudangApiUrl) {
+                    let cleanUrl = this.gudangApiUrl.trim();
+                    localStorage.setItem('GUDANG_API_URL', cleanUrl);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'API Terhubung',
+                        text: 'URL API Apps Script berhasil disimpan. Aplikasi akan memuat ulang data.',
+                        confirmButtonColor: '#2563eb'
+                    }).then(() => {
+                        this.showApiSettings = false;
+                        this.fetchData();
+                    });
+                } else {
+                    localStorage.removeItem('GUDANG_API_URL');
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Mode Tiruan/Mock',
+                        text: 'URL API dikosongkan. Aplikasi berjalan dalam mode simulasi offline.',
+                        confirmButtonColor: '#2563eb'
+                    }).then(() => {
+                        this.showApiSettings = false;
+                        this.fetchData();
+                    });
+                }
+            },
+
+            // Daftar opsi akses granular (Halaman & Aksi Khusus)
+            aksesOptions: [
+                { id: 'page_inventori', label: 'Halaman Inventori Obat' },
+                { id: 'action_tambah_obat', label: 'Tombol Tambah/Edit Obat' },
+                { id: 'page_stok_masuk', label: 'Halaman Stok Masuk' },
+                { id: 'action_tambah_masuk', label: 'Tombol Tambah Stok Masuk' },
+                { id: 'page_stok_keluar', label: 'Halaman Stok Keluar' },
+                { id: 'action_tambah_keluar', label: 'Tombol Tambah Stok Keluar' },
+                { id: 'page_permintaan', label: 'Halaman Daftar Permintaan' },
+                { id: 'action_validasi_permintaan', label: 'Tombol Validasi & Cetak SBBK' }
+            ],
+
+            hasAccess(kodeAkses) {
+                if (!this.isLoggedIn) return false;
+                if (this.loginData.role === 'admin') return true;
+                if (Array.isArray(this.loginData.aksesMenu)) {
+                    return this.loginData.aksesMenu.includes(kodeAkses);
+                }
+                return false;
+            },
+
+            inventoriObat: [],
+            permintaanList: [],
+            stokMasukList: [],
+            groupedStokMasuk: [], // Added for grouped display
+            stokKeluarList: [],
+            groupedStokKeluar: [], // Added for grouped display
+            customMenus: [],
+            informasiList: [],
+            usersList: [], // Data User Admin
+            activeCustomMenu: null,
+
+            searchObat: '',
+            filterStokObat: 'semua',
+            searchPublicObat: '',
+            filterPublicStatus: 'semua',
+            searchPermintaan: '',
+            searchStokMasuk: '',
+            searchStokKeluar: '',
+            searchUser: '', // Search filter user
+            filterBulanInventori: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), // Default current month YYYY-MM
+            filterSatuTahun: false,
+            filterBulanPermintaan: '', // Filter bulan untuk permintaan
+            filterBulanStokMasuk: '',
+            filterBulanStokKeluar: '',
+
+            // Keranjang public
+            publicCart: [],
+            publicCartUnitName: '',
+            isCartModalOpen: false,
+
+            // Modal Validasi
+            modalValidasi: {
+                show: false,
+                reqData: {},
+                items: [] // array of reqItems + 'pemberian'
+            },
+
+            // Modal Obat
+            modalObat: {
+                show: false,
+                data: { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', rincianStok: [] }
+            },
+
+            // Modal Detail Stok Masuk/Keluar Groups
+            modalDetailStok: {
+                show: false,
+                title: 'Detail Transaksi Stok',
+                items: [],
+                currentGroup: null,
+                isKeluar: false
+            },
+
+            // Modal Kartu Stok
+            modalKartuStok: {
+                show: false,
+                obat: null,
+                riwayat: [],
+                filterBulan: ''
+            },
+
+            // Modal Riwayat Masuk (Riwayat Penuh)
+            modalRiwayatMasuk: {
+                show: false,
+                obat: null,
+                riwayat: []
+            },
+
+            // Modal Stok Masuk
+            modalStok: {
+                show: false,
+                isEdit: false,
+                oldIds: [],
+                oldItems: [],
+                sumberUmum: '',
+                items: []
+            },
+
+            // Modal
+            modalStokKeluar: {
+                show: false,
+                unitTujuanUmum: '',
+                items: []
+            },
+
+            // Modal Informasi
+            modalInfo: {
+                show: false,
+                id: null,
+                tanggal: '',
+                judul: '',
+                isi: ''
+            },
+
+            // Modal Menus (Replaces Form Menu)
+            modalMenu: { show: false, id: null, nama: '', icon: 'fas fa-folder', links: [] },
+
+            // Modal User Admin
+            modalUser: {
+                show: false,
+                isEdit: false,
+                isChangePasswordOnly: false,
+                oldUsername: '',
+                data: { username: '', password: '', nama: '', role: 'user' }
+            },
+
+            // Icon library options
+            iconOptions: [
+                { class: 'fas fa-chart-pie', label: 'Dashboard' },
+                { class: 'fas fa-file-alt', label: 'Dokumen' },
+                { class: 'fas fa-archive', label: 'Arsip' },
+                { class: 'fas fa-box', label: 'Barang' },
+                { class: 'fas fa-folder', label: 'Folder' },
+                { class: 'fas fa-users', label: 'Anggota' },
+                { class: 'fas fa-store', label: 'Toko' },
+                { class: 'fas fa-chart-line', label: 'Laporan' },
+                { class: 'fas fa-link', label: 'External Link' },
+                { class: 'fas fa-file-excel', label: 'Spreadsheet' },
+                { class: 'fas fa-file-pdf', label: 'PDF' },
+                { class: 'fas fa-cloud', label: 'Cloud' }
+            ],
+
+            // Data for Print
+            printData: {},
+
+            addToCart(obat) {
+                const maxStok = this.getPublicTotalStok(obat);
+                if (maxStok <= 0) {
+                    Swal.fire({ icon: 'warning', title: 'Stok Kosong', text: 'Obat ini sedang tidak tersedia.' });
+                    return;
+                }
+
+                const existingIndex = this.publicCart.findIndex(item => item.idObat === obat['ID']);
+                let currentQty = existingIndex !== -1 ? this.publicCart[existingIndex].jumlah : 0;
+
+                Swal.fire({
+                    title: 'Jumlah Permintaan',
+                    html: `<p class="mb-4 text-sm text-gray-600">Berapa banyak <b>${obat['Nama Obat']}</b> yang ingin diminta?</p>
+                           <p class="text-xs text-blue-600 mb-2 font-bold bg-blue-50 py-1 rounded">Maksimal tersedia: ${maxStok} ${obat['Satuan']}</p>
+                           <input type="number" id="swal-input-qty" class="swal2-input text-center text-lg font-bold mx-auto w-32" value="${currentQty > 0 ? currentQty : ''}" min="1" max="${maxStok}" placeholder="Ketik disini">`,
+                    showCancelButton: true,
+                    didOpen: () => {
+                        setTimeout(() => {
+                            const i = document.getElementById('swal-input-qty');
+                            if (i) {
+                                i.focus();
+                                i.addEventListener('keydown', (e) => {
+                                    if (e.key === 'Enter') {
+                                        Swal.clickConfirm();
+                                    }
+                                });
+                            }
+                        }, 100);
+                    },
+                    confirmButtonText: '<i class="fas fa-cart-plus mr-1"></i> Masukkan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#2563eb', // blue-600
+                    focusConfirm: false,
+                    preConfirm: () => {
+                        const qty = parseInt(document.getElementById('swal-input-qty').value);
+                        if (!qty || qty < 1) {
+                            Swal.showValidationMessage('Jumlah harus minimal 1');
+                            return false;
+                        }
+                        if (qty > maxStok) {
+                            Swal.showValidationMessage(`Jumlah tidak boleh lebih dari ${maxStok}`);
+                            return false;
+                        }
+                        return qty;
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const jumlahDiminta = result.value;
+                        if (existingIndex !== -1) {
+                            this.publicCart[existingIndex].jumlah = jumlahDiminta;
+                        } else {
+                            this.publicCart.push({
+                                idObat: obat['ID'],
+                                tempNamaObat: obat['Nama Obat'],
+                                namaObat: obat['Nama Obat'],
+                                satuan: obat['Satuan'],
+                                jumlah: jumlahDiminta,
+                                maxStok: maxStok
+                            });
+                        }
+                        Swal.fire({ icon: 'success', title: 'Berhasil dimasukkan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+
+                        // Highlight the search bar immediately so the user can type the next query
+                        setTimeout(() => {
+                            if (this.$refs.searchPublicInput) {
+                                this.$refs.searchPublicInput.focus();
+                                this.$refs.searchPublicInput.select();
+                            }
+                        }, 100);
+                    }
+                });
+            },
+
+            removeFromCart(index) {
+                this.publicCart.splice(index, 1);
+            },
+
+            submitPublicCart() {
+                if (!this.publicCartUnitName) {
+                    Swal.fire({ icon: 'error', title: 'Wajib Diisi', text: 'Nama Unit / Jejaring harus diisi.' });
+                    return;
+                }
+                if (this.publicCart.length === 0) {
+                    Swal.fire({ icon: 'error', title: 'Keranjang Kosong', text: 'Pilih minimal satu obat.' });
+                    return;
+                }
+
+                this.isLoading = true;
+                const payloadArray = this.publicCart.map(item => ({
+                    idObat: item.idObat,
+                    namaObat: item.namaObat,
+                    satuan: item.satuan,
+                    jumlah: parseInt(item.jumlah) || 0
+                }));
+
+                runApi('submitPermintaan', this.publicCartUnitName, payloadArray).then(res => {
+                    this.isLoading = false;
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message });
+                        this.publicCart = [];
+                        this.publicCartUnitName = '';
+                        this.isCartModalOpen = false;
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+                    }
+                }).catch(err => {
+                    this.isLoading = false;
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal mengirim permintaan.' });
+                });
+            },
+
+            initApp() {
+                try {
+                    // Cek jika ini user apotek yang tersimpan
+                    const apotekSession = localStorage.getItem('APOTEK_USER');
+                    if (apotekSession) {
+                        if (isVercelEnv()) {
+                            window.top.location.href = '/apotek.html';
+                        } else {
+                            runApi('getWebAppUrl').then(url => {
+                                window.top.location.href = url + '?p=Index Apotek';
+                            });
+                        }
+                        return;
+                    }
+
+                    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                        this.isDarkMode = true;
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        this.isDarkMode = false;
+                        document.documentElement.classList.remove('dark');
+                    }
+
+                    const token = localStorage.getItem('GUDANG_TOKEN');
+                    if (token) {
+                        this.isLoggedIn = true;
+                        this.loginData.role = localStorage.getItem('GUDANG_ROLE') || 'user';
+                        try {
+                            const ak = localStorage.getItem('GUDANG_AKSES');
+                            if (ak) {
+                                if (ak.trim().startsWith('[')) {
+                                    this.loginData.aksesMenu = JSON.parse(ak);
+                                } else {
+                                    this.loginData.aksesMenu = ak.split(',').map(s => s.trim()).filter(Boolean);
+                                }
+                            } else {
+                                this.loginData.aksesMenu = [];
+                            }
+                        } catch (e) { this.loginData.aksesMenu = []; }
+
+                        if (!Array.isArray(this.loginData.aksesMenu)) {
+                            this.loginData.aksesMenu = [];
+                        }
+                    }
+
+                    // Load cached menu so it appears immediately
+                    const cachedMenus = localStorage.getItem('GUDANG_MENUS');
+                    if (cachedMenus) {
+                        this.customMenus = JSON.parse(cachedMenus);
+                    }
+
+                    // Load cached info for dashboard so it appears immediately
+                    const cachedInfo = localStorage.getItem('GUDANG_INFO');
+                    if (cachedInfo) {
+                        this.informasiList = JSON.parse(cachedInfo);
+                    }
+
+                    // Gunakan data yang di-inject dari server jika ada
+                    if (window.serverInitialData && Object.keys(window.serverInitialData).length > 0) {
+                        console.log("Loading with injected server data...");
+                        this.processFetchedData(window.serverInitialData);
+                        this.initialDataLoaded = true;
+                    }
+                } catch (e) {
+                    console.warn('localStorage is blocked:', e);
+                }
+                this.fetchData();
+            },
+
+            toggleDarkMode() {
+                this.isDarkMode = !this.isDarkMode;
+                if (this.isDarkMode) {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('theme', 'light');
+                }
+            },
+
+            getPageTitle() {
+                const titles = {
+                    'dashboard': 'Dashboard Informasi',
+                    'public-inventori': 'Inventori dan Permintaan',
+                    'admin-permintaan': 'Daftar Permintaan Masuk',
+                    'admin-inventori': 'Data Inventori Obat',
+                    'admin-stok-masuk': 'Riwayat Stok Masuk',
+                    'admin-stok-keluar': 'Riwayat Stok Keluar',
+                    'admin-menus': 'Pengaturan Menu Eksternal',
+                    'admin-users': 'Manajemen Akun User'
+                };
+                if (this.currentPage.startsWith('custom-')) {
+                    return this.activeCustomMenu ? this.activeCustomMenu.nama : 'Menu Custom';
+                }
+                return titles[this.currentPage] || '';
+            },
+
+            getPermintaanStats() {
+                if (this._permintaanStatsCache && this._permintaanStatsCacheLen === this.permintaanList.length) {
+                    return this._permintaanStatsCache;
+                }
+                const stats = { total: 0, proses: 0, selesai: 0, pending: 0 };
+                if (!Array.isArray(this.permintaanList) || this.permintaanList.length === 0) {
+                    return stats;
+                }
+                stats.total = this.permintaanList.length;
+                this.permintaanList.forEach(item => {
+                    const status = String(item['Status'] || '').trim().toLowerCase();
+                    if (status === 'selesai') {
+                        stats.selesai += 1;
+                    } else if (status === 'menunggu') {
+                        stats.pending += 1;
+                    } else if (status === 'divalidasi') {
+                        stats.selesai += 1;
+                    } else {
+                        stats.proses += 1;
+                    }
+                });
+                stats.proses += stats.pending;
+                this._permintaanStatsCache = stats;
+                this._permintaanStatsCacheLen = this.permintaanList.length;
+                return stats;
+            },
+
+            getInventoriStats() {
+                if (this._inventoriStatsCache && this._inventoriStatsCacheLen === this.inventoriObat.length) {
+                    return this._inventoriStatsCache;
+                }
+                const stats = { totalItem: 0, tersedia: 0, kosong: 0 };
+                if (!Array.isArray(this.inventoriObat) || this.inventoriObat.length === 0) {
+                    return stats;
+                }
+                stats.totalItem = this.inventoriObat.length;
+                this.inventoriObat.forEach(item => {
+                    const apbd = parseInt(item['Stok APBD']) || 0;
+                    const jkn = parseInt(item['Stok JKN']) || 0;
+                    const total = apbd + jkn;
+                    if (total > 0) {
+                        stats.tersedia += 1;
+                    } else {
+                        stats.kosong += 1;
+                    }
+                });
+                this._inventoriStatsCache = stats;
+                this._inventoriStatsCacheLen = this.inventoriObat.length;
+                return stats;
+            },
+
+            openCustomMenuPage(menu) {
+                this.activeCustomMenu = menu;
+                this.currentPage = 'custom-' + menu.id;
+                this.sidebarOpen = false;
+            },
+
+            async fetchData() {
+                // Jika sudah load dari server data, kita tetap fetch background tapi tanpa loading spinner berlebihan
+                if (!this.initialDataLoaded) {
+                    this.isLoading = true;
+                }
+
+                try {
+                    let resData = await runApi('getAllData', this.isLoggedIn);
+                    this.processFetchedData(resData);
+                    this.initialDataLoaded = true;
+                } catch (e) {
+                    console.error('Fetch error:', e);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Koneksi Gagal',
+                        text: 'Gagal mengambil data dari server. Silakan coba lagi.',
+                        confirmButtonText: '<i class="fas fa-sync-alt mr-2"></i>Coba Lagi',
+                        confirmButtonColor: '#2563eb'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.fetchData();
+                        }
+                    });
+                }
+                this.isLoading = false;
+            },
+
+
+            processFetchedData(resData) {
+                if (!resData) return;
+                // Invalidate caches
+                this._permintaanStatsCache = null;
+                this._inventoriStatsCache = null;
+
+                // 1. Ambil Inventori Obat
+                this.inventoriObat = Array.isArray(resData.obatList) ? resData.obatList : [];
+
+                // Precompute properties for rendering performance (avoids layout/parsing overhead on scroll)
+                this.inventoriObat.forEach(obat => {
+                    obat._totalStok = this.getPublicTotalStok(obat);
+                    obat._nearestBatchInfo = this.getNearestBatchInfo(obat);
+                });
+                this._dataUpdateToken = Date.now();
+
+                // 2. Ambil Custom Menus
+                this.customMenus = Array.isArray(resData.customMenus) ? resData.customMenus.map(m => {
+                    let linksObj = [];
+                    let rawLink = m['Link Eksternal'] || m['Link'] || '';
+
+                    // Parse JSON array if string looks like an array
+                    if (rawLink && rawLink.trim().startsWith('[')) {
+                        try {
+                            linksObj = JSON.parse(rawLink);
+                        } catch (e) {
+                            console.error('Failed parsing menu links', e);
+                            linksObj = [];
+                        }
+                    } else if (rawLink) {
+                        // Fallback for legacy single link setup
+                        linksObj = [{ namaLink: m['Nama'], url: rawLink }];
+                    }
+
+                    return {
+                        id: m['ID Menu'] || m['ID'],
+                        nama: m['Nama'],
+                        icon: m['Icon'],
+                        link: rawLink,
+                        links: linksObj
+                    };
+                }) : [];
+
+                // Caching menus to localStorage so they show immediately on next load
+                try {
+                    localStorage.setItem('GUDANG_MENUS', JSON.stringify(this.customMenus));
+                } catch (e) { /* ignore if blocked */ }
+
+                // 3. Ambil Informasi/Dashboard
+                this.informasiList = Array.isArray(resData.informasiList) ? resData.informasiList : [];
+                this.informasiList.reverse(); // Terbaru di atas
+
+                try {
+                    localStorage.setItem('GUDANG_INFO', JSON.stringify(this.informasiList));
+                } catch (e) { /* ignore if blocked */ }
+
+                // 4. Data Stok Keluar & Permintaan untuk Publik
+                this.stokKeluarList = Array.isArray(resData.stokKeluarList) ? resData.stokKeluarList : [];
+                this.stokKeluarList.reverse();
+                this.permintaanList = Array.isArray(resData.permintaanList) ? resData.permintaanList : [];
+
+                // 5. Data untuk Admin jika sudah login
+                if (this.isLoggedIn) {
+                    this.stokMasukList = Array.isArray(resData.stokMasukList) ? resData.stokMasukList : [];
+                    this.stokMasukList.reverse();
+
+                    this.usersList = Array.isArray(resData.usersList) ? resData.usersList : [];
+                }
+
+            },
+
+            // Auth
+            async loginAction() {
+                this.isLoading = true;
+                try {
+                    const res = await runApi('doLogin', this.loginData.username, this.loginData.password);
+                    if (res.success) {
+                        // Redirect jika role adalah apotek
+                        if (res.role === 'apotek') {
+                            localStorage.setItem('APOTEK_USER', JSON.stringify({ username: res.username, nama: res.nama }));
+                            if (isVercelEnv()) {
+                                window.top.location.href = '/apotek.html';
+                            } else {
+                                runApi('getWebAppUrl').then(url => {
+                                    window.top.location.href = url + '?p=Index Apotek';
+                                });
+                            }
+                            return;
+                        }
+
+                        this.isLoggedIn = true;
+                        this.showLogin = false;
+                        this.loginData.currentUsername = res.username;
+                        this.loginData.role = res.role || 'user';
+
+                        let parsedAkses = [];
+                        try {
+                            if (res.aksesMenu) {
+                                if (typeof res.aksesMenu === 'string') {
+                                    if (res.aksesMenu.trim().startsWith('[')) {
+                                        parsedAkses = JSON.parse(res.aksesMenu);
+                                    } else {
+                                        parsedAkses = res.aksesMenu.split(',').map(s => s.trim()).filter(Boolean);
+                                    }
+                                } else if (Array.isArray(res.aksesMenu)) {
+                                    parsedAkses = res.aksesMenu;
+                                }
+                            }
+                        } catch (e) {
+                            parsedAkses = [];
+                        }
+                        if (!Array.isArray(parsedAkses)) parsedAkses = [];
+                        this.loginData.aksesMenu = parsedAkses;
+
+                        try {
+                            localStorage.setItem('GUDANG_TOKEN', res.token);
+                            localStorage.setItem('GUDANG_ROLE', this.loginData.role);
+                            localStorage.setItem('GUDANG_AKSES', JSON.stringify(this.loginData.aksesMenu));
+                        } catch (e) {
+                            console.warn('localStorage is blocked:', e);
+                        }
+                        Swal.fire({ icon: 'success', title: 'Login Berhasil', text: `Selamat datang, ${res.nama || res.username}`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                        this.fetchData();
+                    } else {
+                        Swal.fire('Login Gagal', res.message, 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Terjadi kesalahan sistem', 'error');
+                }
+                this.isLoading = false;
+            },
+
+            logout() {
+                this.isLoggedIn = false;
+                try {
+                    localStorage.removeItem('GUDANG_TOKEN');
+                    localStorage.removeItem('GUDANG_ROLE');
+                    localStorage.removeItem('GUDANG_AKSES');
+                    localStorage.removeItem('APOTEK_USER'); // Tambahkan pembersihan apotek session
+                } catch (e) {
+                    console.warn('localStorage is blocked:', e);
+                }
+                this.currentPage = 'dashboard';
+                Swal.fire({ icon: 'info', title: 'Logout Berhasil', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+            },
+
+            // Informasi Logic
+            openModalInfo() {
+                this.modalInfo = { show: true, id: null, tanggal: '', judul: '', isi: '' };
+            },
+            editInfo(info) {
+                this.modalInfo = {
+                    show: true,
+                    id: info['ID Info'],
+                    tanggal: info['Tanggal'],
+                    judul: info['Judul'],
+                    isi: info['Isi']
+                };
+            },
+            async simpanInfoAction() {
+                if (!this.modalInfo.judul || !this.modalInfo.isi) return Swal.fire('Perhatian', 'Judul dan Isi harus diisi!', 'warning');
+
+                this.isLoading = true;
+                this.modalInfo.show = false;
+                try {
+                    const res = await runApi('saveInformasi', {
+                        id: this.modalInfo.id,
+                        tanggal: this.modalInfo.tanggal,
+                        judul: this.modalInfo.judul,
+                        isi: this.modalInfo.isi
+                    });
+                    if (res && res.success) {
+                        Swal.fire({ icon: 'success', title: 'Info Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                        this.fetchData();
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan info.', 'error');
+                }
+                this.isLoading = false;
+            },
+            hapusInfo(id) {
+                Swal.fire({
+                    title: 'Hapus Info?',
+                    text: "Info ini akan dihapus permanen.",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Hapus'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        await runApi('deleteInformasi', id);
+                        this.fetchData();
+                    }
+                });
+            },
+
+
+            // Inventori Logic
+            openKartuStok(obat) {
+                this.modalKartuStok.obat = obat;
+                this.modalKartuStok.filterBulan = this.filterSatuTahun ? this.filterBulanInventori.split('-')[0] : this.filterBulanInventori;
+
+                if (!this.filterBulanInventori) {
+                    Swal.fire('Info', 'Pipel bulan terlebih dahulu', 'info');
+                    return;
+                }
+                const [selYear, selMonth] = this.filterBulanInventori.split('-').map(Number);
+                const isTahunan = this.filterSatuTahun;
+
+                let riwayat = [];
+
+                // Filter Stok Masuk
+                this.stokMasukList.forEach(sm => {
+                    if (sm['Nama Obat'] === obat['Nama Obat']) {
+                        let y = 0, m = 0;
+                        if (sm['Tanggal']) {
+                            const [dStr, mStr, yStr] = sm['Tanggal'].split(' ')[0].split('/');
+                            y = parseInt(yStr); m = parseInt(mStr);
+                        }
+                        if (y === selYear && (isTahunan || m === selMonth)) {
+                            riwayat.push({
+                                tanggal: sm['Tanggal'],
+                                jenis: 'Masuk',
+                                sumberTujuan: sm['Keterangan'] || '-',
+                                jumlah: parseInt(sm['Jumlah']) || 0,
+                                sumberDana: sm['Sumber Dana'],
+                                keterangan: '-'
+                            });
+                        }
+                    }
+                });
+
+                // Filter Stok Keluar
+                this.stokKeluarList.forEach(sk => {
+                    if (sk['Nama Obat'] === obat['Nama Obat']) {
+                        let y = 0, m = 0;
+                        if (sk['Tanggal']) {
+                            const [dStr, mStr, yStr] = sk['Tanggal'].split(' ')[0].split('/');
+                            y = parseInt(yStr); m = parseInt(mStr);
+                        }
+                        if (y === selYear && m === selMonth) {
+                            riwayat.push({
+                                tanggal: sk['Tanggal'],
+                                jenis: 'Keluar',
+                                sumberTujuan: sk['Unit/Tujuan'] || '-',
+                                jumlah: parseInt(sk['Jumlah']) || 0,
+                                sumberDana: sk['Sumber Dana'],
+                                keterangan: '-'
+                            });
+                        }
+                    }
+                });
+
+                // Sort by tanggal (naive sort by parsing dd/mm/yyyy hh:mm:ss if possible)
+                riwayat.sort((a, b) => {
+                    const parseDate = (dStr) => {
+                        if (!dStr) return 0;
+                        const parts = dStr.split(' ');
+                        if (parts.length < 2) return 0;
+                        const [d, m, y] = parts[0].split('/');
+                        const [hr, min, sec] = (parts[1] || '00:00:00').split(':');
+                        return new Date(y, m - 1, d, hr, min, sec).getTime();
+                    };
+                    return parseDate(a.tanggal) - parseDate(b.tanggal);
+                });
+
+                this.modalKartuStok.riwayat = riwayat;
+                this.modalKartuStok.show = true;
+            },
+
+            openRiwayatMasuk(obat) {
+                if (this.loginData.role !== 'admin') return;
+
+                this.modalRiwayatMasuk.obat = obat;
+                let riwayat = [];
+
+                // Filter Stok Masuk (Semua waktu)
+                this.stokMasukList.forEach(sm => {
+                    if (sm['Nama Obat'] === obat['Nama Obat']) {
+                        riwayat.push({
+                            tanggal: sm['Tanggal'] || '-',
+                            sumberTujuan: sm['Keterangan'] || '-',
+                            jumlah: parseInt(sm['Jumlah']) || 0,
+                            harga: this.parseNumberSafe(sm['Harga']),
+                            sumberDana: sm['Sumber Dana'] || '-',
+                            'No. Batch': sm['No. Batch'] || '-',
+                            'ED': sm['ED'] || '-'
+                        });
+                    }
+                });
+
+                // Sort by tanggal (naive sort)
+                riwayat.sort((a, b) => {
+                    const parseDate = (dStr) => {
+                        if (!dStr || dStr === '-') return 0;
+                        const parts = dStr.split(' ');
+                        if (parts.length < 2) return 0;
+                        const [d, m, y] = parts[0].split('/');
+                        const [hr, min, sec] = (parts[1] || '00:00:00').split(':');
+                        return new Date(y, m - 1, d, hr, min, sec).getTime();
+                    };
+                    return parseDate(b.tanggal) - parseDate(a.tanggal); // Urutkan terbaru di atas
+                });
+
+                this.modalRiwayatMasuk.riwayat = riwayat;
+                this.modalRiwayatMasuk.show = true;
+            },
+
+            openModalObat(isEdit = false) {
+                if (!isEdit) {
+                    this.modalObat.data = { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', rincianStok: [] };
+                }
+                this.modalObat.show = true;
+            },
+            editObat(obat, fullObatData = null) {
+                let rincian = [];
+                try {
+                    if (obat['Rincian Stok']) {
+                        rincian = JSON.parse(obat['Rincian Stok']);
+                    }
+                } catch (e) { }
+
+                const currentStokAPBD = parseInt(obat['Stok APBD']) || 0;
+                const currentStokJKN = parseInt(obat['Stok JKN']) || 0;
+
+                // Jika rincian kosong, coba buatkan default berdasarkan stok saat ini & history terakhir
+                if (rincian.length === 0) {
+                    // Karena stokMasukList sudah di-reverse di fetchData, index awal adalah data terbaru
+                    const history = this.stokMasukList.filter(sm => sm['Nama Obat'] === obat['Nama Obat']);
+
+                    if (currentStokAPBD > 0) {
+                        const latestAPBD = history.find(h => h['Sumber Dana'] === 'APBD' && h['ED'] && h['ED'] !== '-');
+                        rincian.push({
+                            jumlah: currentStokAPBD,
+                            sumber: 'APBD',
+                            batch: latestAPBD ? latestAPBD['No. Batch'] : '',
+                            ed: latestAPBD ? latestAPBD['ED'] : ''
+                        });
+                    }
+
+                    if (currentStokJKN > 0) {
+                        const latestJKN = history.find(h => h['Sumber Dana'] === 'JKN' && h['ED'] && h['ED'] !== '-');
+                        rincian.push({
+                            jumlah: currentStokJKN,
+                            sumber: 'JKN',
+                            batch: latestJKN ? latestJKN['No. Batch'] : '',
+                            ed: latestJKN ? latestJKN['ED'] : ''
+                        });
+                    }
+                }
+
+                this.modalObat.data = {
+                    id: obat['ID'],
+                    nama: obat['Nama Obat'],
+                    satuan: obat['Satuan'],
+                    stokAPBD: currentStokAPBD,
+                    stokJKN: currentStokJKN,
+                    keterangan: obat['Keterangan Obat'],
+                    rincianStok: rincian
+                };
+                if (fullObatData) {
+                    this.modalObat.data.sisaStok = fullObatData.totalAkhir;
+                    this.modalObat.data.nearestBatch = fullObatData.nearestBatch;
+                    this.modalObat.data.nearestED = fullObatData.nearestED;
+                } else {
+                    this.modalObat.data.sisaStok = undefined;
+                    this.modalObat.data.nearestBatch = '-';
+                    this.modalObat.data.nearestED = '-';
+                }
+                this.openModalObat(true);
+            },
+            tambahRincianStok() {
+                if (!this.modalObat.data.rincianStok) this.modalObat.data.rincianStok = [];
+                this.modalObat.data.rincianStok.push({ jumlah: 0, sumber: 'APBD', batch: '', ed: '' });
+            },
+            hapusRincianStok(index) {
+                this.modalObat.data.rincianStok.splice(index, 1);
+            },
+            hitungTotalStokDariRincian() {
+                let apbd = 0; let jkn = 0;
+                if (this.modalObat.data.rincianStok) {
+                    this.modalObat.data.rincianStok.forEach(item => {
+                        let jml = parseInt(item.jumlah) || 0;
+                        if (item.sumber === 'APBD') apbd += jml;
+                        if (item.sumber === 'JKN') jkn += jml;
+                    });
+                }
+                this.modalObat.data.stokAPBD = apbd;
+                this.modalObat.data.stokJKN = jkn;
+            },
+            async simpanObatAction() {
+                if (!this.modalObat.data.nama) return;
+                this.isLoading = true;
+                this.modalObat.show = false;
+                try {
+                    const res = await runApi('saveObat', this.modalObat.data);
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                        this.fetchData();
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan.', 'error');
+                }
+                this.isLoading = false;
+            },
+            hapusObat(id) {
+                Swal.fire({
+                    title: 'Hapus Obat?',
+                    text: "Data yang dihapus tidak dapat dikembalikan!",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Ya, Hapus!'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        await runApi('deleteObat', id);
+                        this.fetchData();
+                    }
+                });
+            },
+
+            exportInventori() {
+                let tableHtml = `
+                    <table border="1">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="background-color: #f3f4f6;">Nama Obat</th>
+                                <th rowspan="2" style="background-color: #f3f4f6;">Satuan</th>
+                                <th colspan="4" style="background-color: #f3f4f6; text-align: center;">APBD</th>
+                                <th colspan="4" style="background-color: #f3f4f6; text-align: center;">JKN</th>
+                                <th rowspan="2" style="background-color: #f3f4f6;">Total Akhir</th>
+                            </tr>
+                            <tr>
+                                <th style="background-color: #f3f4f6;">Awal</th>
+                                <th style="background-color: #f3f4f6;">Masuk</th>
+                                <th style="background-color: #f3f4f6;">Keluar</th>
+                                <th style="background-color: #f3f4f6;">Akhir</th>
+                                <th style="background-color: #f3f4f6;">Awal</th>
+                                <th style="background-color: #f3f4f6;">Masuk</th>
+                                <th style="background-color: #f3f4f6;">Keluar</th>
+                                <th style="background-color: #f3f4f6;">Akhir</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                this.laporanInventori.forEach(obat => {
+                    tableHtml += `
+                        <tr>
+                            <td>${obat.nama}</td>
+                            <td>${obat.satuan}</td>
+                            <td>${obat.awalAPBD}</td>
+                            <td>${obat.masukAPBD}</td>
+                            <td>${obat.keluarAPBD}</td>
+                            <td>${obat.akhirAPBD}</td>
+                            <td>${obat.awalJKN}</td>
+                            <td>${obat.masukJKN}</td>
+                            <td>${obat.keluarJKN}</td>
+                            <td>${obat.akhirJKN}</td>
+                            <td>${obat.totalAkhir}</td>
+                        </tr>
+                    `;
+                });
+
+                tableHtml += `</tbody></table>`;
+
+                const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                let fileName = `Laporan_Inventori_${this.filterBulanInventori || 'Semua'}${this.filterSatuTahun ? '_1Tahun' : ''}.xls`;
+                link.download = fileName;
+                link.click();
+                document.body.removeChild(link);
+            },
+
+            printInventori() {
+                let tableHtml = `
+                    <html><head><title>Cetak Laporan Inventori Obat</title>
+                    <style>
+                        body { font-family: sans-serif; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        h2 { text-align: center; text-transform: uppercase; margin-bottom: 20px; font-size: 16px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+                        th, td { border: 1px solid #333; padding: 4px 2px; text-align: left; }
+                        th { background-color: #f3f4f6; text-align: center; }
+                        .apbd-akhir { color: #16a34a; font-weight: bold; text-align: center; }
+                        .jkn-akhir { color: #9333ea; font-weight: bold; text-align: center; }
+                        @media print {
+                            @page { size: portrait; margin: 1cm; }
+                        }
+                    </style>
+                    </head><body>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+                        <div style="width: 80px; flex-shrink: 0;">
+                            <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;">
+                        </div>
+                        <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                            <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">PEMERINTAH KABUPATEN BOJONEGORO</h1>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">DINAS KESEHATAN</h2>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">PUSKESMAS SEKAR</h2>
+                            <p style="margin: 0; font-size: 12px;">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+                        </div>
+                        <div style="width: 80px; flex-shrink: 0;">
+                            <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+                        </div>
+                    </div>
+                `;
+
+                let namaBulan = 'Semua Bulan';
+                if (this.filterBulanInventori) {
+                    const [y, m] = this.filterBulanInventori.split('-');
+                    const bulanIndo = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    namaBulan = `Bulan ${bulanIndo[parseInt(m, 10)]} ${y}`;
+                }
+                tableHtml += `<h2>Laporan Inventori Obat ${namaBulan}${this.filterSatuTahun ? ' (1 Tahun)' : ''}</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th rowspan="2">Nama Obat</th>
+                                <th rowspan="2">Satuan</th>
+                                <th colspan="4">APBD</th>
+                                <th colspan="4">JKN</th>
+                                <th rowspan="2">Total<br>Akhir</th>
+                                <th rowspan="2">ED<br>Terdekat</th>
+                            </tr>
+                            <tr>
+                                <th>Awal</th>
+                                <th>Msk</th>
+                                <th>Klr</th>
+                                <th class="apbd-akhir">Akhir</th>
+                                <th>Awal</th>
+                                <th>Msk</th>
+                                <th>Klr</th>
+                                <th class="jkn-akhir">Akhir</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                this.laporanInventori.forEach(obat => {
+                    tableHtml += `
+                        <tr>
+                            <td>${obat.nama}</td>
+                            <td>${obat.satuan}</td>
+                            <td style="text-align: center;">${obat.awalAPBD}</td>
+                            <td style="text-align: center;">${obat.masukAPBD}</td>
+                            <td style="text-align: center;">${obat.keluarAPBD}</td>
+                            <td class="apbd-akhir">${obat.akhirAPBD}</td>
+                            <td style="text-align: center;">${obat.awalJKN}</td>
+                            <td style="text-align: center;">${obat.masukJKN}</td>
+                            <td style="text-align: center;">${obat.keluarJKN}</td>
+                            <td class="jkn-akhir">${obat.akhirJKN}</td>
+                            <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
+                            <td style="text-align: center; white-space: nowrap;">${obat.nearestED}</td>
+                        </tr>
+                    `;
+                });
+
+                tableHtml += `</tbody></table></body></html>`;
+
+                let iframe = document.getElementById('printIframe');
+                if (!iframe) {
+                    iframe = document.createElement('iframe');
+                    iframe.id = 'printIframe';
+                    iframe.style.display = 'none';
+                    document.body.appendChild(iframe);
+                }
+
+                iframe.contentDocument.open();
+                iframe.contentDocument.write(tableHtml);
+                iframe.contentDocument.close();
+
+                setTimeout(() => {
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                }, 500);
+            },
+
+            // Permintaan Admin Logic
+            get laporanInventori() {
+                if (this.currentPage !== 'admin-inventori') return this._cachedLaporanInventori || [];
+                if (!this.filterBulanInventori) return [];
+                const depKey = `${this.currentPage}_${this.filterBulanInventori}_${this.filterSatuTahun}_${this.searchObat}_${this.filterStokObat}_${this._dataUpdateToken}`;
+                if (this._laporanCacheKey === depKey && this._cachedLaporanInventori) {
+                    return this._cachedLaporanInventori;
+                }
+                const [selYear, selMonth] = this.filterBulanInventori.split('-').map(Number);
+                const isTahunan = this.filterSatuTahun;
+                const calcMap = {};
+
+                // Inisialisasi dari Stok Skrg (Live Stock)
+                this.inventoriObat.forEach(o => {
+                    const nama = o['Nama Obat'];
+                    let rincian = [];
+                    try {
+                        if (o['Rincian Stok']) rincian = JSON.parse(o['Rincian Stok']);
+                    } catch (e) { }
+
+                    calcMap[nama] = {
+                        original: o,
+                        nama: nama,
+                        satuan: o['Satuan'],
+                        liveAPBD: parseInt(o['Stok APBD']) || 0,
+                        liveJKN: parseInt(o['Stok JKN']) || 0,
+                        masukAPBD: 0, keluarAPBD: 0,
+                        masukJKN: 0, keluarJKN: 0,
+                        masukAfterAPBD: 0, keluarAfterAPBD: 0,
+                        masukAfterJKN: 0, keluarAfterJKN: 0,
+                        keterangan: o['Keterangan Obat'],
+                        nearestBatch: '-',
+                        nearestED: '-',
+                        nearestSumber: '-'
+                    };
+
+                    if (rincian && rincian.length > 0) {
+                        const validRincian = rincian.filter(r => r.ed && r.ed !== '-');
+                        if (validRincian.length > 0) {
+                            validRincian.sort((a, b) => new Date(a.ed) - new Date(b.ed));
+                            calcMap[nama].nearestBatch = validRincian[0].batch || '-';
+                            calcMap[nama].nearestED = validRincian[0].ed || '-';
+                            calcMap[nama].nearestSumber = validRincian[0].sumber || '-';
+                        }
+                    }
+                });
+
+                let batchEdMap = {};
+
+                // Parse Transaksi Masuk
+                this.stokMasukList.forEach(sm => {
+                    const nama = sm['Nama Obat'];
+                    if (!calcMap[nama]) return;
+
+                    // Hanya tambahkan ke batchEdMap jika belum ada rincian manual yang set nearestED
+                    if (calcMap[nama].nearestED === '-') {
+                        if (sm['ED'] && sm['ED'] !== '-') {
+                            if (!batchEdMap[nama]) batchEdMap[nama] = [];
+                            batchEdMap[nama].push({ batch: sm['No. Batch'], ed: sm['ED'], sumber: sm['Sumber Dana'] || '-' });
+                        }
+                    }
+
+                    let y = 0, m = 0;
+                    if (sm['Tanggal']) {
+                        const [dStr, mStr, yStr] = sm['Tanggal'].split(' ')[0].split('/');
+                        y = parseInt(yStr); m = parseInt(mStr);
+                    }
+                    const isAPBD = sm['Sumber Dana'] === 'APBD';
+                    const qty = parseInt(sm['Jumlah']) || 0;
+
+                    if (y === selYear && (isTahunan || m === selMonth)) {
+                        if (isAPBD) calcMap[nama].masukAPBD += qty; else calcMap[nama].masukJKN += qty;
+                    } else if (y > selYear || (y === selYear && !isTahunan && m > selMonth)) {
+                        // Transaksi setelah bulan terpilih, kurangi untuk menyesuaikan live stok ke belakang
+                        if (isAPBD) calcMap[nama].masukAfterAPBD += qty; else calcMap[nama].masukAfterJKN += qty;
+                    }
+                });
+
+                Object.keys(batchEdMap).forEach(nama => {
+                    if (batchEdMap[nama].length > 0 && calcMap[nama].nearestED === '-') {
+                        batchEdMap[nama].sort((a, b) => new Date(a.ed) - new Date(b.ed));
+                        calcMap[nama].nearestBatch = batchEdMap[nama][0].batch || '-';
+                        calcMap[nama].nearestED = batchEdMap[nama][0].ed || '-';
+                        calcMap[nama].nearestSumber = batchEdMap[nama][0].sumber || '-';
+                    }
+                });
+
+                // Parse Transaksi Keluar
+                this.stokKeluarList.forEach(sk => {
+                    const nama = sk['Nama Obat'];
+                    if (!calcMap[nama]) return;
+
+                    let y = 0, m = 0;
+                    if (sk['Tanggal']) {
+                        const [dStr, mStr, yStr] = sk['Tanggal'].split(' ')[0].split('/');
+                        y = parseInt(yStr); m = parseInt(mStr);
+                    }
+                    const isAPBD = sk['Sumber Dana'] === 'APBD';
+                    const qty = parseInt(sk['Jumlah']) || 0;
+
+                    if (y === selYear && (isTahunan || m === selMonth)) {
+                        if (isAPBD) calcMap[nama].keluarAPBD += qty; else calcMap[nama].keluarJKN += qty;
+                    } else if (y > selYear || (y === selYear && !isTahunan && m > selMonth)) {
+                        if (isAPBD) calcMap[nama].keluarAfterAPBD += qty; else calcMap[nama].keluarAfterJKN += qty;
+                    }
+                });
+
+                // Perhitungan Stok Awal dan Stok Akhir untuk bulan terpilih
+                const result = Object.values(calcMap).map(item => {
+                    // Akhir bulan = Live Stok - Masuk Setelahnya + Keluar Setelahnya
+                    item.akhirAPBD = item.liveAPBD - item.masukAfterAPBD + item.keluarAfterAPBD;
+                    item.akhirJKN = item.liveJKN - item.masukAfterJKN + item.keluarAfterJKN;
+
+                    // Awal bulan = Akhir Bulan - Masuk Bulan Ini + Keluar Bulan Ini
+                    item.awalAPBD = item.akhirAPBD - item.masukAPBD + item.keluarAPBD;
+                    item.awalJKN = item.akhirJKN - item.masukJKN + item.keluarJKN;
+
+                    item.totalAkhir = item.akhirAPBD + item.akhirJKN;
+                    return item;
+                }).filter(item => {
+                    let isMatchSearch = true;
+                    if (this.searchObat) {
+                        isMatchSearch = item.nama.toLowerCase().includes(this.searchObat.toLowerCase());
+                    }
+
+                    let isMatchStok = true;
+                    if (this.filterStokObat === 'tersedia') {
+                        isMatchStok = item.totalAkhir > 0;
+                    } else if (this.filterStokObat === 'kosong') {
+                        isMatchStok = item.totalAkhir <= 0;
+                    } else if (this.filterStokObat === 'ada_masuk') {
+                        isMatchStok = (item.masukAPBD + item.masukJKN) > 0;
+                    } else if (this.filterStokObat.startsWith('exp_')) {
+                        const months = parseInt(this.filterStokObat.split('_')[1]) || 3;
+                        if (item.nearestED === '-') {
+                            isMatchStok = false;
+                        } else {
+                            try {
+                                const edStr = this.formatDateForInput(item.nearestED);
+                                if (!edStr) {
+                                    isMatchStok = false;
+                                } else {
+                                    const edDate = new Date(edStr);
+                                    const limitDate = new Date();
+                                    limitDate.setMonth(limitDate.getMonth() + months);
+                                    isMatchStok = edDate <= limitDate && item.totalAkhir > 0;
+                                }
+                            } catch (e) {
+                                isMatchStok = false;
+                            }
+                        }
+                    }
+
+                    return isMatchSearch && isMatchStok;
+                });
+                this._laporanCacheKey = depKey;
+                this._cachedLaporanInventori = result;
+                return result;
+            },
+
+            getPublicTotalStok(obat) {
+                const apbd = parseInt(obat['Stok APBD']) || 0;
+                const jkn = parseInt(obat['Stok JKN']) || 0;
+                const cal = apbd + jkn;
+                const t = parseInt(obat['Total Stok']);
+                return isNaN(t) ? cal : cal > t ? cal : t;
+            },
+
+            get filteredPublicObat() {
+                if (this.currentPage !== 'public-inventori') return this._cachedFilteredPublicObat || [];
+                const depKey = `${this.currentPage}_${this.searchPublicObat}_${this.filterPublicStatus}_${this._dataUpdateToken}`;
+                if (this._publicObatCacheKey === depKey && this._cachedFilteredPublicObat) {
+                    return this._cachedFilteredPublicObat;
+                }
+                const result = this.inventoriObat.filter(item => {
+                    let isMatchSearch = true;
+                    if (this.searchPublicObat) {
+                        isMatchSearch = String(item['Nama Obat'] || '').toLowerCase().includes(this.searchPublicObat.toLowerCase());
+                    }
+
+                    let isMatchStok = true;
+                    const totalStok = item._totalStok !== undefined ? item._totalStok : this.getPublicTotalStok(item);
+                    if (this.filterPublicStatus === 'tersedia') {
+                        isMatchStok = totalStok > 0;
+                    } else if (this.filterPublicStatus === 'kosong') {
+                        isMatchStok = totalStok <= 0;
+                    }
+
+                    return isMatchSearch && isMatchStok;
+                });
+                this._publicObatCacheKey = depKey;
+                this._cachedFilteredPublicObat = result;
+                return result;
+            },
+
+            get groupedStokMasuk() {
+                if (this.currentPage !== 'admin-stok-masuk') return this._cachedGroupedStokMasuk || [];
+                const depKey = `${this.currentPage}_${this._dataUpdateToken}`;
+                if (this._groupedStokMasukKey === depKey && this._cachedGroupedStokMasuk) {
+                    return this._cachedGroupedStokMasuk;
+                }
+                const groups = {};
+                this.stokMasukList.forEach(item => {
+                    const key = item['Tanggal'] + '|' + (item['Keterangan'] || '');
+                    if (!groups[key]) {
+                        groups[key] = {
+                            tanggal: item['Tanggal'],
+                            keterangan: item['Keterangan'],
+                            totalItems: 0,
+                            obatList: [],
+                            allIds: []
+                        };
+                    }
+                    groups[key].obatList.push(item);
+                    groups[key].allIds.push(item['ID Masuk']);
+                    groups[key].totalItems += parseInt(item['Jumlah']) || 0;
+                });
+                const result = Object.values(groups);
+                this._groupedStokMasukKey = depKey;
+                this._cachedGroupedStokMasuk = result;
+                return result;
+            },
+            get groupedStokKeluar() {
+                if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk') return this._cachedGroupedStokKeluar || [];
+                const depKey = `${this.currentPage}_${this._dataUpdateToken}`;
+                if (this._groupedStokKeluarKey === depKey && this._cachedGroupedStokKeluar) {
+                    return this._cachedGroupedStokKeluar;
+                }
+                const groups = {};
+                this.stokKeluarList.forEach(item => {
+                    const key = item['Tanggal'] + '|' + (item['Unit/Tujuan'] || '');
+                    if (!groups[key]) {
+                        groups[key] = {
+                            tanggal: item['Tanggal'],
+                            unitTujuan: item['Unit/Tujuan'],
+                            totalItems: 0,
+                            obatList: [],
+                            allIds: []
+                        };
+                    }
+                    groups[key].obatList.push(item);
+                    groups[key].allIds.push(item['ID Keluar']);
+                    groups[key].totalItems += parseInt(item['Jumlah']) || 0;
+                });
+                const result = Object.values(groups);
+                this._groupedStokKeluarKey = depKey;
+                this._cachedGroupedStokKeluar = result;
+                return result;
+            },
+            get filteredGroupedStokMasuk() {
+                if (this.currentPage !== 'admin-stok-masuk') return this._cachedFilteredStokMasuk || [];
+                const depKey = `${this.currentPage}_${this.filterBulanStokMasuk}_${this.searchStokMasuk}_${this._dataUpdateToken}`;
+                if (this._filteredStokMasukKey === depKey && this._cachedFilteredStokMasuk) {
+                    return this._cachedFilteredStokMasuk;
+                }
+                let result = this.groupedStokMasuk;
+
+                if (this.filterBulanStokMasuk) {
+                    const [selYear, selMonth] = this.filterBulanStokMasuk.split('-').map(Number);
+                    result = result.filter(g => {
+                        if (!g.tanggal) return false;
+                        const parts = g.tanggal.split(' ')[0].split('/');
+                        if (parts.length === 3) {
+                            return parseInt(parts[2]) === selYear && parseInt(parts[1]) === selMonth;
+                        }
+                        return false;
+                    });
+                }
+
+                if (this.searchStokMasuk) {
+                    const val = this.searchStokMasuk.toLowerCase();
+                    result = result.filter(g =>
+                        (g.tanggal || '').toLowerCase().includes(val) ||
+                        (g.keterangan || '').toLowerCase().includes(val)
+                    );
+                }
+                this._filteredStokMasukKey = depKey;
+                this._cachedFilteredStokMasuk = result;
+                return result;
+            },
+            get filteredGroupedStokKeluar() {
+                if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk') return this._cachedFilteredStokKeluar || [];
+                const depKey = `${this.currentPage}_${this.filterBulanStokKeluar}_${this.searchStokKeluar}_${this._dataUpdateToken}`;
+                if (this._filteredStokKeluarKey === depKey && this._cachedFilteredStokKeluar) {
+                    return this._cachedFilteredStokKeluar;
+                }
+                let result = this.groupedStokKeluar;
+
+                if (this.filterBulanStokKeluar) {
+                    const [selYear, selMonth] = this.filterBulanStokKeluar.split('-').map(Number);
+                    result = result.filter(g => {
+                        if (!g.tanggal) return false;
+                        const parts = g.tanggal.split(' ')[0].split('/');
+                        if (parts.length === 3) {
+                            return parseInt(parts[2]) === selYear && parseInt(parts[1]) === selMonth;
+                        }
+                        return false;
+                    });
+                }
+
+                if (this.searchStokKeluar) {
+                    const val = this.searchStokKeluar.toLowerCase();
+                    result = result.filter(g =>
+                        (g.tanggal || '').toLowerCase().includes(val) ||
+                        (g.unitTujuan || '').toLowerCase().includes(val)
+                    );
+                }
+                this._filteredStokKeluarKey = depKey;
+                this._cachedFilteredStokKeluar = result;
+                return result;
+            },
+            get filteredPermintaan() {
+                if (this.currentPage !== 'admin-permintaan') return this._cachedFilteredPermintaan || [];
+                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this._dataUpdateToken}`;
+                if (this._filteredPermintaanKey === depKey && this._cachedFilteredPermintaan) {
+                    return this._cachedFilteredPermintaan;
+                }
+                let result = [...this.permintaanList].reverse();
+
+                if (this.filterBulanPermintaan) {
+                    const [selYear, selMonth] = this.filterBulanPermintaan.split('-').map(Number);
+                    result = result.filter(req => {
+                        if (!req['Tanggal']) return false;
+                        const parts = req['Tanggal'].split(' ')[0].split('/');
+                        if (parts.length === 3) {
+                            const y = parseInt(parts[2]);
+                            const m = parseInt(parts[1]);
+                            return y === selYear && m === selMonth;
+                        }
+                        return false;
+                    });
+                }
+
+                if (this.searchPermintaan) {
+                    const search = this.searchPermintaan.toLowerCase();
+                    result = result.filter(req =>
+                        (req['Unit/Jejaring'] || '').toLowerCase().includes(search) ||
+                        (req['Tanggal'] || '').toLowerCase().includes(search)
+                    );
+                }
+
+                this._filteredPermintaanKey = depKey;
+                this._cachedFilteredPermintaan = result;
+                return result;
+            },
+            get filteredObat() {
+                if (!this.searchObat) return this.inventoriObat;
+                const search = this.searchObat.toLowerCase();
+                return this.inventoriObat.filter(o =>
+                    (o['Nama Obat'] || '').toLowerCase().includes(search)
+                );
+            },
+            get filteredUsers() {
+                if (!this.searchUser) return this.usersList;
+                const val = this.searchUser.toLowerCase();
+                return this.usersList.filter(u =>
+                    (u.username || '').toLowerCase().includes(val) ||
+                    (u.nama || '').toLowerCase().includes(val)
+                );
+            },
+
+            // User Management Logic
+            openModalUser() {
+                this.modalUser.isEdit = false;
+                this.modalUser.isChangePasswordOnly = false;
+                this.modalUser.oldUsername = '';
+                this.modalUser.data = { username: '', password: '', nama: '', role: 'user', aksesMenu: [] };
+                this.modalUser.show = true;
+            },
+
+            editUser(userObj, isChangePasswordOnly) {
+                this.modalUser.isEdit = true;
+                this.modalUser.isChangePasswordOnly = isChangePasswordOnly;
+                this.modalUser.oldUsername = userObj.username;
+
+                let parsedAkses = [];
+                if (!isChangePasswordOnly && userObj.aksesMenu) {
+                    try {
+                        if (typeof userObj.aksesMenu === 'string') {
+                            if (userObj.aksesMenu.trim().startsWith('[')) {
+                                parsedAkses = JSON.parse(userObj.aksesMenu);
+                            } else {
+                                parsedAkses = userObj.aksesMenu.split(',').map(s => s.trim()).filter(Boolean);
+                            }
+                        } else if (Array.isArray(userObj.aksesMenu)) {
+                            parsedAkses = userObj.aksesMenu;
+                        }
+                    } catch (e) {
+                        parsedAkses = [];
+                    }
+                }
+                if (!Array.isArray(parsedAkses)) parsedAkses = [];
+
+                this.modalUser.data = {
+                    username: userObj.username,
+                    nama: userObj.nama || '',
+                    role: userObj.role || 'user',
+                    aksesMenu: parsedAkses,
+                    password: '' // Kosongkan selalu di frontend (keamanan dasar)
+                };
+                this.modalUser.show = true;
+            },
+
+            async simpanUserAction() {
+                // Validasi username tanpa spasi
+                let userStr = this.modalUser.data.username;
+                if (!userStr || userStr.indexOf(' ') >= 0) {
+                    return Swal.fire('Perhatian', 'Username tidak boleh kosong atau mengandung spasi!', 'warning');
+                }
+
+                if (!this.modalUser.isEdit && !this.modalUser.data.password) {
+                    return Swal.fire('Perhatian', 'Password harus diisi untuk user baru!', 'warning');
+                }
+
+                if (this.modalUser.isChangePasswordOnly && !this.modalUser.data.password) {
+                    return Swal.fire('Perhatian', 'Isi password baru jika ingin mengubah password!', 'warning');
+                }
+
+                const payload = {
+                    username: this.modalUser.data.username.trim(),
+                    password: this.modalUser.data.password,
+                    nama: this.modalUser.data.nama,
+                    role: this.modalUser.data.role,
+                    aksesMenu: JSON.stringify(this.modalUser.data.aksesMenu),
+                    isNew: !this.modalUser.isEdit,
+                    oldUsername: this.modalUser.oldUsername
+                };
+
+                this.isLoading = true;
+                this.modalUser.show = false;
+                try {
+                    const res = await runApi('saveUser', this.loginData.currentUsername, payload);
+                    if (res && res.success) {
+                        Swal.fire({ icon: 'success', title: 'Data Tersimpan', text: res.message, toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+
+                        // Logout if user renamed themselves
+                        if (this.modalUser.isEdit && this.loginData.currentUsername === this.modalUser.oldUsername && payload.username !== this.modalUser.oldUsername) {
+                            Swal.fire('Informasi', 'Anda mengubah username Anda sendiri. Silakan login kembali dengan username baru.', 'info').then(() => {
+                                this.logout();
+                            });
+                        } else {
+                            this.fetchData();
+                        }
+                    } else {
+                        if (res) Swal.fire('Gagal', res.message, 'error');
+                        else {
+                            // Mock behavior if API block missing
+                            this.fetchData();
+                        }
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan data user.', 'error');
+                    console.error(e);
+                }
+                this.isLoading = false;
+            },
+
+            async hapusUser(usernameToDelete) {
+                if (usernameToDelete === this.loginData.currentUsername) {
+                    return Swal.fire('Ditolak', 'Anda tidak dapat menghapus akun Anda sendiri saat sedang login.', 'error');
+                }
+
+                Swal.fire({
+                    title: 'Hapus User?',
+                    text: `User '${usernameToDelete}' akan dihapus secara permanen.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Hapus'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        try {
+                            const res = await runApi('deleteUser', usernameToDelete, this.loginData.currentUsername);
+                            if (res && res.success) {
+                                Swal.fire({ icon: 'success', title: 'User Dihapus', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                                this.fetchData();
+                            } else {
+                                if (res) Swal.fire('Gagal', res.message, 'error');
+                            }
+                        } catch (e) {
+                            Swal.fire('Error', 'Gagal menghapus user.', 'error');
+                        }
+                        this.isLoading = false;
+                    }
+                });
+            },
+
+            parseNumberSafe(val) {
+                if (val === undefined || val === null || val === '') return 0;
+                let str = String(val).replace(/Rp\s?/ig, '').trim();
+                if (str.includes(',') && !str.includes('.')) {
+                    str = str.replace(',', '.');
+                } else if (str.includes(',') && str.includes('.')) {
+                    str = str.replace(/\./g, '').replace(',', '.');
+                }
+                return parseFloat(str) || 0;
+            },
+
+            openModalValidasi(reqData) {
+                this.modalValidasi.reqData = reqData;
+                // Salin item permintaan dan beri initial state untuk 'pemberian' dan 'sumberDana'
+                this.modalValidasi.items = JSON.parse(JSON.stringify(reqData['Detail Obat (JSON)']));
+                this.modalValidasi.items.forEach(item => {
+                    const batches = this.getBatchesForObat(item.namaObat);
+                    item._batches = batches; // Precompute and attach the batches list!
+
+                    const activeBatches = batches.filter(b => b.jumlah > 0);
+                    const targetBatch = activeBatches.length > 0 ? activeBatches[0] : (batches.length > 0 ? batches[0] : null);
+
+                    if (targetBatch) {
+                        item.noBatch = targetBatch.batch;
+                        item.ed = this.formatDateForInput(targetBatch.ed);
+                        item.sumberDana = targetBatch.sumber;
+                    } else {
+                        item.noBatch = '-';
+                        item.ed = '';
+                        item.sumberDana = 'APBD'; // fallback
+                    }
+
+                    const stokReal = this.getStokSaatIni(item.idObat, item.sumberDana);
+                    item.pemberian = item.jumlah > stokReal ? stokReal : item.jumlah;
+                });
+                this.modalValidasi.show = true;
+            },
+
+            getMonthName(yyyyMM) {
+                if (!yyyyMM) return '';
+                const parts = yyyyMM.split('-');
+                if (parts.length !== 2) return yyyyMM;
+                const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                return `${monthNames[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+            },
+
+            getJudulBulan() {
+                if (this.filterBulanStokKeluar) {
+                    return 'Bulan ' + this.getMonthName(this.filterBulanStokKeluar);
+                }
+
+                // Jika tidak ada filter, cek apakah ada data
+                if (this.filteredGroupedStokKeluar && this.filteredGroupedStokKeluar.length > 0) {
+                    let firstDate = this.filteredGroupedStokKeluar[0].tanggal; // format: DD/MM/YYYY
+                    if (firstDate) {
+                        let parts = firstDate.split(' ')[0].split('/');
+                        if (parts.length === 3) {
+                            let yyyyMM = parts[2] + '-' + parts[1];
+                            // Cek apakah semua baris data ada di bulan yang sama
+                            let isSameMonth = this.filteredGroupedStokKeluar.every(g => {
+                                if (!g.tanggal) return false;
+                                let p = g.tanggal.split(' ')[0].split('/');
+                                return p.length === 3 && p[2] + '-' + p[1] === yyyyMM;
+                            });
+                            if (isSameMonth) {
+                                return 'Bulan ' + this.getMonthName(yyyyMM);
+                            }
+                        }
+                    }
+                }
+
+                return 'Semua Data';
+            },
+
+            formatDateForInput(dateStr) {
+                if (!dateStr || dateStr === '-') return '';
+                if (dateStr.includes('-')) return dateStr; // Already YYYY-MM-DD
+                const parts = dateStr.split('/');
+                if (parts.length === 3) {
+                    return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                }
+                return '';
+            },
+
+            getBatchesForObat(namaObat) {
+                if (!namaObat) return [];
+                const normalized = String(namaObat).trim().toUpperCase();
+                let batches = [];
+
+                // 1. Dari Rincian Stok Manual di Master (Inventori Obat)
+                const ob = this.inventoriObat.find(o => {
+                    const n = String(o['Nama Obat'] || o['namaObat'] || o['nama'] || '').trim().toUpperCase();
+                    return n === normalized;
+                });
+
+                if (ob) {
+                    let rawRincian = ob['Rincian Stok'] || ob['rincianStok'] || ob['rincian'];
+                    if (rawRincian) {
+                        try {
+                            if (typeof rawRincian === 'string' && rawRincian.trim().startsWith('[')) {
+                                rawRincian = JSON.parse(rawRincian);
+                            }
+                            if (Array.isArray(rawRincian)) {
+                                rawRincian.forEach(r => {
+                                    // Cari key batch & ed (case-insensitive)
+                                    let b = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim();
+                                    let e = String(r.ed || r.ED || r.expired || r.expiredDate || '').trim();
+                                    let s = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim().toUpperCase();
+                                    let j = parseInt(r.jumlah || r.Jumlah || r.stok || 0) || 0;
+                                    if (b && e) {
+                                        // Duplication check within Rincian Stok itself (case-insensitive and trimmed)
+                                        const exist = batches.find(x => x.batch.trim().toUpperCase() === b.toUpperCase() && x.ed.trim() === e && x.sumber === s);
+                                        if (exist) {
+                                            exist.jumlah += j;
+                                        } else {
+                                            batches.push({ batch: b, ed: e, sumber: s, jumlah: j });
+                                        }
+                                    }
+                                });
+                            }
+                        } catch (err) {
+                            console.error("Error parsing rincian for", normalized, err);
+                        }
+                    }
+                }
+
+                // 2. Dari Riwayat Stok Masuk (Hanya jika tersedia)
+                if (this.stokMasukList && Array.isArray(this.stokMasukList)) {
+                    this.stokMasukList.forEach(m => {
+                        const mNama = String(m['Nama Obat'] || m['namaObat'] || '').trim().toUpperCase();
+                        if (mNama === normalized && m['ED'] && m['ED'] !== '-') {
+                            const b = String(m['No. Batch'] || m['batch'] || '').trim();
+                            const e = String(m['ED'] || m['ed'] || '').trim();
+                            const s = String(m['Sumber Dana'] || m['sumberDana'] || 'APBD').trim().toUpperCase();
+                            // Cek duplikasi (case-insensitive batch name and match ED and Sumber)
+                            const exist = batches.find(x => x.batch.trim().toUpperCase() === b.toUpperCase() && x.ed.trim() === e && x.sumber === s);
+                            if (!exist) {
+                                batches.push({
+                                    batch: b,
+                                    ed: e,
+                                    sumber: s,
+                                    jumlah: 0
+                                });
+                            }
+                        }
+                    });
+                }
+
+                // Sort by ED
+                batches.sort((a, b) => {
+                    const dateA = this.formatDateForInput(a.ed) ? new Date(this.formatDateForInput(a.ed)) : new Date(0);
+                    const dateB = this.formatDateForInput(b.ed) ? new Date(this.formatDateForInput(b.ed)) : new Date(0);
+                    return dateA - dateB;
+                });
+
+                return batches;
+            },
+
+            getBatchStock(namaObat, noBatch, sumberDana, cachedBatches) {
+                if (!namaObat || !noBatch) return null;
+                const batches = cachedBatches || this.getBatchesForObat(namaObat);
+                const b = batches.find(x => x.batch === noBatch && x.sumber === (sumberDana || 'APBD'));
+                return b ? (b.jumlah !== undefined ? b.jumlah : 0) : 0;
+            },
+
+            selectNearestBatch(item, source) {
+                const batches = item._batches || this.getBatchesForObat(item.namaObat || item.tempNamaObat);
+
+                let targetBatch = null;
+                if (source) {
+                    // Source-specific mode: filter by source and find closest with stock > 0, fallback to any of that source
+                    const filtered = batches.filter(b => b.sumber === source);
+                    const activeFiltered = filtered.filter(b => b.jumlah > 0);
+                    targetBatch = activeFiltered.length > 0 ? activeFiltered[0] : (filtered.length > 0 ? filtered[0] : null);
+                    item.sumberDana = source;
+                } else {
+                    // Overall closest mode: find closest across all sources with stock > 0, fallback to any batch
+                    const activeBatches = batches.filter(b => b.jumlah > 0);
+                    targetBatch = activeBatches.length > 0 ? activeBatches[0] : (batches.length > 0 ? batches[0] : null);
+                    if (targetBatch) {
+                        item.sumberDana = targetBatch.sumber;
+                    } else {
+                        item.sumberDana = 'APBD'; // default fallback
+                    }
+                }
+
+                if (targetBatch) {
+                    item.noBatch = targetBatch.batch;
+                    item.ed = this.formatDateForInput(targetBatch.ed);
+                } else {
+                    // Jika tidak ada batch, set ke '-' jika benar-benar tidak ada batch sama sekali
+                    if (batches.length === 0) {
+                        item.noBatch = '-';
+                        item.ed = '';
+                    } else {
+                        item.noBatch = '';
+                        item.ed = '';
+                    }
+                }
+            },
+
+            getStokSaatIni(idObat, sumberDana = 'Total') {
+                const obat = this.inventoriObat.find(o => o['ID'] == idObat);
+                if (!obat) return 0;
+                if (sumberDana === 'APBD') return parseInt(obat['Stok APBD']) || 0;
+                if (sumberDana === 'JKN') return parseInt(obat['Stok JKN']) || 0;
+                return parseInt(obat['Total Stok']) || 0;
+            },
+
+            getNearestBatchInfo(obat) {
+                const batches = this.getBatchesForObat(obat['Nama Obat']);
+                if (batches && batches.length > 0) {
+                    return {
+                        batch: batches[0].batch || '-',
+                        ed: batches[0].ed || '-',
+                        sumber: batches[0].sumber || '-'
+                    };
+                }
+                return { batch: '-', ed: '-', sumber: '-' };
+            },
+
+            isExpired(dateStr) {
+                if (!dateStr || dateStr === '-') return false;
+                try {
+                    const edStr = this.formatDateForInput(dateStr);
+                    if (!edStr) return false;
+                    return new Date(edStr) < new Date();
+                } catch (e) { return false; }
+            },
+
+            onBatchChange(item) {
+                const batches = item._batches || this.getBatchesForObat(item.namaObat);
+                // Cari yang cocok dengan nomor batch dan sumber dana aktif dahulu
+                let b = batches.find(x => x.batch === item.noBatch && x.sumber === item.sumberDana);
+                if (!b) {
+                    // Jika tidak ada yang cocok dengan sumber dana aktif, cari yang cocok dengan nomor batch saja
+                    b = batches.find(x => x.batch === item.noBatch);
+                }
+                if (b) {
+                    item.ed = this.formatDateForInput(b.ed);
+                    item.sumberDana = b.sumber === 'JKN' ? 'JKN' : 'APBD';
+                } else {
+                    item.ed = '';
+                }
+            },
+
+            async simpanValidasiAction() {
+                const isValid = this.modalValidasi.items.every(item => item.pemberian !== '' && parseInt(item.pemberian) >= 0);
+                if (!isValid) return Swal.fire('Perhatian', 'Pastikan semua kolom pemberian diisi angka bulat minimal 0.', 'warning');
+
+                const overStok = this.modalValidasi.items.some(item => parseInt(item.pemberian) > this.getStokSaatIni(item.idObat, item.sumberDana));
+                if (overStok) return Swal.fire('Perhatian', 'Terdapat jumlah pemberian yang melebihi stok pada sumber dana yang dipilih!', 'warning');
+
+                // Validasi stok per-batch di modal validasi
+                for (const item of this.modalValidasi.items) {
+                    if (!item.noBatch || item.noBatch === '-' || item.noBatch === '') continue;
+                    if (!parseInt(item.pemberian)) continue;
+                    const batches = this.getBatchesForObat(item.namaObat);
+                    const batchInfo = batches.find(b => b.batch === item.noBatch && b.sumber === item.sumberDana);
+                    if (batchInfo && batchInfo.jumlah !== undefined) {
+                        if (parseInt(item.pemberian) > batchInfo.jumlah) {
+                            return Swal.fire({
+                                icon: 'warning',
+                                title: 'Stok Batch Tidak Cukup!',
+                                html: `Stok pada Batch <b>${item.noBatch}</b> untuk obat <b>${item.namaObat}</b> tidak mencukupi.<br>` +
+                                    `Stok tersedia di batch ini hanya <b>${batchInfo.jumlah}</b>.`,
+                                confirmButtonText: 'Mengerti'
+                            });
+                        }
+                    }
+                }
+
+                Swal.fire({
+                    title: 'Konfirmasi Validasi',
+                    text: "Memvalidasi akan memotong stok di inventori sesuai dengan jumlah 'Diberikan' dari sumber yang dipilih. Anda yakin?",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Validasi!',
+                    confirmButtonColor: '#10b981'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        this.modalValidasi.show = false;
+                        try {
+                            const idReq = this.modalValidasi.reqData['ID Permintaan'];
+                            const unitTujuan = this.modalValidasi.reqData['Unit/Jejaring'];
+                            const res = await runApi('validasiPermintaan', idReq, this.modalValidasi.items, unitTujuan);
+                            if (res.success) {
+                                Swal.fire({ icon: 'success', title: 'Permintaan Divalidasi', text: res.message, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                                this.fetchData(); // ini akan me-refresh data permintaan dan data stok terbaru
+                            } else {
+                                Swal.fire('Gagal', res.message, 'error');
+                            }
+                        } catch (e) {
+                            Swal.fire('Error', 'Terjadi kesalahan sistem saat memvalidasi', 'error');
+                        }
+                        this.isLoading = false;
+                    }
+                });
+            },
+
+            async tandaiSelesai(id) {
+                this.isLoading = true;
+                await runApi('selesaikanPermintaan', id);
+                this.fetchData();
+            },
+
+            printSBBK(reqData) {
+                let dataToPrint = JSON.parse(JSON.stringify(reqData));
+                if (dataToPrint && dataToPrint['Detail Obat (JSON)']) {
+                    dataToPrint['Detail Obat (JSON)'].sort((a, b) => String(a.namaObat).localeCompare(String(b.namaObat)));
+                }
+                this.printData = dataToPrint;
+
+                // Show print section, hide others via CSS print media query handle it but we need to ensure the dom updates first
+                setTimeout(() => {
+                    document.getElementById('print-section').style.display = 'block';
+                    window.print();
+                    document.getElementById('print-section').style.display = 'none';
+                }, 200);
+            },
+
+            printSemuaRekapSBBK() {
+                try {
+                    let judul = this.getJudulBulan();
+                    document.getElementById('print-judul-bulan').innerText = judul;
+                } catch (err) {
+                    console.error('Error saat menentukan judul bulan:', err);
+                    document.getElementById('print-judul-bulan').innerText = 'Semua Data';
+                }
+
+                setTimeout(() => {
+                    document.getElementById('print-rekap-sbbk').style.display = 'block';
+                    window.print();
+                    document.getElementById('print-rekap-sbbk').style.display = 'none';
+                }, 200);
+            },
+
+            printStokKeluar(group) {
+                // Map Stok Keluar group object to match printData structure
+                let sortedObatList = [...group.obatList].sort((a, b) => String(a['Nama Obat']).localeCompare(String(b['Nama Obat'])));
+                this.printData = {
+                    'ID Permintaan': (group.allIds && group.allIds.length > 0) ? group.allIds[0].split('-').join('') : '-',
+                    'Tanggal': group.tanggal || '',
+                    'Unit/Jejaring': group.unitTujuan || '-',
+                    'Detail Obat (JSON)': sortedObatList.map(item => {
+                        const obatInfo = this.inventoriObat.find(o => o['Nama Obat'] === item['Nama Obat']);
+                        return {
+                            namaObat: item['Nama Obat'],
+                            satuan: obatInfo ? obatInfo['Satuan'] : '-',
+                            jumlah: item['Jumlah'],
+                            pemberian: item['Jumlah'],
+                            sumberDana: item['Sumber Dana'],
+                            noBatch: item['No. Batch'],
+                            ed: item['ED']
+                        };
+                    })
+                };
+
+                // Wait for x-data update then print
+                setTimeout(() => {
+                    document.getElementById('print-section').style.display = 'block';
+                    window.print();
+                    document.getElementById('print-section').style.display = 'none';
+                }, 200);
+            },
+
+            // Stok Masuk Admin Logic
+            openModalDetailStok(title, items, group = null) {
+                let sortedItems = [...items].sort((a, b) => String(a['Nama Obat']).localeCompare(String(b['Nama Obat'])));
+                this.modalDetailStok.title = title;
+                this.modalDetailStok.items = sortedItems;
+                this.modalDetailStok.currentGroup = group;
+                this.modalDetailStok.isKeluar = title.includes('Keluar');
+                this.modalDetailStok.show = true;
+            },
+            openModalStokMasuk() {
+                this.modalStok.isEdit = false;
+                this.modalStok.oldIds = [];
+                this.modalStok.oldItems = [];
+                this.modalStok.sumberUmum = '';
+                this.modalStok.tanggal = '';
+                this.modalStok.items = [{ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', harga: 0 }];
+                this.modalStok.show = true;
+            },
+            editStokMasuk(group) {
+                this.modalStok.isEdit = true;
+                this.modalStok.oldIds = group.allIds;
+                this.modalStok.oldItems = group.obatList.map(item => ({
+                    namaObat: item['Nama Obat'],
+                    jumlah: parseInt(item['Jumlah']) || 0,
+                    sumberDana: item['Sumber Dana']
+                }));
+                this.modalStok.sumberUmum = group.keterangan;
+
+                if (group.tanggal) {
+                    const parts = group.tanggal.split(' ')[0].split('/');
+                    if (parts.length === 3) {
+                        this.modalStok.tanggal = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                    }
+                }
+
+                this.modalStok.items = group.obatList.map((item, idx) => {
+                    const ob = this.inventoriObat.find(o => (o['Nama Obat'] || '').trim().toUpperCase() === (item['Nama Obat'] || '').trim().toUpperCase());
+                    return {
+                        uid: Date.now() + idx + Math.random(),
+                        idObat: ob ? ob['ID'] : '',
+                        tempNamaObat: item['Nama Obat'],
+                        namaObat: item['Nama Obat'],
+                        jumlah: this.parseNumberSafe(item['Jumlah']) || 1,
+                        harga: this.parseNumberSafe(item['Harga']),
+                        sumberDana: item['Sumber Dana'] || 'APBD',
+                        noBatch: item['No. Batch'] || '',
+                        ed: item['ED'] || ''
+                    };
+                });
+                this.modalStok.show = true;
+            },
+            addStokRow() {
+                this.modalStok.items.unshift({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', harga: 0, noBatch: '', ed: '' });
+            },
+            removeStokRow(index) {
+                this.modalStok.items.splice(index, 1);
+            },
+            updateObatDetailStok(index) {
+                const id = this.modalStok.items[index].idObat;
+                const obat = this.inventoriObat.find(o => o['ID'] == id);
+                if (obat) {
+                    this.modalStok.items[index].namaObat = obat['Nama Obat'];
+                }
+            },
+            async simpanStokMasukAction() {
+                if (!this.modalStok.sumberUmum) return Swal.fire('Perhatian', 'Sumber/Keterangan Umum harus diisi', 'warning');
+                if (this.modalStok.items.length === 0) return Swal.fire('Perhatian', 'Pilih minimal satu obat', 'warning');
+
+                const isValid = this.modalStok.items.every(item => item.idObat && this.parseNumberSafe(item.jumlah) > 0);
+                if (!isValid) return Swal.fire('Perhatian', 'Pastikan semua obat telah dipilih dan jumlah lebih dari 0', 'warning');
+
+                // Format data ke layout yang diminta backend API saveStokMasuk (yaitu array of objects)
+                const payload = this.modalStok.items.map(item => ({
+                    idObat: item.idObat,
+                    namaObat: item.namaObat,
+                    jumlah: item.jumlah,
+                    sumberDana: item.sumberDana,
+                    harga: this.parseNumberSafe(item.harga),
+                    total: (this.parseNumberSafe(item.jumlah) * this.parseNumberSafe(item.harga)),
+                    keterangan: this.modalStok.sumberUmum,
+                    tanggal: this.modalStok.tanggal,
+                    noBatch: item.noBatch || '',
+                    ed: item.ed || ''
+                }));
+
+                this.isLoading = true;
+                this.modalStok.show = false;
+                try {
+                    let res;
+                    if (this.modalStok.isEdit) {
+                        res = await runApi('updateStokMasuk', {
+                            oldIds: this.modalStok.oldIds,
+                            oldItems: this.modalStok.oldItems,
+                            newPayload: payload
+                        });
+                    } else {
+                        res = await runApi('saveStokMasuk', payload);
+                    }
+
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Stok Masuk Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                        this.fetchData();
+                    } else {
+                        Swal.fire('Gagal', res.message || 'Terjadi kesalahan sistem', 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan stok masuk', 'error');
+                }
+                this.isLoading = false;
+            },
+            hapusStokMasuk(id) {
+                Swal.fire({
+                    title: 'Hapus Riwayat?',
+                    text: "Stok akan disesuaikan ulang berdasarkan penghapusan riwayat stok masuk.",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Hapus'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        await runApi('deleteStokMasuk', id);
+                        this.fetchData();
+                    }
+                });
+            },
+
+            // Stok Keluar Admin Logic
+            openModalStokKeluar() {
+                this.modalStokKeluar.isEdit = false;
+                this.modalStokKeluar.oldIds = [];
+                this.modalStokKeluar.oldItems = [];
+                this.modalStokKeluar.unitTujuanUmum = '';
+                this.modalStokKeluar.tanggal = '';
+                this.modalStokKeluar.items = [{ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', noBatch: '', ed: '' }];
+                this.modalStokKeluar.show = true;
+            },
+            editStokKeluar(group) {
+                this.modalStokKeluar.isEdit = true;
+                this.modalStokKeluar.oldIds = group.allIds;
+                this.modalStokKeluar.oldItems = group.obatList.map(item => ({
+                    namaObat: item['Nama Obat'],
+                    jumlah: parseInt(item['Jumlah']) || 0,
+                    sumberDana: item['Sumber Dana'],
+                    noBatch: item['No. Batch'] || '',
+                    ed: item['ED'] || ''
+                }));
+                this.modalStokKeluar.unitTujuanUmum = group.unitTujuan;
+
+                // Fix 1: Isi tanggal dari data group (sama seperti editStokMasuk)
+                if (group.tanggal) {
+                    const parts = group.tanggal.split(' ')[0].split('/');
+                    if (parts.length === 3) {
+                        this.modalStokKeluar.tanggal = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                    }
+                }
+
+                this.modalStokKeluar.items = group.obatList.map((item, idx) => {
+                    const ob = this.inventoriObat.find(o => (o['Nama Obat'] || '').trim().toUpperCase() === (item['Nama Obat'] || '').trim().toUpperCase());
+                    return {
+                        uid: Date.now() + idx + Math.random(),
+                        idObat: ob ? ob['ID'] : '',
+                        tempNamaObat: item['Nama Obat'],
+                        namaObat: item['Nama Obat'],
+                        jumlah: parseInt(item['Jumlah']) || 1,
+                        sumberDana: item['Sumber Dana'] || 'APBD',
+                        noBatch: '', // Will be set in $nextTick
+                        ed: String(item['ED'] || '').trim(),
+                        _batches: ob ? this.getBatchesForObat(ob['Nama Obat']) : [] // Precompute batches list!
+                    };
+                });
+                this.modalStokKeluar.show = true;
+
+                // Fix: Set noBatch using setTimeout to guarantee x-for has completely finished rendering DOM options
+                setTimeout(() => {
+                    this.modalStokKeluar.items.forEach((item, idx) => {
+                        item.noBatch = String(group.obatList[idx]['No. Batch'] || '').trim();
+                    });
+                }, 50);
+            },
+            addStokKeluarRow() {
+                this.modalStokKeluar.items.unshift({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', noBatch: '', ed: '' });
+            },
+            removeStokKeluarRow(index) {
+                this.modalStokKeluar.items.splice(index, 1);
+            },
+            updateObatDetailStokKeluar(index) {
+                const id = this.modalStokKeluar.items[index].idObat;
+                const obat = this.inventoriObat.find(o => o['ID'] == id);
+                if (obat) {
+                    const item = this.modalStokKeluar.items[index];
+                    item.namaObat = obat['Nama Obat'];
+                    // Pilih batch terdekat dari seluruh sumber dana secara otomatis (FEFO)
+                    this.selectNearestBatch(item);
+                }
+            },
+            async simpanStokKeluarAction() {
+                if (!this.modalStokKeluar.unitTujuanUmum) return Swal.fire('Perhatian', 'Unit Tujuan/Keterangan Umum harus diisi', 'warning');
+                if (this.modalStokKeluar.items.length === 0) return Swal.fire('Perhatian', 'Pilih minimal satu obat', 'warning');
+
+                const isValid = this.modalStokKeluar.items.every(item => item.idObat && this.parseNumberSafe(item.jumlah) > 0);
+                if (!isValid) return Swal.fire('Perhatian', 'Pastikan semua obat telah dipilih dan jumlah lebih dari 0', 'warning');
+
+                // Fix 2: Saat edit, tambahkan kembali stok lama ke stok tersedia
+                // (backend akan refund stok lama sebelum memotong stok baru)
+                const overStok = this.modalStokKeluar.items.some(item => {
+                    let stokTersedia = this.getStokSaatIni(item.idObat, item.sumberDana);
+                    if (this.modalStokKeluar.isEdit) {
+                        const oldItem = this.modalStokKeluar.oldItems.find(
+                            o => o.namaObat === item.namaObat && o.sumberDana === item.sumberDana
+                        );
+                        if (oldItem) stokTersedia += oldItem.jumlah;
+                    }
+                    return parseInt(item.jumlah) > stokTersedia;
+                });
+                if (overStok) return Swal.fire('Perhatian', 'Terdapat jumlah pemberian yang melebihi stok pada sumber dana yang dipilih!', 'warning');
+
+                // Validasi stok per-batch (jika batch dipilih dan memiliki data jumlah di rincianStok)
+                for (const item of this.modalStokKeluar.items) {
+                    if (!item.noBatch || item.noBatch === '-' || item.noBatch === '') continue;
+                    const batches = this.getBatchesForObat(item.namaObat || item.tempNamaObat);
+                    const batchInfo = batches.find(b => b.batch === item.noBatch && b.sumber === item.sumberDana);
+                    if (batchInfo && batchInfo.jumlah !== undefined) {
+                        let availableBatchStock = batchInfo.jumlah;
+                        if (this.modalStokKeluar.isEdit) {
+                            const oldItem = this.modalStokKeluar.oldItems.find(
+                                o => (o.namaObat === item.namaObat || o.namaObat === item.tempNamaObat) &&
+                                    o.sumberDana === item.sumberDana &&
+                                    o.noBatch === item.noBatch
+                            );
+                            if (oldItem) availableBatchStock += oldItem.jumlah;
+                        }
+                        if (parseInt(item.jumlah) > availableBatchStock) {
+                            return Swal.fire({
+                                icon: 'warning',
+                                title: 'Stok Batch Tidak Cukup!',
+                                html: `Stok pada Batch <b>${item.noBatch}</b> untuk obat <b>${item.namaObat}</b> tidak mencukupi.<br>` +
+                                    `Stok tersedia di batch ini hanya <b>${availableBatchStock}</b>.`,
+                                confirmButtonText: 'Mengerti'
+                            });
+                        }
+                    }
+                }
+
+                const payload = this.modalStokKeluar.items.map(item => ({
+                    idObat: item.idObat,
+                    namaObat: item.namaObat,
+                    jumlah: item.jumlah,
+                    sumberDana: item.sumberDana,
+                    unitTujuan: this.modalStokKeluar.unitTujuanUmum,
+                    tanggal: this.modalStokKeluar.tanggal,
+                    noBatch: item.noBatch || '',
+                    ed: item.ed || ''
+                }));
+
+                this.isLoading = true;
+                this.modalStokKeluar.show = false;
+                try {
+                    let res;
+                    if (this.modalStokKeluar.isEdit) {
+                        res = await runApi('updateStokKeluar', {
+                            oldIds: this.modalStokKeluar.oldIds,
+                            oldItems: this.modalStokKeluar.oldItems,
+                            newPayload: payload
+                        });
+                    } else {
+                        res = await runApi('saveStokKeluar', payload);
+                    }
+
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: this.modalStokKeluar.isEdit ? 'Stok Diperbarui' : 'Stok Dipotong', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                        this.fetchData();
+                    } else {
+                        Swal.fire('Gagal', res.message, 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan stok manual', 'error');
+                }
+                this.isLoading = false;
+            },
+            hapusStokKeluar(id) {
+                Swal.fire({
+                    title: 'Hapus Riwayat?',
+                    text: "Menghapus riwayat ini akan mengembalikan stok obat ke Inventori secara otomatis.",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Hapus',
+                    cancelButtonText: 'Batal'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        await runApi('deleteStokKeluar', id);
+                        this.fetchData();
+                    }
+                });
+            },
+
+            // Menu Logic
+            openModalMenu() {
+                this.modalMenu = { show: true, id: null, nama: '', icon: 'fas fa-folder', links: [{ namaLink: '', url: '' }] };
+            },
+            editMenu(menu) {
+                this.modalMenu = {
+                    show: true,
+                    id: menu.id,
+                    nama: menu.nama,
+                    icon: menu.icon || 'fas fa-folder',
+                    // Deep clone to avoid mutating main state until save
+                    links: (menu.links && menu.links.length) ? JSON.parse(JSON.stringify(menu.links)) : []
+                };
+                if (this.modalMenu.links.length === 0) {
+                    this.modalMenu.links.push({ namaLink: '', url: '' });
+                }
+            },
+            addMenuLink() {
+                this.modalMenu.links.push({ namaLink: '', url: '' });
+            },
+            removeMenuLink(idx) {
+                this.modalMenu.links.splice(idx, 1);
+            },
+            async simpanMenuAction() {
+                if (!this.modalMenu.nama) return Swal.fire('Perhatian', 'Label Menu harus diisi!', 'warning');
+
+                // Filter valid links
+                const validLinks = this.modalMenu.links.filter(lk => lk.namaLink.trim() !== '' && lk.url.trim() !== '');
+                if (validLinks.length === 0) return Swal.fire('Perhatian', 'Tambahkan minimal satu pasang Nama Link dan URL yang valid!', 'warning');
+
+                const payload = {
+                    id: this.modalMenu.id,
+                    nama: this.modalMenu.nama,
+                    icon: this.modalMenu.icon,
+                    link: JSON.stringify(validLinks) // Serialize for backend saving
+                };
+
+                this.isLoading = true;
+                this.modalMenu.show = false;
+                try {
+                    const res = await runApi('saveMenu', payload);
+                    if (res && res.success) {
+                        Swal.fire({ icon: 'success', title: 'Menu Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                        this.fetchData();
+                    } else if (!res) {
+                        // Mocking fallback
+                        this.fetchData();
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan menu.', 'error');
+                    this.fetchData(); // fallback even on mock error
+                }
+                this.isLoading = false;
+            },
+            async hapusMenu(id) {
+                Swal.fire({
+                    title: 'Hapus Menu?',
+                    text: "Apakah Anda yakin ingin menghapus menu berserta link-nya?",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Hapus'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        await runApi('deleteMenu', id);
+                        this.fetchData();
+                    }
+                });
+            }
+        }
+    }
+</script>
+<!-- Anti Bypass Console Script -->
+<script>
+    // 1. Matikan Klik Kanan (Context Menu)
+    document.addEventListener('contextmenu', event => event.preventDefault());
+
+    // 2. Matikan Shortcut Developer Tools (F12, Ctrl+Shift+I/J/C, Ctrl+U)
+    document.addEventListener('keydown', function (e) {
+        // F12
+        if (e.keyCode === 123) {
+            e.preventDefault();
+            return false;
+        }
+        // Ctrl+Shift+I / Ctrl+Shift+J / Ctrl+Shift+C
+        if (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) {
+            e.preventDefault();
+            return false;
+        }
+        // Ctrl+U (View Source)
+        if (e.ctrlKey && e.keyCode === 85) {
+            e.preventDefault();
+            return false;
+        }
+    });
+</script>
