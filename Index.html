@@ -1514,50 +1514,7 @@
             </div>
         </div>
 
-        <!-- Mobile Bottom Navigation Bar -->
-        <nav class="md:hidden flex justify-around items-center border-t py-2 px-1 shrink-0 z-20 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] transition-colors duration-200"
-            :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-white/95 border-gray-100/80 text-gray-600'">
-
-            <!-- Dashboard -->
-            <button @click="currentPage = 'dashboard'"
-                class="flex flex-col items-center justify-center flex-1 py-1 text-[10px] font-semibold focus:outline-none transition active:scale-90 transform-gpu"
-                :class="currentPage === 'dashboard' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'">
-                <i class="fas fa-bullhorn text-lg mb-1"></i>
-                <span>Info</span>
-            </button>
-
-            <!-- Public Catalog (Non-admin) / Admin Inventori (Admin) -->
-            <button @click="currentPage = isLoggedIn ? 'admin-inventori' : 'public-inventori'"
-                class="flex flex-col items-center justify-center flex-1 py-1 text-[10px] font-semibold focus:outline-none transition active:scale-90 transform-gpu"
-                :class="(currentPage === 'public-inventori' || currentPage === 'admin-inventori') ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'">
-                <i class="fas fa-pills text-lg mb-1"></i>
-                <span x-text="isLoggedIn ? 'Obat' : 'Katalog'"></span>
-            </button>
-
-            <!-- Public SBBK (Non-admin) / Admin Stok Masuk (Admin) -->
-            <button @click="currentPage = isLoggedIn ? 'admin-stok-masuk' : 'public-sbbk'"
-                class="flex flex-col items-center justify-center flex-1 py-1 text-[10px] font-semibold focus:outline-none transition active:scale-90 transform-gpu"
-                :class="(currentPage === 'public-sbbk' || currentPage === 'admin-stok-masuk') ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'">
-                <i class="fas text-lg mb-1" :class="isLoggedIn ? 'fa-arrow-down' : 'fa-receipt'"></i>
-                <span x-text="isLoggedIn ? 'Masuk' : 'SBBK'"></span>
-            </button>
-
-            <!-- Only for Admin: Stok Keluar -->
-            <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-keluar'"
-                class="flex flex-col items-center justify-center flex-1 py-1 text-[10px] font-semibold focus:outline-none transition active:scale-90 transform-gpu"
-                :class="currentPage === 'admin-stok-keluar' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'">
-                <i class="fas fa-arrow-up text-lg mb-1"></i>
-                <span>Keluar</span>
-            </button>
-
-            <!-- Menu Button (Open Sidebar) -->
-            <button @click="sidebarOpen = !sidebarOpen"
-                class="flex flex-col items-center justify-center flex-1 py-1 text-[10px] font-semibold focus:outline-none transition active:scale-90 transform-gpu"
-                :class="sidebarOpen ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'">
-                <i class="fas fa-bars text-lg mb-1"></i>
-                <span>Menu</span>
-            </button>
-        </nav>
+        <!-- Mobile Bottom Navigation Bar removed in favor of floating bottom navbar -->
     </main>
 
     <!-- Modal Form User Admin -->
@@ -2987,7 +2944,7 @@
     <button x-show="currentPage === 'public-inventori'" @click="isCartModalOpen = true"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-50"
         x-transition:enter-end="opacity-100 scale-100"
-        class="fab-pulse fixed bottom-6 right-6 bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl w-16 h-16 shadow-xl shadow-blue-500/30 hover:shadow-2xl hover:shadow-blue-500/40 hover:scale-110 active:scale-95 transform-gpu transition duration-200 z-40 flex items-center justify-center"
+        class="fab-pulse fixed bottom-24 right-6 md:bottom-6 bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl w-16 h-16 shadow-xl shadow-blue-500/30 hover:shadow-2xl hover:shadow-blue-500/40 hover:scale-110 active:scale-95 transform-gpu transition duration-200 z-40 flex items-center justify-center"
         style="display: none;">
         <i class="fas fa-shopping-cart text-xl"></i>
         <span x-show="publicCart.length > 0" x-transition
@@ -3103,31 +3060,40 @@
     <nav class="md:hidden mobile-bottom-nav"
         :class="isDarkMode ? 'mobile-nav-dark' : 'mobile-nav-light'">
 
-        <!-- Dashboard -->
-        <button @click="currentPage = 'dashboard'"
+        <!-- === ADMIN NAV (only when logged in) === -->
+        <!-- Dashboard Admin -->
+        <button x-show="isLoggedIn" @click="currentPage = 'dashboard'"
             class="mobile-nav-item"
             :class="currentPage === 'dashboard' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-chart-pie text-lg"></i>
             <span>Dashboard</span>
         </button>
 
-        <!-- Inventori -->
-        <button @click="currentPage = 'public-inventori'"
+        <!-- Inventori Obat Admin -->
+        <button x-show="isLoggedIn" @click="currentPage = 'admin-inventori'"
             class="mobile-nav-item"
-            :class="currentPage === 'public-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
-            <i class="fas fa-capsules text-lg"></i>
+            :class="currentPage === 'admin-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-boxes text-lg"></i>
             <span>Inventori</span>
         </button>
 
-        <!-- SBBK -->
-        <button @click="currentPage = 'public-sbbk'"
+        <!-- Stok Masuk Admin -->
+        <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-masuk'"
             class="mobile-nav-item"
-            :class="currentPage === 'public-sbbk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
-            <i class="fas fa-receipt text-lg"></i>
-            <span>SBBK</span>
+            :class="currentPage === 'admin-stok-masuk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-arrow-down text-lg"></i>
+            <span>Masuk</span>
         </button>
 
-        <!-- Menu (only when logged in) -->
+        <!-- Stok Keluar Admin -->
+        <button x-show="isLoggedIn" @click="currentPage = 'admin-stok-keluar'"
+            class="mobile-nav-item"
+            :class="currentPage === 'admin-stok-keluar' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-arrow-up text-lg"></i>
+            <span>Keluar</span>
+        </button>
+
+        <!-- Menu Admin -->
         <button x-show="isLoggedIn" @click="sidebarOpen = !sidebarOpen"
             class="mobile-nav-item"
             :class="sidebarOpen ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
@@ -3135,13 +3101,38 @@
             <span>Menu</span>
         </button>
 
-        <!-- Login (only when NOT logged in) -->
-        <button x-show="!isLoggedIn" @click="showLogin = true"
-            class="mobile-nav-item mobile-nav-login">
-            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md">
-                <i class="fas fa-sign-in-alt text-white text-sm"></i>
-            </div>
-            <span class="text-blue-600 font-bold">Login</span>
+
+        <!-- === PUBLIC NAV (only when NOT logged in) === -->
+        <!-- Dashboard Publik -->
+        <button x-show="!isLoggedIn" @click="currentPage = 'dashboard'"
+            class="mobile-nav-item"
+            :class="currentPage === 'dashboard' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-chart-pie text-lg"></i>
+            <span>Dashboard</span>
+        </button>
+
+        <!-- Inventori & Permintaan Publik -->
+        <button x-show="!isLoggedIn" @click="currentPage = 'public-inventori'"
+            class="mobile-nav-item"
+            :class="currentPage === 'public-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-capsules text-lg"></i>
+            <span>Inventori</span>
+        </button>
+
+        <!-- SBBK Publik -->
+        <button x-show="!isLoggedIn" @click="currentPage = 'public-sbbk'"
+            class="mobile-nav-item"
+            :class="currentPage === 'public-sbbk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-receipt text-lg"></i>
+            <span>SBBK</span>
+        </button>
+
+        <!-- Menu Publik (opens sidebar for SBBK, Login, etc.) -->
+        <button x-show="!isLoggedIn" @click="sidebarOpen = !sidebarOpen"
+            class="mobile-nav-item"
+            :class="sidebarOpen ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
+            <i class="fas fa-bars-staggered text-lg"></i>
+            <span>Menu</span>
         </button>
 
     </nav>
