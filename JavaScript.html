@@ -90,6 +90,7 @@
             currentPage: 'dashboard',
             sidebarOpen: false, // Ditambahkan untuk mobile
             showScrollTop: false, // Tombol scroll ke atas di inventori
+            showScrollBottom: true, // Tombol scroll ke bawah di inventori
             initialDataLoaded: false,
 
             loginData: { username: '', password: '', currentUsername: '', role: 'user', aksesMenu: [] },
@@ -436,7 +437,7 @@
                 }
 
                 // Setup scroll listener untuk tombol "Ke Atas" di halaman inventori
-                // Setiap halaman sekarang punya scroll container sendiri (absolute inset-0 overflow-y-auto)
+                // Setiap halaman sekarang punya scroll container sendiri (absolute inset-0 overflow-y-auto)                // Scroll isolation listener
                 const self = this;
                 const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
                 if (mainWrapper) {
@@ -444,10 +445,35 @@
                         if (e.target && e.target.classList.contains('overflow-y-auto')) {
                             if (self.currentPage === 'admin-inventori') {
                                 self.showScrollTop = e.target.scrollTop > 200;
+                                self.showScrollBottom = (e.target.scrollHeight - e.target.scrollTop - e.target.clientHeight) > 200;
                             }
                         }
                     }, { passive: true, capture: true });
                 }
+
+                this.$watch('currentPage', (value) => {
+                    if (value === 'admin-inventori') {
+                        this.showScrollTop = false;
+                        this.showScrollBottom = true;
+                        this.$nextTick(() => {
+                            const scroller = document.querySelector('div[x-show="currentPage === \'admin-inventori\'"]');
+                            if (scroller) {
+                                this.showScrollTop = scroller.scrollTop > 200;
+                                this.showScrollBottom = (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) > 200;
+                            }
+                        });
+                    }
+                });
+
+                this.$watch('searchObat', () => {
+                    this.$nextTick(() => {
+                        const scroller = document.querySelector('div[x-show="currentPage === \'admin-inventori\'"]');
+                        if (scroller) {
+                            this.showScrollTop = scroller.scrollTop > 200;
+                            this.showScrollBottom = (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) > 200;
+                        }
+                    });
+                });
 
                 this.fetchData();
             },
@@ -461,6 +487,19 @@
                     );
                     if (activeScroller) {
                         activeScroller.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                }
+            },
+
+            scrollToBottomInventori() {
+                // Cari scroll container aktif (halaman admin-inventori)
+                const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
+                if (mainWrapper) {
+                    const activeScroller = Array.from(mainWrapper.children).find(el => 
+                        el.style.display !== 'none' && el.classList.contains('overflow-y-auto')
+                    );
+                    if (activeScroller) {
+                        activeScroller.scrollTo({ top: activeScroller.scrollHeight, behavior: 'smooth' });
                     }
                 }
             },
@@ -947,10 +986,12 @@
                     this.modalObat.data.sisaStok = fullObatData.totalAkhir;
                     this.modalObat.data.nearestBatch = fullObatData.nearestBatch;
                     this.modalObat.data.nearestED = fullObatData.nearestED;
+                    this.modalObat.data.nearestSumber = fullObatData.nearestSumber;
                 } else {
                     this.modalObat.data.sisaStok = undefined;
                     this.modalObat.data.nearestBatch = '-';
                     this.modalObat.data.nearestED = '-';
+                    this.modalObat.data.nearestSumber = '-';
                 }
                 this.openModalObat(true);
             },

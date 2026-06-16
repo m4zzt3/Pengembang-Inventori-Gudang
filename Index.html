@@ -964,7 +964,7 @@
                                             class="text-[10px] font-bold px-2.5 py-0.5 rounded-full"
                                             x-show="obat.nearestED !== '-'"
                                             :class="isExpired(obat.nearestED) ? 'bg-red-50 text-red-600 border border-red-100 dark:bg-red-950/30 dark:text-red-400' : 'bg-amber-50 text-amber-600 border border-amber-100'"
-                                            x-text="'ED: ' + obat.nearestED">
+                                            x-text="'ED: ' + obat.nearestED + (obat.nearestSumber && obat.nearestSumber !== '-' ? ' | ' + obat.nearestSumber : '')">
                                         </span>
                                     </div>
                                 </div>
@@ -1479,24 +1479,44 @@
 
         </div>
 
-        <!-- Scroll to Top Floating Button (only visible on admin-inventori page when scrolled) -->
-        <button
-            id="btn-scroll-top"
-            x-show="currentPage === 'admin-inventori' && showScrollTop"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 scale-75"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-75"
-            @click="scrollToTopInventori()"
-            class="fixed bottom-[5.5rem] right-4 md:bottom-8 md:right-8 z-40 w-12 h-12 rounded-2xl shadow-xl flex flex-col items-center justify-center gap-0.5 font-bold text-white active:scale-90 transition transform-gpu"
-            :class="isDarkMode ? 'bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-900/40' : 'bg-gradient-to-br from-blue-600 to-indigo-600 shadow-blue-500/30'"
-            style="display: none;"
-            title="Ke Atas">
-            <i class="fas fa-arrow-up text-sm"></i>
-            <span class="text-[8px] leading-none">ATAS</span>
-        </button>
+        <!-- Scroll Floating Helpers (only visible on admin-inventori page) -->
+        <div class="fixed bottom-[5.5rem] right-3 md:bottom-8 md:right-8 z-40 flex flex-col gap-2"
+             x-show="currentPage === 'admin-inventori'" x-cloak>
+            
+            <!-- Button Scroll to Top -->
+            <button
+                @click="scrollToTopInventori()"
+                x-show="showScrollTop"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-75"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-75"
+                class="w-14 h-14 md:w-12 md:h-12 rounded-2xl shadow-xl flex flex-col items-center justify-center gap-0.5 font-bold text-white active:scale-90 transition transform-gpu"
+                :class="isDarkMode ? 'bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-900/40' : 'bg-gradient-to-br from-blue-600 to-indigo-600 shadow-blue-500/30'"
+                title="Ke Atas">
+                <i class="fas fa-arrow-up text-sm md:text-xs"></i>
+                <span class="text-[8px] md:text-[7px] leading-none">ATAS</span>
+            </button>
+
+            <!-- Button Scroll to Bottom -->
+            <button
+                @click="scrollToBottomInventori()"
+                x-show="showScrollBottom"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-75"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-75"
+                class="w-14 h-14 md:w-12 md:h-12 rounded-2xl shadow-xl flex flex-col items-center justify-center gap-0.5 font-bold text-white active:scale-90 transition transform-gpu"
+                :class="isDarkMode ? 'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-900/40' : 'bg-gradient-to-br from-emerald-600 to-teal-600 shadow-emerald-500/30'"
+                title="Ke Bawah">
+                <i class="fas fa-arrow-down text-sm md:text-xs"></i>
+                <span class="text-[8px] md:text-[7px] leading-none">BAWAH</span>
+            </button>
+        </div>
 
         <!-- Mobile Bottom Navigation Bar -->
         <nav class="md:hidden flex justify-around items-center border-t py-2 px-1 shrink-0 z-20 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] transition-colors duration-200"
@@ -2130,7 +2150,7 @@
                         <p class="text-[10px] text-blue-600 font-bold uppercase tracking-wider mb-1">ED Terdekat</p>
                         <p class="text-sm font-bold text-gray-800 line-clamp-1"
                             :class="(modalObat.data.nearestED && new Date(modalObat.data.nearestED) < new Date()) ? 'text-red-600' : ''"
-                            x-text="modalObat.data.nearestED || '-'"></p>
+                            x-text="modalObat.data.nearestED && modalObat.data.nearestED !== '-' ? modalObat.data.nearestED + (modalObat.data.nearestSumber && modalObat.data.nearestSumber !== '-' ? ' | ' + modalObat.data.nearestSumber : '') : '-'"></p>
                     </div>
                 </div>
                 <div>
