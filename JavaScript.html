@@ -2310,6 +2310,8 @@
                 if (obat) {
                     const item = this.modalStokKeluar.items[index];
                     item.namaObat = obat['Nama Obat'];
+                    // Precompute batches agar dropdown x-for punya data untuk di-render
+                    item._batches = this.getBatchesForObat(obat['Nama Obat']);
                     // Pilih batch terdekat dari seluruh sumber dana secara otomatis (FEFO)
                     this.selectNearestBatch(item);
                 }

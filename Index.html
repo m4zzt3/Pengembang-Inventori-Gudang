@@ -2281,20 +2281,15 @@
                                             x-init="$watch('item.noBatch', val => $nextTick(() => { $el.value = val }))"
                                             class="w-full text-xs border-gray-300 rounded shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-2 py-2 border">
                                             <option value="">-- Pilih Batch & ED --</option>
-                                            <option x-show="item.noBatch" :value="item.noBatch"
-                                                x-text="item.noBatch + ' (Exp: ' + item.ed + ') [' + (item.sumberDana || 'APBD') + ']' + (getBatchStock(item.namaObat, item.noBatch, item.sumberDana, item._batches) !== null ? ' — Stok: ' + getBatchStock(item.namaObat, item.noBatch, item.sumberDana, item._batches) : '')">
-                                            </option>
                                             <template
-                                                x-for="b in (item._batches || []).filter(x => x.sumber === item.sumberDana)"
-                                                :key="b.batch + b.ed">
-                                                <template x-if="b.batch !== item.noBatch">
-                                                    <option :value="b.batch"
-                                                        x-text="b.batch + ' (Exp: ' + b.ed + ') [' + b.sumber + '] — Stok: ' + (b.jumlah ?? 0)">
-                                                    </option>
-                                                </template>
+                                                x-for="b in (item._batches || [])"
+                                                :key="b.batch + b.ed + b.sumber">
+                                                <option :value="b.batch"
+                                                    x-text="b.batch + ' (Exp: ' + b.ed + ') [' + b.sumber + '] — Stok: ' + (b.jumlah ?? 0) + (b.batch === item.noBatch && b.sumber === (item.sumberDana || 'APBD') ? ' ★' : '')">
+                                                </option>
                                             </template>
                                             <template
-                                                x-if="(item._batches || []).filter(x => x.sumber === item.sumberDana).length === 0 && (!item.noBatch || item.noBatch === '-')">
+                                                x-if="(item._batches || []).length === 0 && (!item.noBatch || item.noBatch === '-')">
                                                 <option value="-">Tanpa Batch / ED (-)</option>
                                             </template>
                                         </select>
@@ -2623,20 +2618,15 @@
                                             x-init="$watch('item.noBatch', val => $nextTick(() => { $el.value = val }))"
                                             class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border text-sm">
                                             <option value="">-- Pilih Batch & ED --</option>
-                                            <option x-show="item.noBatch" :value="item.noBatch"
-                                                x-text="item.noBatch + ' (Exp: ' + item.ed + ') [' + (item.sumberDana || 'APBD') + ']' + (getBatchStock(item.namaObat, item.noBatch, item.sumberDana, item._batches) !== null ? ' — Stok: ' + getBatchStock(item.namaObat, item.noBatch, item.sumberDana, item._batches) : '')">
-                                            </option>
                                             <template
-                                                x-for="b in (item._batches || []).filter(x => x.sumber === item.sumberDana)"
-                                                :key="b.batch + b.ed">
-                                                <template x-if="b.batch !== item.noBatch">
-                                                    <option :value="b.batch"
-                                                        x-text="b.batch + ' (Exp: ' + b.ed + ') [' + b.sumber + '] — Stok: ' + (b.jumlah ?? 0)">
-                                                    </option>
-                                                </template>
+                                                x-for="b in (item._batches || [])"
+                                                :key="b.batch + b.ed + b.sumber">
+                                                <option :value="b.batch"
+                                                    x-text="b.batch + ' (Exp: ' + b.ed + ') [' + b.sumber + '] — Stok: ' + (b.jumlah ?? 0) + (b.batch === item.noBatch && b.sumber === (item.sumberDana || 'APBD') ? ' ★' : '')">
+                                                </option>
                                             </template>
                                             <template
-                                                x-if="(item._batches || []).filter(x => x.sumber === item.sumberDana).length === 0 && (!item.noBatch || item.noBatch === '-')">
+                                                x-if="(item._batches || []).length === 0 && (!item.noBatch || item.noBatch === '-')">
                                                 <option value="-">Tanpa Batch / ED (-)</option>
                                             </template>
                                         </select>
