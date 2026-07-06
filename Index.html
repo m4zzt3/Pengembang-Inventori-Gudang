@@ -2544,7 +2544,7 @@
                         <div class="flex flex-wrap gap-3 items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
                             <div class="flex-1 min-w-0 relative"
                                 x-data="{ open: false, searchQuery: '', highlightIndex: -1 }">
-                                <div @click="open = !open; if(open) $nextTick(() => { $refs.searchInput.focus(); highlightIndex = -1 })"
+                                <div @click="open = !open; if(open) $nextTick(() => { $refs.searchInput.focus(); highlightIndex = 0; const ul = $el.nextElementSibling.querySelector('ul'); if (ul) ul.scrollTop = 0 })"
                                     class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border flex justify-between items-center cursor-pointer text-sm">
                                     <span x-text="item.tempNamaObat || '-- Cari Obat --'"
                                         :class="!item.tempNamaObat ? 'text-gray-500' : 'text-gray-800'"
