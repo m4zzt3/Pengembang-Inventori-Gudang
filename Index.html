@@ -2564,10 +2564,10 @@
                                                 @click.stop
                                                 @keydown.down.prevent="
                                                     const fl = inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).slice(0, 15);
-                                                    if (highlightIndex < fl.length - 1) highlightIndex++
+                                                    if (highlightIndex < fl.length - 1) { highlightIndex++; $nextTick(() => { const el = $el.closest('[x-data]').querySelector('li.bg-blue-100'); if (el) el.scrollIntoView({ block: 'nearest' }) }) }
                                                 "
                                                 @keydown.up.prevent="
-                                                    if (highlightIndex > -1) highlightIndex--
+                                                    if (highlightIndex > -1) { highlightIndex--; $nextTick(() => { const el = $el.closest('[x-data]').querySelector('li.bg-blue-100'); if (el) el.scrollIntoView({ block: 'nearest' }) }) }
                                                 "
                                                 @keydown.enter.prevent="
                                                     const fl = inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).slice(0, 15);
