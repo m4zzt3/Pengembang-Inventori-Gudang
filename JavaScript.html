@@ -2299,10 +2299,35 @@
                 }, 50);
             },
             addStokKeluarRow() {
-                this.modalStokKeluar.items.unshift({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', noBatch: '', ed: '' });
+                this.modalStokKeluar.items.push({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', noBatch: '', ed: '' });
             },
             removeStokKeluarRow(index) {
                 this.modalStokKeluar.items.splice(index, 1);
+            },
+            handleJumlahEnter(index) {
+                this.modalStokKeluar.items.push({
+                    uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '',
+                    jumlah: '', sumberDana: 'APBD', noBatch: '', ed: ''
+                });
+                this.$nextTick(() => this.focusRowSearch(this.modalStokKeluar.items.length - 1));
+            },
+            handleJumlahTab(index) {
+                this.$nextTick(() => this.focusRowSearch(index));
+            },
+            focusRowSearch(rowIndex) {
+                const container = document.getElementById('stokKeluarRows');
+                if (!container) return;
+                const rows = container.querySelectorAll(':scope > div');
+                const row = rows[rowIndex];
+                if (!row) return;
+                const trigger = row.querySelector('.cursor-pointer');
+                if (trigger) {
+                    trigger.click();
+                    setTimeout(() => {
+                        const input = row.querySelector('input[type="text"]');
+                        if (input) input.focus();
+                    }, 150);
+                }
             },
             updateObatDetailStokKeluar(index) {
                 const id = this.modalStokKeluar.items[index].idObat;
