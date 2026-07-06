@@ -2299,17 +2299,17 @@
                 }, 50);
             },
             addStokKeluarRow() {
-                this.modalStokKeluar.items.push({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', noBatch: '', ed: '' });
+                this.modalStokKeluar.items.unshift({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', noBatch: '', ed: '' });
             },
             removeStokKeluarRow(index) {
                 this.modalStokKeluar.items.splice(index, 1);
             },
             handleJumlahEnter(index) {
-                this.modalStokKeluar.items.push({
+                this.modalStokKeluar.items.unshift({
                     uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '',
                     jumlah: '', sumberDana: 'APBD', noBatch: '', ed: ''
                 });
-                this.$nextTick(() => this.focusRowSearch(this.modalStokKeluar.items.length - 1));
+                this.$nextTick(() => this.focusRowSearch(0));
             },
             handleJumlahTab(index) {
                 this.$nextTick(() => this.focusRowSearch(index));
