@@ -140,6 +140,8 @@
             filterBulanPermintaan: '', // Filter bulan untuk permintaan
             filterBulanStokMasuk: '',
             filterBulanStokKeluar: '',
+            filterAnalisaBulan: '1',
+            filterAnalisaJenis: 'kekurangan',
 
             // Keranjang public
             publicCart: [],
@@ -585,7 +587,8 @@
                     'admin-stok-masuk': 'Riwayat Stok Masuk',
                     'admin-stok-keluar': 'Riwayat Stok Keluar',
                     'admin-menus': 'Pengaturan Menu Eksternal',
-                    'admin-users': 'Manajemen Akun User'
+                    'admin-users': 'Manajemen Akun User',
+                    'admin-analisa-stok': 'Laporan Analisa Stok'
                 };
                 if (this.currentPage.startsWith('custom-')) {
                     return this.activeCustomMenu ? this.activeCustomMenu.nama : 'Menu Custom';
@@ -1275,7 +1278,6 @@
                 const [selYear, selMonth] = this.filterBulanInventori.split('-').map(Number);
                 const isTahunan = this.filterSatuTahun;
                 const calcMap = {};
-
                 // Inisialisasi dari Stok Skrg (Live Stock)
                 this.inventoriObat.forEach(o => {
                     const nama = o['Nama Obat'];
@@ -1422,6 +1424,75 @@
                 this._laporanCacheKey = depKey;
                 this._cachedLaporanInventori = result;
                 return result;
+            },
+
+            // Analisa Stok: hitung total keluar dalam N bulan ke belakang vs stok terkini
+            get analisaStok() {
+                if (this.currentPage !== 'admin-analisa-stok') return [];
+                const mode = this.filterAnalisaBulan;
+
+                // Tentukan range bulan yang masuk hitungan
+                const today = new Date();
+                const currentYear = today.getFullYear();
+                const months = [];
+
+                if (mode === 'tahunan') {
+                    // Semua bulan dalam tahun ini
+                    for (let i = 0; i < 12; i++) {
+                        const d = new Date(currentYear, i, 1);
+                        months.push({ y: d.getFullYear(), m: d.getMonth() + 1 });
+                    }
+                } else {
+                    const nBulan = parseInt(mode) || 1;
+                    for (let i = 0; i < nBulan; i++) {
+                        const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+                        months.push({ y: d.getFullYear(), m: d.getMonth() + 1 });
+                    }
+                }
+
+                // Hitung total keluar per obat dalam range bulan tsb
+                const keluarMap = {};
+                this.stokKeluarList.forEach(sk => {
+                    const nama = sk['Nama Obat'];
+                    if (!nama) return;
+                    let y = 0, m = 0;
+                    if (sk['Tanggal']) {
+                        const parts = sk['Tanggal'].split(' ')[0].split('/');
+                        if (parts.length === 3) { y = parseInt(parts[2]); m = parseInt(parts[1]); }
+                    }
+                    const match = months.some(mo => mo.y === y && mo.m === m);
+                    if (!match) return;
+                    const qty = parseInt(sk['Jumlah']) || 0;
+                    keluarMap[nama] = (keluarMap[nama] || 0) + qty;
+                });
+
+                const jenis = this.filterAnalisaJenis;
+                const result = this.inventoriObat
+                    .map(o => {
+                        const nama = o['Nama Obat'];
+                        const liveTotal = (parseInt(o['Stok APBD']) || 0) + (parseInt(o['Stok JKN']) || 0);
+                        const totalKeluar = keluarMap[nama] || 0;
+                        const needed = Math.max(0, totalKeluar - liveTotal);
+                        return { nama, satuan: o['Satuan'], liveTotal, totalKeluar, needed };
+                    })
+                    .filter(item => {
+                        if (jenis === 'kekurangan') return item.needed > 0;
+                        if (jenis === 'kosong_aktif') return item.liveTotal === 0 && item.totalKeluar > 0;
+                        if (jenis === 'aman') return item.needed === 0 && item.totalKeluar > 0;
+                        return true; // 'semua'
+                    })
+                    .sort((a, b) => {
+                        if (jenis === 'kekurangan') return b.needed - a.needed;
+                        return b.totalKeluar - a.totalKeluar;
+                    });
+                return result;
+            },
+
+            get filteredAnalisaStok() {
+                const data = this.analisaStok;
+                if (!this.searchObat) return data;
+                const q = this.searchObat.toLowerCase();
+                return data.filter(item => item.nama.toLowerCase().includes(q));
             },
 
             getPublicTotalStok(obat) {

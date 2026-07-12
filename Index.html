@@ -156,6 +156,12 @@
                     <i class="fas fa-dolly text-center w-5"></i>
                     <span class="text-sm">Stok Keluar</span>
                 </a>
+                <a @click="currentPage = 'admin-analisa-stok'; sidebarOpen = false"
+                    :class="currentPage === 'admin-analisa-stok' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-chart-line text-center w-5"></i>
+                    <span class="text-sm">Laporan Analisa Stok</span>
+                </a>
                 <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-menus'; sidebarOpen = false"
                     :class="currentPage === 'admin-menus' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
@@ -1482,6 +1488,113 @@
                         </table>
                     </div>
                 </div>
+                </div>
+            </div>
+
+            <!-- Admin: Laporan Analisa Stok -->
+            <div x-show="currentPage === 'admin-analisa-stok'" x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                    <div class="p-4 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center bg-gradient-to-r from-gray-50 to-white gap-3">
+                        <div class="flex items-center space-x-3 w-full md:w-auto flex-wrap gap-y-2">
+                            <h3 class="font-bold text-gray-800 hidden sm:block text-sm">Analisa Stok</h3>
+
+                            <!-- Filter Jenis -->
+                            <select x-model="filterAnalisaJenis"
+                                class="border-gray-300 rounded-lg text-xs border focus:ring-blue-500 px-2 py-1.5 text-gray-700 bg-white shadow-sm outline-none">
+                                <option value="kekurangan">Kekurangan Stok</option>
+                                <option value="kosong_aktif">Stok Kosong (Ada Keluar)</option>
+                                <option value="aman">Stok Aman</option>
+                                <option value="semua">Semua Obat</option>
+                            </select>
+
+                            <!-- Filter Periode -->
+                            <div class="flex items-center space-x-1 bg-gray-100 rounded-lg p-1">
+                                <button @click="filterAnalisaBulan = '1'"
+                                    :class="filterAnalisaBulan === '1' ? 'bg-white shadow-sm text-blue-700 font-bold' : 'text-gray-500 hover:text-gray-700'"
+                                    class="px-2.5 py-1.5 rounded-md text-xs transition-all">1 Bln</button>
+                                <button @click="filterAnalisaBulan = '2'"
+                                    :class="filterAnalisaBulan === '2' ? 'bg-white shadow-sm text-blue-700 font-bold' : 'text-gray-500 hover:text-gray-700'"
+                                    class="px-2.5 py-1.5 rounded-md text-xs transition-all">2 Bln</button>
+                                <button @click="filterAnalisaBulan = '3'"
+                                    :class="filterAnalisaBulan === '3' ? 'bg-white shadow-sm text-blue-700 font-bold' : 'text-gray-500 hover:text-gray-700'"
+                                    class="px-2.5 py-1.5 rounded-md text-xs transition-all">3 Bln</button>
+                                <button @click="filterAnalisaBulan = 'tahunan'"
+                                    :class="filterAnalisaBulan === 'tahunan' ? 'bg-white shadow-sm text-blue-700 font-bold' : 'text-gray-500 hover:text-gray-700'"
+                                    class="px-2.5 py-1.5 rounded-md text-xs transition-all">Tahun Ini</button>
+                            </div>
+
+                            <div class="relative flex items-center flex-1 min-w-[160px]">
+                                <input type="text" x-model="searchObat" placeholder="Cari obat..."
+                                    class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-full">
+                                <i class="fas fa-search absolute right-3 text-gray-400 text-xs"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Desktop Table -->
+                    <div class="hidden md:block overflow-x-auto">
+                        <table class="w-full min-w-[700px] text-left text-sm text-gray-600">
+                            <thead class="bg-red-50 text-gray-700 text-xs uppercase tracking-wider">
+                                <tr>
+                                    <th class="px-4 py-3 border-b border-gray-200 w-12">No</th>
+                                    <th class="px-4 py-3 border-b border-gray-200">Nama Obat</th>
+                                    <th class="px-4 py-3 border-b border-gray-200 text-center">Satuan</th>
+                                    <th class="px-4 py-3 border-b border-gray-200 text-center">Stok Terkini</th>
+                                    <th class="px-4 py-3 border-b border-gray-200 text-center">
+                                        Total Keluar <span x-text="filterAnalisaBulan === 'tahunan' ? 'Tahun Ini' : filterAnalisaBulan + ' Bln'"></span>
+                                    </th>
+                                    <th class="px-4 py-3 border-b border-gray-200 text-center text-red-700">Kekurangan</th>
+                                    <th class="px-4 py-3 border-b border-gray-200 text-center text-blue-700">Saran Pemenuhan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(item, idx) in filteredAnalisaStok" :key="item.nama">
+                                    <tr class="border-b border-gray-100 hover:bg-red-50/50 transition-colors">
+                                        <td class="px-4 py-3 text-center text-gray-400" x-text="idx + 1"></td>
+                                        <td class="px-4 py-3 font-medium text-gray-800 uppercase">
+                                            <div class="line-clamp-2 leading-tight whitespace-normal max-w-[16rem]" x-text="item.nama"></div>
+                                        </td>
+                                        <td class="px-4 py-3 text-center" x-text="item.satuan"></td>
+                                        <td class="px-4 py-3 text-center font-semibold" x-text="item.liveTotal"></td>
+                                        <td class="px-4 py-3 text-center text-red-600 font-medium" x-text="item.totalKeluar"></td>
+                                        <td class="px-4 py-3 text-center text-red-700 font-bold bg-red-50/50" x-text="item.needed"></td>
+                                        <td class="px-4 py-3 text-center text-blue-700 font-bold bg-blue-50/50" x-text="item.needed + ' ' + item.satuan"></td>
+                                    </tr>
+                                </template>
+                                <tr x-show="filteredAnalisaStok.length === 0">
+                                    <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                                        <i class="fas fa-check-circle text-3xl mb-3 text-green-300"></i>
+                                        <p class="font-medium text-gray-400">Tidak ada data dengan filter ini dalam <span x-text="filterAnalisaBulan === 'tahunan' ? 'tahun ini' : filterAnalisaBulan + ' bulan'"></span> terakhir.</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Mobile Card Layout -->
+                    <div class="block md:hidden p-4 space-y-4 bg-gray-50/50 border-t border-gray-100">
+                        <template x-for="(item, idx) in filteredAnalisaStok" :key="item.nama">
+                            <div class="bg-white rounded-2xl p-4 border border-gray-150 shadow-sm flex flex-col gap-2.5 transition">
+                                <div class="flex justify-between items-start">
+                                    <h4 class="font-extrabold text-gray-800 text-base uppercase leading-snug break-words max-w-[70%]" x-text="item.nama"></h4>
+                                    <span class="text-xs text-gray-400 font-mono" x-text="'#' + (idx + 1)"></span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2 text-sm">
+                                    <div><span class="text-gray-400 text-[10px] font-semibold uppercase">Stok</span><br><span class="font-bold" x-text="item.liveTotal"></span></div>
+                                    <div><span class="text-gray-400 text-[10px] font-semibold uppercase">Satuan</span><br><span x-text="item.satuan"></span></div>
+                                    <div class="col-span-2"><span class="text-red-500 text-[10px] font-semibold uppercase">                                        Total Keluar <span x-text="filterAnalisaBulan === 'tahunan' ? 'Tahun Ini' : filterAnalisaBulan + ' Bln'"></span></span><br><span class="font-semibold text-red-600" x-text="item.totalKeluar"></span></div>
+                                    <div class="col-span-2"><span class="text-red-600 text-[10px] font-semibold uppercase">Kekurangan</span><br><span class="font-bold text-red-700" x-text="item.needed"></span></div>
+                                    <div class="col-span-2"><span class="text-blue-600 text-[10px] font-semibold uppercase">Saran Pemenuhan</span><br><span class="font-bold text-blue-700" x-text="item.needed + ' ' + item.satuan"></span></div>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="filteredAnalisaStok.length === 0" class="text-center py-12 text-sm text-gray-400">
+                            <i class="fas fa-check-circle text-3xl mb-3 text-green-300 block"></i>
+                            <p>Tidak ada data dengan filter ini dalam <span x-text="filterAnalisaBulan === 'tahunan' ? 'tahun ini' : filterAnalisaBulan + ' bulan'"></span> terakhir.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
