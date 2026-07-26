@@ -24,7 +24,15 @@
         getCustomMenus: () => new Promise(res => setTimeout(() => res([{ "ID": "M1", "Nama": "LPLPO 2023", "Icon": "fas fa-file-excel", "Link": "#" }]), 500)),
         getInformasiList: () => new Promise(res => setTimeout(() => res([{ "ID Info": "I1", "Tanggal": "17 Feb 2026", "Judul": "SBBK Gudang Obat Sudah di Upload", "Isi": "Silahkan ke Menu dan pilih SBBK" }]), 500)),
         submitPermintaan: (u, d) => new Promise(res => setTimeout(() => res({ success: true, message: "Ok" }), 500)),
-        doLogin: (u, p) => new Promise(res => setTimeout(() => res({ success: (u === 'admin' && (p === 'supermen97' || p === 'admin123')), message: "Result", token: "tok", role: 'admin', username: 'admin' }), 500)),
+        doLogin: (u, p) => new Promise(res => setTimeout(() => {
+            if (u === 'admin' && (p === 'supermen97' || p === 'admin123')) {
+                res({ success: true, message: "Result", token: "tok", role: 'admin', username: 'admin', nama: 'Administrator' });
+            } else if (u === 'jejaring' && p === 'jejaring123') {
+                res({ success: true, message: "Result", token: "tok_jejaring", role: 'jejaring', username: 'jejaring', nama: 'User Jejaring' });
+            } else {
+                res({ success: false, message: "Username atau password salah!" });
+            }
+        }, 500)),
         saveObat: (d) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
         deleteObat: (i) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
         selesaikanPermintaan: (i) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
@@ -34,6 +42,17 @@
         updateStokMasuk: (d) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Update OK" }), 500)),
         saveUser: (reqUser, data) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock User Disimpan" }), 500)),
         deleteUser: (user, req) => new Promise(res => setTimeout(() => res({ success: true }), 500)),
+        saveJejaring: (data) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Jejaring Tersimpan" }), 500)),
+        deleteJejaring: (id) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Jejaring Dihapus" }), 500)),
+        syncDrugsToJejaring: () => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Sync OK" }), 500)),
+        saveStokOpnameJejaring: (nama, data) => new Promise(res => setTimeout(() => res({ success: true, message: "Mock Opname OK" }), 500)),
+        getJejaringInventori: (nama) => new Promise(res => setTimeout(() => res([
+            { "ID": "O1", "Nama Obat": "Paracetamol 500mg", "Satuan": "Tablet", "Stok APBD": "20", "Stok JKN": "30", "Terakhir Opname": "23/07/2026" }
+        ]), 500)),
+        getRiwayatOpname: (nama) => new Promise(res => setTimeout(() => res([
+            { "ID Opname": "OP1", "Tanggal": "23/07/2026", "Nama Obat": "Paracetamol 500mg", "Stok Sistem APBD": "30", "Stok Sistem JKN": "40", "Stok Nyata APBD": "20", "Stok Nyata JKN": "30", "Keterangan": "Opname bulanan" }
+        ]), 500)),
+        getJejaringStokMasuk: (nama) => new Promise(res => setTimeout(() => res([]), 500)),
     };
 
     // Helper untuk mendeteksi lingkungan Vercel/Lokal
@@ -49,7 +68,7 @@
                     .withSuccessHandler(resolve)
                     .withFailureHandler(reject)[funcName](...args);
             } else {
-                const webAppUrl = 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
+                const webAppUrl = 'https://script.google.com/macros/s/AKfycbzAZoGVgvXiXiq-Gn9YIbC6UJ8cerTeKti04e36ScY9BdBi6RvUmFj3ItYIj-gHO7QxYw/exec';
                 fetch(webAppUrl, {
                     method: 'POST',
                     mode: 'cors',
@@ -93,7 +112,10 @@
             showScrollBottom: true, // Tombol scroll ke bawah di inventori
             initialDataLoaded: false,
 
-            loginData: { username: '', password: '', currentUsername: '', role: 'user', aksesMenu: [] },
+            loginData: { username: '', password: '', currentUsername: '', currentNama: '', role: 'user', aksesMenu: [] },
+            jejaringInventori: [],
+            jejaringStokMasukList: [],
+            jejaringOpnameList: [],
 
             // Daftar opsi akses granular (Halaman & Aksi Khusus)
             aksesOptions: [
@@ -125,7 +147,16 @@
             customMenus: [],
             informasiList: [],
             usersList: [], // Data User Admin
+            jejaringList: [],
             activeCustomMenu: null,
+
+            // Modal Jejaring
+            modalJejaring: {
+                show: false,
+                isEdit: false,
+                id: null,
+                data: { kodeDesa: '', namaDesa: '', alamat: '', username: '', password: '' }
+            },
 
             searchObat: '',
             filterStokObat: 'semua',
@@ -135,6 +166,8 @@
             searchStokMasuk: '',
             searchStokKeluar: '',
             searchUser: '', // Search filter user
+            searchOpname: '',
+            listOpname: [],
             filterBulanInventori: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), // Default current month YYYY-MM
             filterSatuTahun: false,
             filterBulanPermintaan: '', // Filter bulan untuk permintaan
@@ -242,6 +275,40 @@
             // Data for Print
             printData: {},
 
+            addToCartFromJejaring(obat) {
+                const stokAPBD = parseInt(obat['Stok APBD'] || 0);
+                const stokJKN = parseInt(obat['Stok JKN'] || 0);
+                const maxStok = stokAPBD + stokJKN;
+                if (maxStok <= 0) return Swal.fire({ icon: 'warning', title: 'Stok Kosong', text: 'Obat ini tidak tersedia.' });
+
+                Swal.fire({
+                    title: 'Jumlah Permintaan',
+                    input: 'number',
+                    inputLabel: `Jumlah ${obat['Nama Obat']} (max: ${maxStok} ${obat['Satuan']})`,
+                    inputAttributes: { min: 1, max: maxStok },
+                    showCancelButton: true,
+                    confirmButtonText: 'Masukkan',
+                    cancelButtonText: 'Batal',
+                    preConfirm: (val) => {
+                        var qty = parseInt(val);
+                        if (!qty || qty < 1) { Swal.showValidationMessage('Minimal 1'); return false; }
+                        if (qty > maxStok) { Swal.showValidationMessage('Max ' + maxStok); return false; }
+                        return qty;
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        this.publicCart.push({
+                            idObat: obat['ID'],
+                            namaObat: obat['Nama Obat'],
+                            satuan: obat['Satuan'],
+                            jumlah: result.value,
+                            maxStok: maxStok
+                        });
+                        Swal.fire({ icon: 'success', title: 'Dimasukkan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                    }
+                });
+            },
+
             addToCart(obat) {
                 const maxStok = this.getPublicTotalStok(obat);
                 if (maxStok <= 0) {
@@ -315,11 +382,109 @@
                 });
             },
 
+            // Jejaring Management Logic
+            openModalJejaring() {
+                this.modalJejaring.isEdit = false;
+                this.modalJejaring.id = null;
+                this.modalJejaring.data = { kodeDesa: '', namaDesa: '', alamat: '', username: '', password: '' };
+                this.modalJejaring.show = true;
+            },
+
+            editJejaring(j) {
+                this.modalJejaring.isEdit = true;
+                this.modalJejaring.id = j.id;
+                this.modalJejaring.data = {
+                    kodeDesa: j.kodeDesa || '',
+                    namaDesa: j.namaDesa || j.nama || '',
+                    alamat: j.alamat || '',
+                    username: j.username || '',
+                    password: ''
+                };
+                this.modalJejaring.show = true;
+            },
+
+            async simpanJejaringAction() {
+                const d = this.modalJejaring.data;
+                if (!d.kodeDesa || !d.namaDesa || !d.username) {
+                    return Swal.fire('Perhatian', 'Kode Desa, Nama Desa, dan Username wajib diisi!', 'warning');
+                }
+                if (!this.modalJejaring.isEdit && !d.password) {
+                    return Swal.fire('Perhatian', 'Password harus diisi untuk jejaring baru!', 'warning');
+                }
+
+                const payload = {
+                    id: this.modalJejaring.id || null,
+                    kodeDesa: d.kodeDesa.trim(),
+                    namaDesa: d.namaDesa.trim(),
+                    alamat: d.alamat.trim(),
+                    username: d.username.trim(),
+                    password: d.password
+                };
+
+                this.isLoading = true;
+                this.modalJejaring.show = false;
+                try {
+                    const res = await runApi('saveJejaring', payload);
+                    if (res && res.success) {
+                        Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                        this.fetchData();
+                    } else {
+                        if (res) Swal.fire('Gagal', res.message, 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal menyimpan jejaring.', 'error');
+                }
+                this.isLoading = false;
+            },
+
+            async hapusJejaring(id) {
+                Swal.fire({
+                    title: 'Hapus Jejaring?',
+                    text: 'Data jejaring ini akan dihapus permanen.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Hapus'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.isLoading = true;
+                        try {
+                            const res = await runApi('deleteJejaring', id);
+                            if (res && res.success) {
+                                Swal.fire({ icon: 'success', title: 'Jejaring Dihapus', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                                this.fetchData();
+                            } else {
+                                if (res) Swal.fire('Gagal', res.message, 'error');
+                            }
+                        } catch (e) {
+                            Swal.fire('Error', 'Gagal menghapus jejaring.', 'error');
+                        }
+                        this.isLoading = false;
+                    }
+                });
+            },
+
+            async syncJejaringObat() {
+                this.isLoading = true;
+                try {
+                    const res = await runApi('syncDrugsToJejaring');
+                    Swal.fire({ icon: 'success', title: 'Sinkronisasi Berhasil', text: 'Obat jejaring telah disamakan dengan admin.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                    this.fetchData();
+                } catch (e) {
+                    Swal.fire('Error', 'Gagal sinkronisasi.', 'error');
+                }
+                this.isLoading = false;
+            },
+
             removeFromCart(index) {
                 this.publicCart.splice(index, 1);
             },
 
             submitPublicCart() {
+                // Auto-fill unit name for jejaring users
+                if (this.loginData.role === 'jejaring' && this.loginData.currentNama) {
+                    this.publicCartUnitName = this.loginData.currentNama;
+                }
                 if (!this.publicCartUnitName) {
                     Swal.fire({ icon: 'error', title: 'Wajib Diisi', text: 'Nama Unit / Jejaring harus diisi.' });
                     return;
@@ -350,6 +515,66 @@
                 }).catch(err => {
                     this.isLoading = false;
                     Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal mengirim permintaan.' });
+                });
+            },
+
+            resetOpname() {
+                this.listOpname.forEach(item => {
+                    item.realAPBD = null;
+                    item.realJKN = null;
+                    item.keterangan = '';
+                });
+                this.searchOpname = '';
+                Swal.fire({ icon: 'info', title: 'Reset Berhasil', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+            },
+
+            simpanOpname() {
+                var filled = this.listOpname.filter(item =>
+                    (item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined) ||
+                    (item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined)
+                );
+                if (filled.length === 0) {
+                    Swal.fire({ icon: 'warning', title: 'Data Kosong', text: 'Belum ada stok nyata yang diisi.' });
+                    return;
+                }
+
+                var payload = filled.map(item => ({
+                    id: item.id,
+                    namaObat: item.nama,
+                    satuan: item.satuan,
+                    stokAPBD: item.stokAPBD || 0,
+                    stokJKN: item.stokJKN || 0,
+                    realAPBD: parseInt(item.realAPBD) || 0,
+                    realJKN: parseInt(item.realJKN) || 0,
+                    keterangan: item.keterangan || ''
+                }));
+
+                this.isLoading = true;
+                runApi('saveStokOpnameJejaring', this.loginData.currentNama, payload).then(res => {
+                    this.isLoading = false;
+                    if (res && res.success) {
+                        // Update local inventory
+                        payload.forEach(item => {
+                            var invItem = this.inventoriObat.find(o => o['Nama Obat'] === item.namaObat);
+                            if (invItem) {
+                                invItem['Stok APBD'] = item.realAPBD;
+                                invItem['Stok JKN'] = item.realJKN;
+                                invItem._totalStok = item.realAPBD + item.realJKN;
+                            }
+                        });
+                        this.fetchData();
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Opname Tersimpan',
+                            html: '<p class="text-sm text-gray-600">Stok berhasil diupdate sesuai hasil opname.</p><p class="text-xs text-gray-400 mt-2"><b>' + payload.length + '</b> obat diopname.</p>',
+                            confirmButtonText: 'OK'
+                        });
+                    } else {
+                        Swal.fire('Gagal', res ? res.message : 'Error', 'error');
+                    }
+                }).catch(err => {
+                    this.isLoading = false;
+                    Swal.fire('Error', 'Gagal menyimpan opname.', 'error');
                 });
             },
 
@@ -387,6 +612,8 @@
                     if (token) {
                         this.isLoggedIn = true;
                         this.loginData.role = localStorage.getItem('GUDANG_ROLE') || 'user';
+                        this.loginData.currentUsername = localStorage.getItem('GUDANG_USERNAME') || '';
+                        this.loginData.currentNama = localStorage.getItem('GUDANG_NAMA') || '';
                         try {
                             const ak = localStorage.getItem('GUDANG_AKSES');
                             if (ak) {
@@ -402,6 +629,9 @@
 
                         if (!Array.isArray(this.loginData.aksesMenu)) {
                             this.loginData.aksesMenu = [];
+                        }
+                        if (this.loginData.role === 'jejaring') {
+                            this.currentPage = 'jejaring-dashboard';
                         }
                     }
 
@@ -478,6 +708,20 @@
                 });
 
                 this.fetchData();
+
+                // Watcher for Stok Opname list to calculate selisih
+                this.$watch('listOpname', (newList) => {
+                    newList.forEach(item => {
+                        // No auto-calc needed, selisih shown inline in table
+                    });
+                }, { deep: true });
+
+                // Watch jejarng page changes
+                this.$watch('currentPage', (page) => {
+                    if (page === 'jejaring-dashboard' || page === 'jejaring-sbbk' || page === 'jejaring-inventori' || page === 'jejaring-permintaan') {
+                        this.fetchData();
+                    }
+                });
             },
 
             scrollToTopInventori() {
@@ -582,6 +826,11 @@
                 const titles = {
                     'dashboard': 'Dashboard Informasi',
                     'public-inventori': 'Inventori dan Permintaan',
+                    'jejaring-dashboard': 'Dashboard (Jejaring)',
+                    'jejaring-inventori': 'Inventori Obat (Jejaring)',
+                    'jejaring-sbbk': 'Stok Masuk / SBBK (Jejaring)',
+                    'jejaring-permintaan': 'Permintaan Obat (Jejaring)',
+                    'stok-opname': 'Stok Opname',
                     'admin-permintaan': 'Daftar Permintaan Masuk',
                     'admin-inventori': 'Data Inventori Obat',
                     'admin-stok-masuk': 'Riwayat Stok Masuk',
@@ -654,7 +903,6 @@
             },
 
             async fetchData() {
-                // Jika sudah load dari server data, kita tetap fetch background tapi tanpa loading spinner berlebihan
                 if (!this.initialDataLoaded) {
                     this.isLoading = true;
                 }
@@ -663,6 +911,38 @@
                     let resData = await runApi('getAllData', this.isLoggedIn);
                     this.processFetchedData(resData);
                     this.initialDataLoaded = true;
+
+                    // Fetch jejaring-specific inventory if logged in as jejaring
+                    if (this.loginData.role === 'jejaring') {
+                        // Prioritize currentUsername (unique, matches Jejaring sheet Username column)
+                        const param = this.loginData.currentUsername || this.loginData.currentNama;
+                        // Fetch inventori and stok masuk in parallel
+                        const [jejaringRes, jejaringMasukRes, jejaringOpnameRes] = await Promise.all([
+                            runApi('getJejaringInventori', param),
+                            runApi('getJejaringStokMasuk', param),
+                            runApi('getRiwayatOpname', param)
+                        ]);
+                        this.jejaringInventori = Array.isArray(jejaringRes) ? jejaringRes : [];
+                        this.jejaringStokMasukList = Array.isArray(jejaringMasukRes) ? jejaringMasukRes : [];
+                        this.jejaringOpnameList = Array.isArray(jejaringOpnameRes) ? jejaringOpnameRes : [];
+
+                        // Re-initialize listOpname with jejaring inventory merged with master list
+                        // This runs AFTER jejaringInventori is populated
+                        this.listOpname = (this.inventoriObat || []).filter(Boolean).map(obat => {
+                            var existing = (this.listOpname || []).find(o => o && o.id === obat['ID']);
+                            var jejItem = (this.jejaringInventori || []).find(j => j && (String(j['ID'] || '').trim() === String(obat['ID'] || '').trim() || String(j['Nama Obat'] || '').trim().toUpperCase() === String(obat['Nama Obat'] || '').trim().toUpperCase()));
+                            return {
+                                id: obat['ID'] || '',
+                                nama: obat['Nama Obat'] || '',
+                                satuan: obat['Satuan'] || '',
+                                stokAPBD: jejItem ? (parseInt(jejItem['Stok APBD']) || 0) : 0,
+                                stokJKN: jejItem ? (parseInt(jejItem['Stok JKN']) || 0) : 0,
+                                realAPBD: existing && existing.realAPBD !== null ? existing.realAPBD : null,
+                                realJKN: existing && existing.realJKN !== null ? existing.realJKN : null,
+                                keterangan: existing ? existing.keterangan : ''
+                            };
+                        });
+                    }
                 } catch (e) {
                     console.error('Fetch error:', e);
                     Swal.fire({
@@ -695,7 +975,24 @@
                     obat._totalStok = this.getPublicTotalStok(obat);
                     obat._nearestBatchInfo = this.getNearestBatchInfo(obat);
                 });
-                this._dataUpdateToken = Date.now();
+
+                // Initialize listOpname with admin data as base when not a jejaring user.
+                // For jejaring users, listOpname is re-initialized after jejaringInventori is fetched in fetchData().
+                if (this.loginData.role !== 'jejaring') {
+                    this.listOpname = (this.inventoriObat || []).filter(Boolean).map(obat => {
+                        var existing = (this.listOpname || []).find(o => o && o.id === obat['ID']);
+                        return {
+                            id: obat['ID'] || '',
+                            nama: obat['Nama Obat'] || '',
+                            satuan: obat['Satuan'] || '',
+                            stokAPBD: parseInt(obat['Stok APBD']) || 0,
+                            stokJKN: parseInt(obat['Stok JKN']) || 0,
+                            realAPBD: existing && existing.realAPBD !== null ? existing.realAPBD : null,
+                            realJKN: existing && existing.realJKN !== null ? existing.realJKN : null,
+                            keterangan: existing ? existing.keterangan : ''
+                        };
+                    });
+                }
 
                 // 2. Ambil Custom Menus
                 this.customMenus = Array.isArray(resData.customMenus) ? resData.customMenus.map(m => {
@@ -748,6 +1045,7 @@
                     this.stokMasukList.reverse();
 
                     this.usersList = Array.isArray(resData.usersList) ? resData.usersList : [];
+                    this.jejaringList = Array.isArray(resData.jejaringList) ? resData.jejaringList : [];
                 }
 
                 // Cache all data locally for instant loading on Vercel
@@ -778,6 +1076,7 @@
                         this.isLoggedIn = true;
                         this.showLogin = false;
                         this.loginData.currentUsername = res.username;
+                        this.loginData.currentNama = res.nama;
                         this.loginData.role = res.role || 'user';
 
                         let parsedAkses = [];
@@ -802,11 +1101,18 @@
                         try {
                             localStorage.setItem('GUDANG_TOKEN', res.token);
                             localStorage.setItem('GUDANG_ROLE', this.loginData.role);
+                            localStorage.setItem('GUDANG_USERNAME', this.loginData.currentUsername);
+                            localStorage.setItem('GUDANG_NAMA', this.loginData.currentNama);
                             localStorage.setItem('GUDANG_AKSES', JSON.stringify(this.loginData.aksesMenu));
                         } catch (e) {
                             console.warn('localStorage is blocked:', e);
                         }
                         Swal.fire({ icon: 'success', title: 'Login Berhasil', text: `Selamat datang, ${res.nama || res.username}`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                        if (this.loginData.role === 'jejaring') {
+                            this.currentPage = 'jejaring-dashboard';
+                        } else {
+                            this.currentPage = 'dashboard';
+                        }
                         this.fetchData();
                     } else {
                         Swal.fire('Login Gagal', res.message, 'error');
@@ -822,6 +1128,8 @@
                 try {
                     localStorage.removeItem('GUDANG_TOKEN');
                     localStorage.removeItem('GUDANG_ROLE');
+                    localStorage.removeItem('GUDANG_USERNAME');
+                    localStorage.removeItem('GUDANG_NAMA');
                     localStorage.removeItem('GUDANG_AKSES');
                     localStorage.removeItem('APOTEK_USER'); // Tambahkan pembersihan apotek session
                 } catch (e) {
@@ -885,6 +1193,11 @@
 
             // Inventori Logic
             openKartuStok(obat) {
+                // Jika di halaman jejaring, gunakan kartu stok jejaring
+                if (this.currentPage === 'jejaring-inventori') {
+                    this.openKartuStokJejaring(obat);
+                    return;
+                }
                 this.modalKartuStok.obat = obat;
                 this.modalKartuStok.filterBulan = this.filterSatuTahun ? this.filterBulanInventori.split('-')[0] : this.filterBulanInventori;
 
@@ -954,6 +1267,117 @@
 
                 this.modalKartuStok.riwayat = riwayat;
                 this.modalKartuStok.show = true;
+            },
+
+            // Kartu Stok untuk Jejaring (menggunakan jejaringStokMasukList)
+            openKartuStokJejaring(obat) {
+                this.modalKartuStok.obat = obat;
+                this.modalKartuStok.filterBulan = this.filterSatuTahun ? this.filterBulanInventori.split('-')[0] : this.filterBulanInventori;
+
+                if (!this.filterBulanInventori) {
+                    Swal.fire('Info', 'Pilih bulan terlebih dahulu', 'info');
+                    return;
+                }
+                const [selYear, selMonth] = this.filterBulanInventori.split('-').map(Number);
+                const isTahunan = this.filterSatuTahun;
+
+                let riwayat = [];
+
+                // Filter Stok Masuk dari jejaring (SBBK dari Admin Gudang)
+                this.jejaringStokMasukList.forEach(sm => {
+                    if (sm['Nama Obat'] === obat['Nama Obat']) {
+                        let y = 0, m = 0;
+                        if (sm['Tanggal']) {
+                            const [dStr, mStr, yStr] = sm['Tanggal'].split(' ')[0].split('/');
+                            y = parseInt(yStr); m = parseInt(mStr);
+                        }
+                        if (y === selYear && (isTahunan || m === selMonth)) {
+                            riwayat.push({
+                                tanggal: sm['Tanggal'],
+                                jenis: 'Masuk (SBBK)',
+                                sumberTujuan: sm['Pengirim'] || sm['Tujuan Jejaring'] || '-',
+                                jumlah: parseInt(sm['Jumlah']) || 0,
+                                sumberDana: sm['Sumber Dana'],
+                                keterangan: 'No. SBBK: ' + (sm['No SBBK'] || '-')
+                            });
+                        }
+                    }
+                });
+
+                // Tambahkan penyesuaian opname ke Kartu Stok
+                this.jejaringOpnameList.forEach(op => {
+                    if (op['Nama Obat'] === obat['Nama Obat']) {
+                        let y = 0, m = 0;
+                        if (op['Tanggal']) {
+                            const [dStr, mStr, yStr] = op['Tanggal'].split(' ')[0].split('/');
+                            y = parseInt(yStr); m = parseInt(mStr);
+                        }
+                        if (y === selYear && (isTahunan || m === selMonth)) {
+                            const sysAPBD = parseInt(op['Stok Sistem APBD']) || 0;
+                            const realAPBD = parseInt(op['Stok Nyata APBD']) || 0;
+                            const diffAPBD = realAPBD - sysAPBD;
+
+                            const sysJKN = parseInt(op['Stok Sistem JKN']) || 0;
+                            const realJKN = parseInt(op['Stok Nyata JKN']) || 0;
+                            const diffJKN = realJKN - sysJKN;
+
+                            if (diffAPBD !== 0) {
+                                riwayat.push({
+                                    tanggal: op['Tanggal'],
+                                    jenis: diffAPBD > 0 ? 'Masuk (Penyesuaian)' : 'Keluar (Penyesuaian)',
+                                    sumberTujuan: 'Stok Opname',
+                                    jumlah: Math.abs(diffAPBD),
+                                    sumberDana: 'APBD',
+                                    keterangan: op['Keterangan'] || 'Penyesuaian Stok'
+                                });
+                            }
+
+                            if (diffJKN !== 0) {
+                                riwayat.push({
+                                    tanggal: op['Tanggal'],
+                                    jenis: diffJKN > 0 ? 'Masuk (Penyesuaian)' : 'Keluar (Penyesuaian)',
+                                    sumberTujuan: 'Stok Opname',
+                                    jumlah: Math.abs(diffJKN),
+                                    sumberDana: 'JKN',
+                                    keterangan: op['Keterangan'] || 'Penyesuaian Stok'
+                                });
+                            }
+                        }
+                    }
+                });
+
+                // Sort by tanggal
+                riwayat.sort((a, b) => {
+                    const parseDate = (dStr) => {
+                        if (!dStr) return 0;
+                        const parts = dStr.split(' ');
+                        if (parts.length < 2) return 0;
+                        const [d, m, y] = parts[0].split('/');
+                        const [hr, min, sec] = (parts[1] || '00:00:00').split(':');
+                        return new Date(y, m - 1, d, hr, min, sec).getTime();
+                    };
+                    return parseDate(a.tanggal) - parseDate(b.tanggal);
+                });
+
+                this.modalKartuStok.riwayat = riwayat;
+                this.modalKartuStok.show = true;
+            },
+
+            // Minta Obat dari Inventori Jejaring
+            mintaObatJejaring(original, calcObat) {
+                const stokGudang = calcObat.stokGudang;
+                if (stokGudang <= 0) {
+                    return Swal.fire({ icon: 'warning', title: 'Stok Kosong di Gudang', text: 'Obat ini sedang tidak tersedia di Gudang.' });
+                }
+                // Reuse fungsi addToCartFromJejaring dengan pass data stok APBD/JKN admin
+                // Ini penting karena fungsi cart mengambil stok dari admin
+                this.addToCartFromJejaring({
+                    'ID': original['ID'],
+                    'Nama Obat': original['Nama Obat'],
+                    'Satuan': original['Satuan'],
+                    'Stok APBD': original['Stok APBD'],
+                    'Stok JKN': original['Stok JKN']
+                });
             },
 
             openRiwayatMasuk(obat) {
@@ -1426,6 +1850,133 @@
                 return result;
             },
 
+            // Tampilan Inventori Jejaring (reuse logika perhitungan seperti Admin)
+            get laporanInventoriJejaring() {
+                if (this.currentPage !== 'jejaring-inventori') return this._cachedLaporanJejaring || [];
+                if (!this.filterBulanInventori) return [];
+                const depKey = `jejaring_${this.filterBulanInventori}_${this.filterSatuTahun}_${this.searchObat}_${this.filterStokObat}_${this._dataUpdateToken}`;
+                if (this._laporanJejaringKey === depKey && this._cachedLaporanJejaring) {
+                    return this._cachedLaporanJejaring;
+                }
+                const [selYear, selMonth] = this.filterBulanInventori.split('-').map(Number);
+                const isTahunan = this.filterSatuTahun;
+                const calcMap = {};
+
+                // Inisialisasi dari Master Obat + Stok Jejaring (Live Stock)
+                this.inventoriObat.forEach(o => {
+                    const nama = o['Nama Obat'];
+                    const jejItem = (this.jejaringInventori || []).find(j => j && (String(j['ID'] || '').trim() === String(o['ID'] || '').trim() || String(j['Nama Obat'] || '').trim().toUpperCase() === String(o['Nama Obat'] || '').trim().toUpperCase()));
+
+                    calcMap[nama] = {
+                        original: o,
+                        nama: nama,
+                        satuan: o['Satuan'],
+                        liveAPBD: jejItem ? (parseInt(jejItem['Stok APBD']) || 0) : 0,
+                        liveJKN: jejItem ? (parseInt(jejItem['Stok JKN']) || 0) : 0,
+                        masukAPBD: 0, keluarAPBD: 0,
+                        masukJKN: 0, keluarJKN: 0,
+                        masukAfterAPBD: 0, keluarAfterAPBD: 0,
+                        masukAfterJKN: 0, keluarAfterJKN: 0,
+                        stokGudang: this.getPublicTotalStok(o),
+                        keterangan: o['Keterangan Obat'],
+                        nearestBatch: '-', nearestED: '-', nearestSumber: '-'
+                    };
+                });
+
+                // Parse Stok Masuk dari jejaring (SBBK dari Admin Gudang)
+                this.jejaringStokMasukList.forEach(sm => {
+                    const nama = sm['Nama Obat'];
+                    if (!calcMap[nama]) return;
+
+                    let y = 0, m = 0;
+                    if (sm['Tanggal']) {
+                        const parts = sm['Tanggal'].split(' ')[0].split('/');
+                        y = parseInt(parts[2]); m = parseInt(parts[1]);
+                    }
+                    const isAPBD = sm['Sumber Dana'] === 'APBD';
+                    const qty = parseInt(sm['Jumlah']) || 0;
+
+                    if (y === selYear && (isTahunan || m === selMonth)) {
+                        if (isAPBD) calcMap[nama].masukAPBD += qty; else calcMap[nama].masukJKN += qty;
+                    } else if (y > selYear || (y === selYear && !isTahunan && m > selMonth)) {
+                        if (isAPBD) calcMap[nama].masukAfterAPBD += qty; else calcMap[nama].masukAfterJKN += qty;
+                    }
+                });
+
+                // Penyesuaian dari Stok Opname Jejaring
+                // Jika Stok Nyata > Stok Sistem = Masuk
+                // Jika Stok Nyata < Stok Sistem = Keluar
+                this.jejaringOpnameList.forEach(op => {
+                    const nama = op['Nama Obat'];
+                    if (!calcMap[nama]) return;
+
+                    let y = 0, m = 0;
+                    if (op['Tanggal']) {
+                        const parts = op['Tanggal'].split(' ')[0].split('/');
+                        y = parseInt(parts[2]); m = parseInt(parts[1]);
+                    }
+
+                    const sysAPBD = parseInt(op['Stok Sistem APBD']) || 0;
+                    const realAPBD = parseInt(op['Stok Nyata APBD']) || 0;
+                    const diffAPBD = realAPBD - sysAPBD;
+
+                    const sysJKN = parseInt(op['Stok Sistem JKN']) || 0;
+                    const realJKN = parseInt(op['Stok Nyata JKN']) || 0;
+                    const diffJKN = realJKN - sysJKN;
+
+                    const inPeriod = (y === selYear && (isTahunan || m === selMonth));
+                    const afterPeriod = (y > selYear || (y === selYear && !isTahunan && m > selMonth));
+
+                    // APBD Adjustments
+                    if (diffAPBD > 0) {
+                        if (inPeriod) calcMap[nama].masukAPBD += diffAPBD;
+                        else if (afterPeriod) calcMap[nama].masukAfterAPBD += diffAPBD;
+                    } else if (diffAPBD < 0) {
+                        if (inPeriod) calcMap[nama].keluarAPBD += Math.abs(diffAPBD);
+                        else if (afterPeriod) calcMap[nama].keluarAfterAPBD += Math.abs(diffAPBD);
+                    }
+
+                    // JKN Adjustments
+                    if (diffJKN > 0) {
+                        if (inPeriod) calcMap[nama].masukJKN += diffJKN;
+                        else if (afterPeriod) calcMap[nama].masukAfterJKN += diffJKN;
+                    } else if (diffJKN < 0) {
+                        if (inPeriod) calcMap[nama].keluarJKN += Math.abs(diffJKN);
+                        else if (afterPeriod) calcMap[nama].keluarAfterJKN += Math.abs(diffJKN);
+                    }
+                });
+
+                // Perhitungan Stok (rumus sama dengan Admin)
+                const result = Object.values(calcMap).map(item => {
+                    item.akhirAPBD = item.liveAPBD - item.masukAfterAPBD + item.keluarAfterAPBD;
+                    item.akhirJKN = item.liveJKN - item.masukAfterJKN + item.keluarAfterJKN;
+                    item.awalAPBD = item.akhirAPBD - item.masukAPBD + item.keluarAPBD;
+                    item.awalJKN = item.akhirJKN - item.masukJKN + item.keluarJKN;
+                    item.totalAkhir = item.akhirAPBD + item.akhirJKN;
+                    return item;
+                }).filter(item => {
+                    let isMatchSearch = true;
+                    if (this.searchObat) {
+                        isMatchSearch = item.nama.toLowerCase().includes(this.searchObat.toLowerCase());
+                    }
+
+                    let isMatchStok = true;
+                    if (this.filterStokObat === 'tersedia') {
+                        isMatchStok = item.totalAkhir > 0;
+                    } else if (this.filterStokObat === 'kosong') {
+                        isMatchStok = item.totalAkhir <= 0;
+                    } else if (this.filterStokObat === 'ada_masuk') {
+                        isMatchStok = (item.masukAPBD + item.masukJKN) > 0;
+                    }
+
+                    return isMatchSearch && isMatchStok;
+                });
+
+                this._laporanJejaringKey = depKey;
+                this._cachedLaporanJejaring = result;
+                return result;
+            },
+
             // Analisa Stok: hitung total keluar dalam N bulan ke belakang vs stok terkini
             get analisaStok() {
                 if (this.currentPage !== 'admin-analisa-stok') return [];
@@ -1553,18 +2104,43 @@
                     groups[key].totalItems += parseInt(item['Jumlah']) || 0;
                 });
                 const result = Object.values(groups);
+
+                // Sort by descending date
+                result.sort((a, b) => {
+                    const parseDate = (dStr) => {
+                        if (!dStr) return 0;
+                        const parts = dStr.split(' ');
+                        const [d, m, y] = parts[0].split('/');
+                        const [hr, min, sec] = (parts[1] || '00:00:00').split(':');
+                        return new Date(y, m - 1, d, hr || 0, min || 0, sec || 0).getTime();
+                    };
+                    return parseDate(b.tanggal) - parseDate(a.tanggal);
+                });
+
                 this._groupedStokMasukKey = depKey;
                 this._cachedGroupedStokMasuk = result;
                 return result;
             },
             get groupedStokKeluar() {
-                if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk') return this._cachedGroupedStokKeluar || [];
+                if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk' && this.currentPage !== 'jejaring-sbbk') return this._cachedGroupedStokKeluar || [];
                 const depKey = `${this.currentPage}_${this._dataUpdateToken}`;
                 if (this._groupedStokKeluarKey === depKey && this._cachedGroupedStokKeluar) {
                     return this._cachedGroupedStokKeluar;
                 }
                 const groups = {};
-                this.stokKeluarList.forEach(item => {
+                let sourceList = this.stokKeluarList;
+                if (this.currentPage === 'jejaring-sbbk') {
+                    sourceList = this.jejaringStokMasukList.map(sm => ({
+                        'Tanggal': sm['Tanggal'],
+                        'Unit/Tujuan': sm['Pengirim'] || 'Gudang Farmasi Puskesmas Sekar',
+                        'ID Keluar': sm['ID Masuk'],
+                        'Nama Obat': sm['Nama Obat'],
+                        'Jumlah': sm['Jumlah'],
+                        'Sumber Dana': sm['Sumber Dana'],
+                        'No SBBK': sm['No SBBK']
+                    }));
+                }
+                sourceList.forEach(item => {
                     const key = item['Tanggal'] + '|' + (item['Unit/Tujuan'] || '');
                     if (!groups[key]) {
                         groups[key] = {
@@ -1580,6 +2156,19 @@
                     groups[key].totalItems += parseInt(item['Jumlah']) || 0;
                 });
                 const result = Object.values(groups);
+
+                // Sort by descending date
+                result.sort((a, b) => {
+                    const parseDate = (dStr) => {
+                        if (!dStr) return 0;
+                        const parts = dStr.split(' ');
+                        const [d, m, y] = parts[0].split('/');
+                        const [hr, min, sec] = (parts[1] || '00:00:00').split(':');
+                        return new Date(y, m - 1, d, hr || 0, min || 0, sec || 0).getTime();
+                    };
+                    return parseDate(b.tanggal) - parseDate(a.tanggal);
+                });
+
                 this._groupedStokKeluarKey = depKey;
                 this._cachedGroupedStokKeluar = result;
                 return result;
@@ -1616,7 +2205,7 @@
                 return result;
             },
             get filteredGroupedStokKeluar() {
-                if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk') return this._cachedFilteredStokKeluar || [];
+                if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk' && this.currentPage !== 'jejaring-sbbk') return this._cachedFilteredStokKeluar || [];
                 const depKey = `${this.currentPage}_${this.filterBulanStokKeluar}_${this.searchStokKeluar}_${this._dataUpdateToken}`;
                 if (this._filteredStokKeluarKey === depKey && this._cachedFilteredStokKeluar) {
                     return this._cachedFilteredStokKeluar;
@@ -1693,6 +2282,86 @@
                 return this.usersList.filter(u =>
                     (u.username || '').toLowerCase().includes(val) ||
                     (u.nama || '').toLowerCase().includes(val)
+                );
+            },
+
+            get filteredJejaring() {
+                return this.jejaringList || [];
+            },
+
+            get jejaringOptions() {
+                return (this.jejaringList || []).map(j => ({
+                    value: j.namaDesa,
+                    label: j.namaDesa + (j.kodeDesa ? ' (' + j.kodeDesa + ')' : ''),
+                    username: j.username
+                }));
+            },
+
+            get filteredJejaringPermintaan() {
+                if (this.currentPage !== 'jejaring-permintaan') return this._cachedFilteredJejaringPermintaan || [];
+                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this._dataUpdateToken}`;
+                if (this._filteredPermintaanKey === depKey && this._cachedFilteredJejaringPermintaan) {
+                    return this._cachedFilteredJejaringPermintaan;
+                }
+                let result = this.permintaanList.filter(req =>
+                    String(req['Unit/Jejaring'] || '').trim().toUpperCase() === String(this.loginData.currentNama || '').trim().toUpperCase()
+                ).reverse();
+
+                if (this.filterBulanPermintaan) {
+                    const [selYear, selMonth] = this.filterBulanPermintaan.split('-').map(Number);
+                    result = result.filter(req => {
+                        if (!req['Tanggal']) return false;
+                        const parts = req['Tanggal'].split(' ')[0].split('/');
+                        if (parts.length === 3) {
+                            const y = parseInt(parts[2]);
+                            const m = parseInt(parts[1]);
+                            return y === selYear && m === selMonth;
+                        }
+                        return false;
+                    });
+                }
+
+                if (this.searchPermintaan) {
+                    const search = this.searchPermintaan.toLowerCase();
+                    result = result.filter(req =>
+                        (req['Unit/Jejaring'] || '').toLowerCase().includes(search) ||
+                        (req['Tanggal'] || '').toLowerCase().includes(search)
+                    );
+                }
+
+                this._filteredPermintaanKey = depKey;
+                this._cachedFilteredJejaringPermintaan = result;
+                return result;
+            },
+
+            get filteredJejaringInventori() {
+                if (!Array.isArray(this.inventoriObat)) return [];
+                const drugs = this.inventoriObat.filter(Boolean).map(o => {
+                    const jejItem = (this.jejaringInventori || []).find(j => j && (String(j['ID'] || '').trim() === String(o['ID'] || '').trim() || String(j['Nama Obat'] || '').trim().toUpperCase() === String(o['Nama Obat'] || '').trim().toUpperCase()));
+                    // Stok Gudang: dari master admin (inventoriObat)
+                    const stokGudang = this.getPublicTotalStok(o);
+                    return {
+                        id: o['ID'] || '',
+                        nama: o['Nama Obat'] || '',
+                        satuan: o['Satuan'] || '',
+                        stokAPBD: jejItem ? (parseInt(jejItem['Stok APBD']) || 0) : 0,
+                        stokJKN: jejItem ? (parseInt(jejItem['Stok JKN']) || 0) : 0,
+                        terakhirOpname: jejItem ? jejItem['Terakhir Opname'] : '-',
+                        stokGudang: stokGudang
+                    };
+                });
+                if (!this.searchObat) return drugs;
+                const search = this.searchObat.toLowerCase();
+                return drugs.filter(o =>
+                    (o.nama || '').toLowerCase().includes(search)
+                );
+            },
+
+            get filteredListOpname() {
+                if (!this.searchOpname) return this.listOpname;
+                const search = this.searchOpname.toLowerCase();
+                return this.listOpname.filter(item =>
+                    (item.nama || '').toLowerCase().includes(search)
                 );
             },
 

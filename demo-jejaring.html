@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo - Konsep Jejaring Gudang Farmasi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/alpinejs/3.13.3/cdn.min.js" defer></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .badge { @apply text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full; }
+        .card-hover { transition: all 0.2s ease; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -8px rgba(0,0,0,0.08); }
+        .slide-enter { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .pulse-dot { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .step-connector { @apply flex-1 h-0.5 mx-2 self-center; }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body x-data="demoApp()" x-init="init()" class="bg-slate-50 text-gray-800 font-sans">
+
+    <!-- ========== TOP NAV ========== -->
+    <header class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-md">
+                        <i class="fas fa-flask text-sm"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-base tracking-tight">Demo Jejaring</h1>
+                        <p class="text-[10px] font-semibold text-blue-600 -mt-0.5">Konsep Fitur Baru</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="badge bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 pulse-dot"></span>
+                        PROTOTYPE
+                    </span>
+                    <button @click="reset()" class="text-xs text-gray-400 hover:text-red-500 transition">
+                        <i class="fas fa-rotate-left"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========== STEPPER ========== -->
+    <div class="bg-white border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex items-center text-xs font-semibold">
+                <template x-for="(step, i) in steps" :key="i">
+                    <div class="flex items-center flex-1 last:flex-none">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold transition-all duration-300"
+                                :class="step.id === currentStep ? 'bg-blue-600 text-white shadow-md shadow-blue-200' : stepsDone.includes(step.id) ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-400'">
+                                <i x-show="stepsDone.includes(step.id)" class="fas fa-check text-[10px]"></i>
+                                <span x-show="!stepsDone.includes(step.id)" x-text="i + 1"></span>
+                            </div>
+                            <span class="hidden sm:inline" :class="step.id === currentStep ? 'text-blue-700 font-bold' : 'text-gray-400'" x-text="step.label"></span>
+                        </div>
+                        <div x-show="i < steps.length - 1" class="step-connector"
+                            :class="stepsDone.includes(step.id) ? 'bg-green-300' : 'bg-gray-200'"></div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+        <div class="slide-enter" x-show="currentStep === 'arsitektur'">
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 text-white">
+                    <h2 class="font-extrabold text-lg">Arsitektur Saat Ini vs Baru</h2>
+                    <p class="text-blue-100 text-sm mt-0.5">Visualisasi perubahan struktur data dan akses</p>
+                </div>
+                <div class="p-6 grid md:grid-cols-2 gap-6">
+                    <!-- Current -->
+                    <div class="border border-red-200 rounded-2xl overflow-hidden bg-red-50/30">
+                        <div class="bg-red-500 px-4 py-2.5 text-white text-sm font-bold flex items-center gap-2">
+                            <i class="fas fa-times-circle"></i> Arsitektur Saat Ini
+                        </div>
+                        <div class="p-5 space-y-3">
+                            <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <div class="w-6 h-6 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-[10px] font-bold">1</div>
+                                    <span class="font-bold text-sm">1 Spreadsheet</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Semua data dalam 1 Google Sheet. Semua sheet (Inventori, Stok Masuk, dll) jadi satu.</p>
+                            </div>
+                            <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <div class="w-6 h-6 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-[10px] font-bold">!</div>
+                                    <span class="font-bold text-sm">Semua Campur</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Data semua unit/jejaring tercampur. Akses manual & rawan conflict.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- New -->
+                    <div class="border border-green-200 rounded-2xl overflow-hidden bg-green-50/30">
+                        <div class="bg-green-600 px-4 py-2.5 text-white text-sm font-bold flex items-center gap-2">
+                            <i class="fas fa-check-circle"></i> Arsitektur Baru (Jejaring)
+                        </div>
+                        <div class="p-5 space-y-3">
+                            <div class="bg-white rounded-xl p-4 border border-green-200 shadow-sm">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <div class="w-6 h-6 rounded-lg bg-green-100 text-green-600 flex items-center justify-center text-[10px] font-bold">N</div>
+                                    <span class="font-bold text-sm">N Spreadsheet</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Setiap Jejaring punya Google Sheet sendiri-sendiri. Data terisolasi penuh.</p>
+                            </div>
+                            <div class="bg-white rounded-xl p-4 border border-green-200 shadow-sm">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <div class="w-6 h-6 rounded-lg bg-green-100 text-green-600 flex items-center justify-center text-[10px] font-bold">S</div>
+                                    <span class="font-bold text-sm">Super Admin + Admin Jejaring</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Super admin kelola semua. Admin jejaring cuma bisa akses sheet-nya sendiri.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Diagram -->
+                <div class="px-6 pb-6">
+                    <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6">
+                        <h3 class="font-bold text-sm text-gray-700 mb-4">Diagram Alur:</h3>
+                        <div class="flex flex-col md:flex-row items-start md:items-center gap-4 text-xs">
+                            <div class="bg-blue-600 text-white px-4 py-3 rounded-xl text-center font-bold shadow-md min-w-[140px]">
+                                <i class="fas fa-crown block text-lg mb-1"></i>
+                                SUPER ADMIN
+                                <span class="block text-[10px] text-blue-200 font-normal">Login: superadmin</span>
+                            </div>
+                            <i class="fas fa-arrow-right text-gray-300 hidden md:block text-xl"></i>
+                            <i class="fas fa-arrow-down text-gray-300 md:hidden"></i>
+                            <div class="flex flex-col sm:flex-row gap-3 flex-wrap">
+                                <template x-for="j in mockJejaring" :key="j.id">
+                                    <div class="bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-sm min-w-[160px]">
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <div class="w-5 h-5 rounded" :style="'background:'+j.warna"></div>
+                                            <span class="font-bold text-gray-700" x-text="j.nama"></span>
+                                        </div>
+                                        <span class="text-[10px] text-gray-400 block">
+                                            <i class="fas fa-file-excel mr-1"></i>
+                                            Sheet: <span x-text="j.sheetId.slice(0,8)+'...'"></span>
+                                        </span>
+                                        <span class="text-[10px] text-green-600 font-semibold">
+                                            <i class="fas fa-user mr-1"></i>
+                                            Admin: <span x-text="j.adminUser"></span>
+                                        </span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="px-6 pb-6 flex justify-end">
+                    <button @click="nextStep()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition shadow-md hover:shadow-lg">
+                        Lanjut <i class="fas fa-arrow-right ml-1.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== STEP 2: SUPER ADMIN ========== -->
+        <div class="slide-enter" x-show="currentStep === 'superadmin'">
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 text-white">
+                    <h2 class="font-extrabold text-lg">Super Admin — Dashboard Manajemen Jejaring</h2>
+                    <p class="text-blue-100 text-sm mt-0.5">Kelola semua jejaring, buat baru, pantau aktivitas</p>
+                </div>
+                <!-- Stats -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 bg-gray-50/50 border-b border-gray-200">
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+                        <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest">Total Jejaring</p>
+                        <p class="text-3xl font-extrabold text-blue-600" x-text="mockJejaring.length"></p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+                        <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest">Total Pengguna</p>
+                        <p class="text-3xl font-extrabold text-green-600" x-text="mockJejaring.reduce((a,j) => a + (j.users || 1), 0)"></p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+                        <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest">Spreadsheet Aktif</p>
+                        <p class="text-3xl font-extrabold text-indigo-600" x-text="mockJejaring.length + 1"></p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+                        <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest">Total Item Obat</p>
+                        <p class="text-3xl font-extrabold text-amber-600" x-text="mockJejaring.reduce((a,j) => a + (j.totalObat || 0), 0)"></p>
+                    </div>
+                </div>
+                <!-- Toolbar -->
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center flex-wrap gap-3">
+                    <div class="relative flex-1 max-w-xs">
+                        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                        <input type="text" x-model="searchJejaring" placeholder="Cari jejaring..."
+                            class="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition">
+                        <button x-show="searchJejaring" @click="searchJejaring = ''" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xs"></i>
+                        </button>
+                    </div>
+                    <button @click="openModalJejaring()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition shadow-md flex items-center gap-2">
+                        <i class="fas fa-plus"></i> Buat Jejaring Baru
+                    </button>
+                </div>
+                <!-- Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-gray-50 text-gray-500 text-[11px] uppercase tracking-wider font-bold">
+                            <tr>
+                                <th class="px-6 py-3">Jejaring</th>
+                                <th class="px-6 py-3">Kode</th>
+                                <th class="px-6 py-3">Admin Login</th>
+                                <th class="px-6 py-3">Status</th>
+                                <th class="px-6 py-3 hidden md:table-cell">Spreadsheet ID</th>
+                                <th class="px-6 py-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-for="j in filteredJejaring" :key="j.id">
+                                <tr class="hover:bg-blue-50/30 transition">
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shadow-sm" :style="'background:'+j.warna">
+                                                <span x-text="j.nama.charAt(0)"></span>
+                                            </div>
+                                            <div>
+                                                <span class="font-bold text-gray-800" x-text="j.nama"></span>
+                                                <span class="block text-[10px] text-gray-400" x-text="j.alamat || '—'"></span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="badge bg-gray-100 text-gray-600" x-text="j.kode"></span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="font-mono text-xs bg-gray-50 px-2 py-1 rounded" x-text="j.adminUser"></span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="flex items-center gap-1.5 text-green-600 font-bold text-xs">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-green-500 pulse-dot"></span>
+                                            Aktif
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 hidden md:table-cell">
+                                        <span class="font-mono text-[10px] text-gray-400 bg-gray-50 px-2 py-1 rounded" x-text="j.sheetId"></span>
+                                    </td>
+                                    <td class="px-6 py-4 text-right">
+                                        <div class="flex items-center justify-end gap-1">
+                                            <button @click="viewJejaring(j)" class="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Lihat Detail">
+                                                <i class="fas fa-eye text-xs"></i>
+                                            </button>
+                                            <button class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" title="Hapus">
+                                                <i class="fas fa-trash-alt text-xs"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    <div x-show="filteredJejaring.length === 0" class="text-center py-12 text-gray-400">
+                        <i class="fas fa-search text-2xl mb-2"></i>
+                        <p class="font-medium">Tidak ada jejaring ditemukan</p>
+                    </div>
+                </div>
+                <div class="px-6 py-4 border-t border-gray-100 flex justify-between items-center">
+                    <button @click="prevStep()" class="text-gray-500 hover:text-gray-700 text-sm font-medium transition flex items-center gap-1.5">
+                        <i class="fas fa-arrow-left"></i> Kembali
+                    </button>
+                    <button @click="nextStep()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition shadow-md hover:shadow-lg">
+                        Lanjut <i class="fas fa-arrow-right ml-1.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== STEP 3: BUAT JEJARING ========== -->
+        <div class="slide-enter" x-show="currentStep === 'buat-jejaring'">
+            <div class="max-w-2xl mx-auto">
+                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div class="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-5 text-white">
+                        <h2 class="font-extrabold text-lg">Buat Jejaring Baru</h2>
+                        <p class="text-emerald-100 text-sm mt-0.5">Super Admin akan membuat jejaring + spreadsheet + user admin otomatis</p>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <!-- Flow Diagram -->
+                        <div class="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-5">
+                            <h3 class="font-bold text-sm text-emerald-800 mb-3">Alur Otomatis:</h3>
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <div class="bg-white border border-emerald-200 rounded-xl px-3 py-2 font-bold text-emerald-700 shadow-sm">
+                                    <i class="fas fa-file-excel mr-1.5 text-emerald-500"></i>Buat Spreadsheet Baru
+                                </div>
+                                <i class="fas fa-chevron-right text-emerald-300"></i>
+                                <div class="bg-white border border-emerald-200 rounded-xl px-3 py-2 font-bold text-emerald-700 shadow-sm">
+                                    <i class="fas fa-table mr-1.5 text-emerald-500"></i>Generate Sheet (Inventori, Stok, dll)
+                                </div>
+                                <i class="fas fa-chevron-right text-emerald-300"></i>
+                                <div class="bg-white border border-emerald-200 rounded-xl px-3 py-2 font-bold text-emerald-700 shadow-sm">
+                                    <i class="fas fa-user-plus mr-1.5 text-emerald-500"></i>Buat User Admin Jejaring
+                                </div>
+                                <i class="fas fa-chevron-right text-emerald-300"></i>
+                                <div class="bg-white border border-emerald-200 rounded-xl px-3 py-2 font-bold text-emerald-700 shadow-sm">
+                                    <i class="fas fa-link mr-1.5 text-emerald-500"></i>Link ke Super Admin
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-gray-600 mb-1.5">Nama Jejaring <span class="text-red-500">*</span></label>
+                                <input type="text" x-model="formJejaring.nama" placeholder="Contoh: Puskesmas Sukamulya"
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition bg-gray-50/50">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1.5">Kode Jejaring <span class="text-red-500">*</span></label>
+                                <input type="text" x-model="formJejaring.kode" placeholder="Contoh: PKM-SKM"
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition bg-gray-50/50">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1.5">Warna Identitas</label>
+                                <input type="color" x-model="formJejaring.warna" class="w-full h-11 rounded-xl border border-gray-200 cursor-pointer bg-gray-50/50">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-gray-600 mb-1.5">Alamat / Lokasi</label>
+                                <input type="text" x-model="formJejaring.alamat" placeholder="Alamat lengkap..."
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition bg-gray-50/50">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1.5">Username Admin <span class="text-red-500">*</span></label>
+                                <input type="text" x-model="formJejaring.adminUser" placeholder="auto: admin_pkm"
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition bg-gray-50/50">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1.5">Password Admin <span class="text-red-500">*</span></label>
+                                <input type="text" x-model="formJejaring.adminPass" placeholder="auto-generated"
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition bg-gray-50/50">
+                            </div>
+                        </div>
+
+                        <!-- Sheet Preview -->
+                        <div>
+                            <h3 class="font-bold text-sm text-gray-700 mb-3">Sheet yang akan dibuat otomatis:</h3>
+                            <div class="flex flex-wrap gap-2">
+                                <template x-for="s in sheetTemplate" :key="s">
+                                    <span class="bg-gray-100 border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 flex items-center gap-1.5">
+                                        <i class="fas fa-table text-gray-400"></i>
+                                        <span x-text="s"></span>
+                                    </span>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Simulasi -->
+                        <div x-show="showSimulasi" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 slide-enter">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                                    <i class="fas fa-check text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-emerald-800 text-sm">Jejaring Berhasil Dibuat!</p>
+                                    <p class="text-xs text-emerald-600" x-text="'Spreadsheet: ' + simulasiSheetId"></p>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-xl p-3 border border-emerald-100">
+                                <p class="text-xs text-gray-500 font-medium mb-2">Data Login Admin Jejaring:</p>
+                                <div class="grid grid-cols-2 gap-3 text-xs">
+                                    <div class="bg-gray-50 rounded-lg p-2.5">
+                                        <span class="text-gray-400">Username</span>
+                                        <p class="font-bold font-mono" x-text="formJejaring.adminUser"></p>
+                                    </div>
+                                    <div class="bg-gray-50 rounded-lg p-2.5">
+                                        <span class="text-gray-400">Password</span>
+                                        <p class="font-bold font-mono" x-text="formJejaring.adminPass"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4 border-t border-gray-100 flex justify-between items-center">
+                        <button @click="prevStep()" class="text-gray-500 hover:text-gray-700 text-sm font-medium transition flex items-center gap-1.5">
+                            <i class="fas fa-arrow-left"></i> Kembali
+                        </button>
+                        <button @click="simulasiBuatJejaring()" x-show="!showSimulasi"
+                            class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition shadow-md hover:shadow-lg flex items-center gap-2">
+                            <i class="fas fa-magic"></i> Simulasi Buat Jejaring
+                        </button>
+                        <button @click="nextStep()" x-show="showSimulasi"
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition shadow-md hover:shadow-lg">
+                            Lanjut <i class="fas fa-arrow-right ml-1.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== STEP 4: JEJARING ADMIN VIEW ========== -->
+        <div class="slide-enter" x-show="currentStep === 'jejaring-view'">
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-5 text-white">
+                    <h2 class="font-extrabold text-lg">Admin Jejaring — Halaman Masing-masing</h2>
+                    <p class="text-purple-100 text-sm mt-0.5">Setiap admin jejaring login & hanya melihat data sheet-nya sendiri</p>
+                </div>
+                <!-- Picker -->
+                <div class="px-6 pt-6">
+                    <div class="flex flex-wrap gap-2">
+                        <template x-for="j in mockJejaring" :key="j.id">
+                            <button @click="selectedJejaring = j.id"
+                                class="px-4 py-2.5 rounded-xl text-sm font-bold transition border-2 flex items-center gap-2"
+                                :class="selectedJejaring === j.id ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm' : 'border-transparent bg-gray-50 text-gray-500 hover:bg-gray-100'">
+                                <div class="w-4 h-4 rounded" :style="'background:'+j.warna"></div>
+                                <span x-text="j.nama"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                <!-- Jejaring Detail -->
+                <div class="p-6">
+                    <template x-for="j in mockJejaring" :key="j.id">
+                        <div x-show="selectedJejaring === j.id" class="slide-enter">
+                            <!-- Header -->
+                            <div class="flex items-center justify-between mb-6">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-md" :style="'background:'+j.warna">
+                                        <span x-text="j.nama.charAt(0)"></span>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-extrabold text-gray-800" x-text="j.nama"></h3>
+                                        <p class="text-xs text-gray-500">
+                                            <span class="font-mono bg-gray-50 px-2 py-0.5 rounded" x-text="'Sheet: '+j.sheetId"></span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="text-right text-xs text-gray-400">
+                                    <span class="block font-bold text-green-600">
+                                        <i class="fas fa-plug mr-1"></i>Terhubung
+                                    </span>
+                                </div>
+                            </div>
+                            <!-- Sheet List -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+                                <template x-for="s in sheetTemplate" :key="s">
+                                    <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 hover:border-purple-200 hover:bg-purple-50/30 transition cursor-pointer">
+                                        <div class="flex items-center gap-2.5 mb-1">
+                                            <i class="fas fa-file-excel text-gray-400"></i>
+                                            <span class="font-bold text-sm text-gray-700" x-text="s"></span>
+                                        </div>
+                                        <p class="text-[10px] text-gray-400">
+                                            <span class="font-mono" x-text="j.kode+'_'+s.toLowerCase().replace(/\s+/g,'_')"></span>
+                                        </p>
+                                    </div>
+                                </template>
+                            </div>
+                            <!-- Data Preview -->
+                            <div class="bg-gray-50 border border-gray-200 rounded-2xl p-5">
+                                <h4 class="font-bold text-sm text-gray-700 mb-3 flex items-center gap-2">
+                                    <i class="fas fa-cubes text-purple-500"></i>
+                    Data Inventori <span class="text-gray-400 font-normal text-xs">(hanya milik <span x-text="j.nama"></span>)</span>
+                                </h4>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left text-xs">
+                                        <thead class="bg-white text-gray-500 uppercase font-bold tracking-wider">
+                                            <tr>
+                                                <th class="px-3 py-2 rounded-l-lg">Nama Obat</th>
+                                                <th class="px-3 py-2">Stok</th>
+                                                <th class="px-3 py-2">Satuan</th>
+                                                <th class="px-3 py-2 rounded-r-lg">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="(obat, i) in j.inventori" :key="i">
+                                                <tr class="border-t border-gray-200">
+                                                    <td class="px-3 py-2 font-medium text-gray-700" x-text="obat.nama"></td>
+                                                    <td class="px-3 py-2">
+                                                        <span class="font-bold" :class="obat.stok > 0 ? 'text-green-600' : 'text-red-500'" x-text="obat.stok"></span>
+                                                    </td>
+                                                    <td class="px-3 py-2 text-gray-500" x-text="obat.satuan"></td>
+                                                    <td class="px-3 py-2">
+                                                        <span class="badge" :class="obat.stok > 0 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'" x-text="obat.stok > 0 ? 'Tersedia' : 'Kosong'"></span>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <div class="px-6 py-4 border-t border-gray-100 flex justify-between items-center">
+                    <button @click="prevStep()" class="text-gray-500 hover:text-gray-700 text-sm font-medium transition flex items-center gap-1.5">
+                        <i class="fas fa-arrow-left"></i> Kembali
+                    </button>
+                    <button @click="nextStep()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition shadow-md hover:shadow-lg">
+                        Lanjut <i class="fas fa-arrow-right ml-1.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== STEP 5: PERBANDINGAN ========== -->
+        <div class="slide-enter" x-show="currentStep === 'perbandingan'">
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-5 text-white">
+                    <h2 class="font-extrabold text-lg">Ringkasan Konsep</h2>
+                    <p class="text-amber-100 text-sm mt-0.5">Perbandingan sebelum dan sesudah, plus kebutuhan teknis</p>
+                </div>
+                <div class="p-6 grid md:grid-cols-2 gap-6">
+                    <!-- Old -->
+                    <div class="border border-gray-200 rounded-2xl overflow-hidden">
+                        <div class="bg-gray-100 px-4 py-2.5 text-sm font-bold text-gray-500">Sistem Lama</div>
+                        <div class="p-4 space-y-3 text-sm">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-times text-red-400 mt-0.5"></i>
+                                <div><span class="font-bold">1 Spreadsheet</span><span class="text-gray-500"> — Semua data campur</span></div>
+                            </div>
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-times text-red-400 mt-0.5"></i>
+                                <div><span class="font-bold">Akses terbatas</span><span class="text-gray-500"> — Admin punya akses ke semua data</span></div>
+                            </div>
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-times text-red-400 mt-0.5"></i>
+                                <div><span class="font-bold">Tidak ada isolasi</span><span class="text-gray-500"> — Resiko conflict data antar unit</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- New -->
+                    <div class="border border-green-200 rounded-2xl overflow-hidden bg-green-50/30">
+                        <div class="bg-green-600 px-4 py-2.5 text-sm font-bold text-white">Sistem Baru (Jejaring)</div>
+                        <div class="p-4 space-y-3 text-sm">
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-check text-green-500 mt-0.5"></i>
+                                <div><span class="font-bold">N Spreadsheet</span><span class="text-gray-500"> — Setiap jejaring punya sheet sendiri</span></div>
+                            </div>
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-check text-green-500 mt-0.5"></i>
+                                <div><span class="font-bold">Isolasi penuh</span><span class="text-gray-500"> — Data aman, tidak tercampur</span></div>
+                            </div>
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-check text-green-500 mt-0.5"></i>
+                                <div><span class="font-bold">Super Admin</span><span class="text-gray-500"> — Kelola semua, lihat laporan gabungan</span></div>
+                            </div>
+                            <div class="flex items-start gap-2.5">
+                                <i class="fas fa-check text-green-500 mt-0.5"></i>
+                                <div><span class="font-bold">Admin Jejaring</span><span class="text-gray-500"> — Login & kelola datanya sendiri</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Teknis -->
+                <div class="px-6 pb-6">
+                    <div class="bg-gray-50 rounded-2xl border border-gray-200 p-5">
+                        <h3 class="font-bold text-sm text-gray-700 mb-3">Kebutuhan Teknis Implementasi:</h3>
+                        <div class="grid sm:grid-cols-2 gap-3 text-xs">
+                            <div class="bg-white rounded-xl p-3 border border-gray-200">
+                                <span class="text-blue-600 font-bold block mb-1">Google Apps Script</span>
+                                <ul class="text-gray-500 space-y-1">
+                                    <li>• Fungsi <code class="bg-blue-50 px-1 rounded">buatJejaring()</code> → create spreadsheet + sheets + user</li>
+                                    <li>• Fungsi <code class="bg-blue-50 px-1 rounded">getAllData(idSheet)</code> → baca data per sheet</li>
+                                    <li>• Fungsi <code class="bg-blue-50 px-1 rounded">doLoginJejaring(user,pass)</code> → validasi & arahkan ke sheet tujuan</li>
+                                    <li>• SpreadsheetApp.create() untuk bikin spreadsheet baru</li>
+                                </ul>
+                            </div>
+                            <div class="bg-white rounded-xl p-3 border border-gray-200">
+                                <span class="text-purple-600 font-bold block mb-1">Frontend (Alpine.js)</span>
+                                <ul class="text-gray-500 space-y-1">
+                                    <li>• Super Admin Panel — daftar jejaring + CRUD</li>
+                                    <li>• Login dengan role baru: <code class="bg-purple-50 px-1 rounded">superadmin</code> & <code class="bg-purple-50 px-1 rounded">admin_jejaring</code></li>
+                                    <li>• Routing dinamis berdasarkan ID Sheet</li>
+                                    <li>• Setiap halaman jejaring panggil API dengan parameter sheetId</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="px-6 py-4 border-t border-gray-100 flex justify-between items-center">
+                    <button @click="prevStep()" class="text-gray-500 hover:text-gray-700 text-sm font-medium transition flex items-center gap-1.5">
+                        <i class="fas fa-arrow-left"></i> Kembali
+                    </button>
+                    <button @click="reset()" class="text-gray-400 hover:text-gray-600 text-sm font-medium transition">
+                        <i class="fas fa-rotate-left mr-1"></i> Ulang Demo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========== FOOTER ========== -->
+    <footer class="text-center py-6 text-xs text-gray-400 border-t border-gray-200 mt-8">
+        <p class="font-medium">Demo Konsep — Fitur Jejaring Gudang Farmasi</p>
+        <p class="mt-0.5">Ini adalah prototype interaktif, belum terhubung ke backend.</p>
+    </footer>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('demoApp', () => ({
+                // Steps
+                steps: [
+                    { id: 'arsitektur', label: 'Arsitektur' },
+                    { id: 'superadmin', label: 'Super Admin' },
+                    { id: 'buat-jejaring', label: 'Buat Jejaring' },
+                    { id: 'jejaring-view', label: 'View Jejaring' },
+                    { id: 'perbandingan', label: 'Ringkasan' },
+                ],
+                currentStep: 'arsitektur',
+                stepsDone: [],
+                searchJejaring: '',
+                selectedJejaring: null,
+                showSimulasi: false,
+                simulasiSheetId: '',
+
+                formJejaring: {
+                    nama: '',
+                    kode: '',
+                    warna: '#6366f1',
+                    alamat: '',
+                    adminUser: '',
+                    adminPass: '',
+                },
+
+                sheetTemplate: [
+                    'Inventori Obat', 'Stok Masuk', 'Stok Keluar',
+                    'Permintaan Obat', 'Settings', 'Users'
+                ],
+
+                mockJejaring: [
+                    {
+                        id: 1,
+                        nama: 'Puskesmas Sekar',
+                        kode: 'PKM-SKR',
+                        warna: '#2563eb',
+                        alamat: 'Jl. Kesehatan No. 1, Sekar',
+                        adminUser: 'admin_sekar',
+                        sheetId: '1A2B3C4D5E6F7G8H9I0J',
+                        totalObat: 24,
+                        users: 3,
+                        inventori: [
+                            { nama: 'PARACETAMOL 500 MG TAB', stok: 150, satuan: 'TAB' },
+                            { nama: 'AMOKSISILIN 500 MG KAP', stok: 80, satuan: 'KAP' },
+                            { nama: 'VITAMIN C 50 MG TAB', stok: 200, satuan: 'TAB' },
+                            { nama: 'INFUS RL 500 ML', stok: 0, satuan: 'BTL' },
+                            { nama: 'ANTASIDA TABLET KUNYAH', stok: 45, satuan: 'TAB' },
+                        ]
+                    },
+                    {
+                        id: 2,
+                        nama: 'Puskesmas Bojonegoro',
+                        kode: 'PKM-BJG',
+                        warna: '#059669',
+                        alamat: 'Jl. Raya Bojonegoro No. 22',
+                        adminUser: 'admin_bojonegoro',
+                        sheetId: '9Z8Y7X6W5V4U3T2S1R0Q',
+                        totalObat: 18,
+                        users: 2,
+                        inventori: [
+                            { nama: 'PARACETAMOL 500 MG TAB', stok: 90, satuan: 'TAB' },
+                            { nama: 'AMOKSISILIN 500 MG KAP', stok: 0, satuan: 'KAP' },
+                            { nama: 'RANITIDIN 150 MG TAB', stok: 30, satuan: 'TAB' },
+                        ]
+                    },
+                    {
+                        id: 3,
+                        nama: 'Puskesmas Sumberjo',
+                        kode: 'PKM-SBJ',
+                        warna: '#d97706',
+                        alamat: 'Ds. Sumberjo, Kec. Purwosari',
+                        adminUser: 'admin_sumberjo',
+                        sheetId: '0P9O8I7U6Y5T4R3E2W1Q',
+                        totalObat: 31,
+                        users: 2,
+                        inventori: [
+                            { nama: 'PARACETAMOL 500 MG TAB', stok: 200, satuan: 'TAB' },
+                            { nama: 'IBUPROFEN 400 MG TAB', stok: 15, satuan: 'TAB' },
+                            { nama: 'INFUS RL 500 ML', stok: 10, satuan: 'BTL' },
+                            { nama: 'METFORMIN 500 MG TAB', stok: 60, satuan: 'TAB' },
+                            { nama: 'AMLODIPIN 10 MG TAB', stok: 25, satuan: 'TAB' },
+                        ]
+                    },
+                ],
+
+                get filteredJejaring() {
+                    if (!this.searchJejaring) return this.mockJejaring;
+                    const q = this.searchJejaring.toLowerCase();
+                    return this.mockJejaring.filter(j =>
+                        j.nama.toLowerCase().includes(q) ||
+                        j.kode.toLowerCase().includes(q) ||
+                        j.adminUser.toLowerCase().includes(q)
+                    );
+                },
+
+                init() {
+                    if (this.mockJejaring.length > 0) {
+                        this.selectedJejaring = this.mockJejaring[0].id;
+                    }
+                    // auto-fill form
+                    const nextIdx = this.mockJejaring.length + 1;
+                    this.formJejaring.nama = 'Puskesmas Sukamulya';
+                    this.formJejaring.kode = 'PKM-SML';
+                    this.formJejaring.warna = '#7c3aed';
+                    this.formJejaring.alamat = 'Jl. Merdeka No. 77, Sukamulya';
+                    this.formJejaring.adminUser = 'admin_sukamulya';
+                    this.formJejaring.adminPass = 'sukamulya123';
+                },
+
+                nextStep() {
+                    const idx = this.steps.findIndex(s => s.id === this.currentStep);
+                    if (idx < this.steps.length - 1) {
+                        this.stepsDone.push(this.currentStep);
+                        this.currentStep = this.steps[idx + 1].id;
+                    }
+                },
+
+                prevStep() {
+                    const idx = this.steps.findIndex(s => s.id === this.currentStep);
+                    if (idx > 0) {
+                        this.stepsDone = this.stepsDone.filter(s => s !== this.currentStep);
+                        this.currentStep = this.steps[idx - 1].id;
+                    }
+                },
+
+                reset() {
+                    this.currentStep = 'arsitektur';
+                    this.stepsDone = [];
+                    this.showSimulasi = false;
+                    this.searchJejaring = '';
+                    this.init();
+                },
+
+                openModalJejaring() {
+                    this.currentStep = 'buat-jejaring';
+                },
+
+                viewJejaring(j) {
+                    this.selectedJejaring = j.id;
+                    this.currentStep = 'jejaring-view';
+                },
+
+                simulasiBuatJejaring() {
+                    if (!this.formJejaring.nama || !this.formJejaring.kode) {
+                        alert('Nama dan Kode Jejaring wajib diisi!');
+                        return;
+                    }
+                    this.simulasiSheetId = Math.random().toString(36).substring(2, 12).toUpperCase() +
+                        Math.random().toString(36).substring(2, 12).toUpperCase();
+                    this.showSimulasi = true;
+                },
+            }));
+        });
+    </script>
+</body>
+</html>
