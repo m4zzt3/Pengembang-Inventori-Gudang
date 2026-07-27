@@ -621,6 +621,7 @@
                     }
 
                     const token = localStorage.getItem('GUDANG_TOKEN');
+                    this.sidebarOpen = window.innerWidth >= 640;
                     if (token) {
                         this.isLoggedIn = true;
                         this.loginData.role = localStorage.getItem('GUDANG_ROLE') || 'user';
