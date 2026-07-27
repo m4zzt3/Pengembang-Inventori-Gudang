@@ -269,8 +269,6 @@ function getJejaringInventori(namaDesa) {
 }
 
 function getAllJejaringInventori() {
-    // Performance: batch-read all JEJ_*_Inventori sheets in one pass
-    // instead of N+1 individual sheet queries
     var cache = CacheService.getScriptCache();
     var cacheKey = "GF_JEJ_ALL_INV";
     var cached = cache.get(cacheKey);
@@ -280,46 +278,111 @@ function getAllJejaringInventori() {
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var allSheets = ss.getSheets();
-    var result = {};
-    var headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
-
-    // Build a map of desa name -> sheet for efficient matching
+    
     var jejaringList = getJejaringList();
-    var desaSheetMap = {};
+    var desaMap = {}; 
+    var result = {};
+    
     jejaringList.forEach(function(j) {
         if (j && j.namaDesa) {
             var cleanName = String(j.namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
-            desaSheetMap['JEJ_' + cleanName + '_Inventori'] = j.namaDesa;
+            desaMap['JEJ_' + cleanName + '_Inventori'] = { type: 'inv', name: j.namaDesa };
+            desaMap['JEJ_' + cleanName + '_StokMasuk'] = { type: 'masuk', name: j.namaDesa };
+            desaMap['JEJ_' + cleanName + '_StokOpname'] = { type: 'opname', name: j.namaDesa };
+            result[j.namaDesa] = {};
         }
     });
 
+    // First pass: extract catalog from Inventori sheets
     allSheets.forEach(function(sheet) {
         var sheetName = sheet.getName();
-        var desaName = desaSheetMap[sheetName];
-        if (!desaName) return; // Not a jejaring inventori sheet
-
-        var data = sheet.getDataRange().getDisplayValues();
-        if (data.length <= 1) {
-            result[desaName] = [];
-            return;
+        var mapping = desaMap[sheetName];
+        if (mapping && mapping.type === 'inv') {
+            var data = sheet.getDataRange().getDisplayValues();
+            if (data.length > 1) {
+                var desaName = mapping.name;
+                for (var i = 1; i < data.length; i++) {
+                    var row = data[i];
+                    var namaObat = String(row[1] || '').trim().toUpperCase();
+                    if (namaObat) {
+                        result[desaName][namaObat] = {
+                            'ID': row[0] || '',
+                            'Nama Obat': row[1] || '',
+                            'Satuan': row[2] || '',
+                            'Stok APBD': 0, // Start at 0, dynamically compute
+                            'Stok JKN': 0,
+                            'Terakhir Opname': row[5] || '-'
+                        };
+                    }
+                }
+            }
         }
-        result[desaName] = data.slice(1).map(function(row) {
-            var obj = {};
-            headers.forEach(function(h, i) { obj[h] = row[i] || ''; });
-            return obj;
-        });
     });
 
-    // Ensure all jejaring appear in result even if their sheet is empty/missing
+    // Second pass: aggregate Masuk
+    allSheets.forEach(function(sheet) {
+        var sheetName = sheet.getName();
+        var mapping = desaMap[sheetName];
+        if (mapping && mapping.type === 'masuk') {
+            var data = sheet.getDataRange().getDisplayValues();
+            if (data.length > 1) {
+                var desaName = mapping.name;
+                for (var i = 1; i < data.length; i++) {
+                    var row = data[i];
+                    var namaObat = String(row[5] || '').trim().toUpperCase(); // Col F
+                    if (namaObat && result[desaName][namaObat]) {
+                        var qty = parseInt(row[6]) || 0; // Col G
+                        var sumber = String(row[7] || '').trim().toUpperCase(); // Col H
+                        if (sumber === 'JKN') {
+                            result[desaName][namaObat]['Stok JKN'] += qty;
+                        } else {
+                            result[desaName][namaObat]['Stok APBD'] += qty;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Third pass: aggregate Opname differences
+    allSheets.forEach(function(sheet) {
+        var sheetName = sheet.getName();
+        var mapping = desaMap[sheetName];
+        if (mapping && mapping.type === 'opname') {
+            var data = sheet.getDataRange().getDisplayValues();
+            if (data.length > 1) {
+                var desaName = mapping.name;
+                for (var i = 1; i < data.length; i++) {
+                    var row = data[i];
+                    var namaObat = String(row[2] || '').trim().toUpperCase(); // Col C
+                    if (namaObat && result[desaName][namaObat]) {
+                        var sysAPBD = parseInt(row[3]) || 0; // Col D
+                        var sysJKN = parseInt(row[4]) || 0; // Col E
+                        var realAPBD = parseInt(row[5]) || 0; // Col F
+                        var realJKN = parseInt(row[6]) || 0; // Col G
+                        
+                        // Opname mathematically resets the baseline up to that point
+                        result[desaName][namaObat]['Stok APBD'] += (realAPBD - sysAPBD);
+                        result[desaName][namaObat]['Stok JKN'] += (realJKN - sysJKN);
+                    }
+                }
+            }
+        }
+    });
+
+    // Finalize result format (convert map back to array)
+    var finalResult = {};
     jejaringList.forEach(function(j) {
-        if (j && j.namaDesa && !result.hasOwnProperty(j.namaDesa)) {
-            result[j.namaDesa] = [];
+        var desaName = j.namaDesa;
+        if (desaName && result[desaName]) {
+            finalResult[desaName] = Object.values(result[desaName]);
+        } else if (desaName) {
+            finalResult[desaName] = [];
         }
     });
 
-    // Cache for 45 seconds
-    try { cache.put(cacheKey, JSON.stringify(result), 45); } catch (e) { }
-    return result;
+    try { cache.put(cacheKey, JSON.stringify(finalResult), 45); } catch (e) { }
+    return finalResult;
 }
 
 function getAllJejaringOpnameStatus(targetMonth) {

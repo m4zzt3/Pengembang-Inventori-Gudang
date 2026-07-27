@@ -82,13 +82,13 @@
     <div x-show="sidebarOpen" @click="sidebarOpen = false" x-transition:enter="transition ease-out duration-300"
         x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
         x-transition:leave="transition ease-in duration-300" x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0" class="fixed inset-0 bg-black/50 z-[60] app-backdrop" style="display: none;">
+        x-transition:leave-end="opacity-0" class="fixed inset-0 bg-black/50 z-[60] md:hidden" style="display: none;">
     </div>
 
     <!-- Sidebar -->
     <aside
-        :class="[sidebarOpen ? 'app-sidebar-open' : 'app-sidebar-closed', isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200/80']"
-        class="w-64 border-r shadow-xl flex flex-col transition-transform duration-300 ease-in-out app-sidebar h-full">
+        :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0', isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white/95 border-gray-100/80']"
+        class="w-64 border-r shadow-xl flex flex-col transition-transform duration-300 ease-in-out transform-gpu z-[65] absolute md:relative h-full">
         <div class="p-6 border-b flex items-center space-x-3"
             :class="isDarkMode ? 'border-slate-700' : 'border-gray-100'">
             <div
@@ -108,19 +108,19 @@
             <div class="px-4 mb-2">
                 <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
                     :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Menu Utama</p>
-                <a x-show="loginData.role !== 'jejaring'" @click="currentPage = 'dashboard'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a x-show="loginData.role !== 'jejaring'" @click="currentPage = 'dashboard'; sidebarOpen = false"
                     :class="currentPage === 'dashboard' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-chart-pie w-5 text-center"></i>
                     <span class="text-sm">Dashboard</span>
                 </a>
-                <a @click="currentPage = 'public-inventori'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'public-inventori'; sidebarOpen = false"
                     :class="currentPage === 'public-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-th-large w-5 text-center"></i>
                     <span class="text-sm">Inventori dan Permintaan</span>
                 </a>
-                <a @click="currentPage = 'public-sbbk'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'public-sbbk'; sidebarOpen = false"
                     :class="currentPage === 'public-sbbk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-receipt w-5 text-center"></i>
@@ -133,31 +133,31 @@
                 :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100/80'">
                 <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
                     :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Menu Jejaring</p>
-                <a @click="currentPage = 'jejaring-dashboard'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'jejaring-dashboard'; sidebarOpen = false"
                     :class="currentPage === 'jejaring-dashboard' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-chart-pie w-5 text-center"></i>
                     <span class="text-sm">Dashboard</span>
                 </a>
-                <a @click="currentPage = 'jejaring-inventori'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'jejaring-inventori'; sidebarOpen = false"
                     :class="currentPage === 'jejaring-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-boxes w-5 text-center"></i>
                     <span class="text-sm">Inventori</span>
                 </a>
-                <a @click="currentPage = 'jejaring-sbbk'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'jejaring-sbbk'; sidebarOpen = false"
                     :class="currentPage === 'jejaring-sbbk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-receipt w-5 text-center"></i>
                     <span class="text-sm">Stok Masuk</span>
                 </a>
-                <a @click="currentPage = 'stok-opname'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'stok-opname'; sidebarOpen = false"
                     :class="currentPage === 'stok-opname' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-clipboard-check w-5 text-center"></i>
                     <span class="text-sm">Stok Opname</span>
                 </a>
-                <a @click="currentPage = 'jejaring-permintaan'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'jejaring-permintaan'; sidebarOpen = false"
                     :class="currentPage === 'jejaring-permintaan' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-clipboard-list w-5 text-center"></i>
@@ -170,43 +170,43 @@
                 :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100/80'">
                 <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
                     :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Manajemen Admin</p>
-                <a @click="currentPage = 'admin-permintaan'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'admin-permintaan'; sidebarOpen = false"
                     :class="currentPage === 'admin-permintaan' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-clipboard-list w-5 text-center"></i>
                     <span class="text-sm">Daftar Permintaan</span>
                 </a>
-                <a @click="currentPage = 'admin-inventori'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'admin-inventori'; sidebarOpen = false"
                     :class="currentPage === 'admin-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-boxes w-5 text-center"></i>
                     <span class="text-sm">Inventori Obat</span>
                 </a>
-                <a @click="currentPage = 'admin-stok-masuk'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'admin-stok-masuk'; sidebarOpen = false"
                     :class="currentPage === 'admin-stok-masuk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-truck-loading w-5 text-center"></i>
                     <span class="text-sm">Stok Masuk</span>
                 </a>
-                <a @click="currentPage = 'admin-stok-keluar'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'admin-stok-keluar'; sidebarOpen = false"
                     :class="currentPage === 'admin-stok-keluar' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-dolly text-center w-5"></i>
                     <span class="text-sm">Stok Keluar</span>
                 </a>
-                <a @click="currentPage = 'admin-analisa-stok'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a @click="currentPage = 'admin-analisa-stok'; sidebarOpen = false"
                     :class="currentPage === 'admin-analisa-stok' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-chart-line text-center w-5"></i>
                     <span class="text-sm">Laporan Analisa Stok</span>
                 </a>
-                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-menus'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-menus'; sidebarOpen = false"
                     :class="currentPage === 'admin-menus' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-bars-staggered w-5 text-center"></i>
                     <span class="text-sm">Pengaturan Menu</span>
                 </a>
-                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-users'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-users'; sidebarOpen = false"
                     :class="currentPage === 'admin-users' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mt-2 pt-2"
                     :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100'">
@@ -215,7 +215,7 @@
                     <span class="font-medium text-sm" :class="isDarkMode ? 'text-blue-400' : 'text-blue-600'">Manajemen
                         User</span>
                 </a>
-                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-jejaring'; if (window.innerWidth < 640) sidebarOpen = false"
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-jejaring'; sidebarOpen = false"
                     :class="currentPage === 'admin-jejaring' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1"
                     :class="isDarkMode ? '' : ''">
@@ -224,12 +224,20 @@
                     <span class="text-sm">Manajemen Jejaring</span>
                 </a>
                 <a x-show="loginData.role === 'admin'"
-                    @click="currentPage = 'admin-laporan-jejaring'; if (window.innerWidth < 640) sidebarOpen = false"
+                    @click="currentPage = 'admin-laporan-jejaring'; sidebarOpen = false"
                     :class="currentPage === 'admin-laporan-jejaring' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-table-list w-5 text-center"
                         :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
                     <span class="text-sm">Laporan Stok Jejaring</span>
+                </a>
+                <a x-show="loginData.role === 'admin'"
+                    @click="currentPage = 'admin-pemantauan-opname'; sidebarOpen = false"
+                    :class="currentPage === 'admin-pemantauan-opname' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-clipboard-check w-5 text-center"
+                        :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
+                    <span class="text-sm">Pantau Opname Jejaring</span>
                 </a>
             </div>
 
@@ -266,30 +274,44 @@
 
         <div class="p-4 pt-4 pb-8 md:pb-4 border-t shrink-0"
             :class="isDarkMode ? 'border-slate-700' : 'border-gray-100/80'">
+            
+            <!-- User Profile Info & Logout -->
+            <div x-show="isLoggedIn" class="flex items-center justify-between px-1">
+                <div class="flex items-center space-x-3 min-w-0 pr-2">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 dark:from-blue-900/60 dark:to-blue-800/60 border border-blue-200 dark:border-blue-700/50 flex items-center justify-center text-blue-700 dark:text-blue-300 font-bold shadow-sm shrink-0">
+                        <span x-text="loginData.currentNama ? loginData.currentNama.charAt(0).toUpperCase() : (loginData.currentUsername ? loginData.currentUsername.charAt(0).toUpperCase() : 'U')"></span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-extrabold text-gray-800 dark:text-slate-100 truncate tracking-tight" x-text="loginData.currentNama || loginData.currentUsername || 'Pengguna'"></p>
+                        <p class="text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate uppercase tracking-wider bg-blue-50 dark:bg-blue-900/30 inline-block px-1.5 py-0.5 rounded-md mt-0.5" x-text="loginData.role"></p>
+                    </div>
+                </div>
+                
+                <button @click="logout()" title="Keluar"
+                    class="btn-ripple shrink-0 w-10 h-10 rounded-xl flex items-center justify-center transition border shadow-sm"
+                    :class="isDarkMode ? 'bg-red-900/30 text-red-400 border-red-800/50 hover:bg-red-900/50' : 'bg-red-50 text-red-600 border-red-100/50 hover:bg-red-100'">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+
             <button x-show="!isLoggedIn" @click="showLogin = true; sidebarOpen = false"
                 class="btn-ripple w-full flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl transition font-semibold border shadow-sm"
                 :class="isDarkMode ? 'bg-blue-900/30 text-blue-400 border-blue-800/50 hover:bg-blue-900/50' : 'bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-600 border-blue-100/50 hover:from-blue-100 hover:to-indigo-100'">
                 <i class="fas fa-sign-in-alt"></i>
-                <span>Login Admin</span>
-            </button>
-            <button x-show="isLoggedIn" @click="logout()"
-                class="btn-ripple w-full flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl transition font-semibold border shadow-sm"
-                :class="isDarkMode ? 'bg-red-900/30 text-red-400 border-red-800/50 hover:bg-red-900/50' : 'bg-gradient-to-r from-red-50 to-pink-50 text-red-600 border-red-100/50 hover:from-red-100 hover:to-pink-100'">
-                <i class="fas fa-sign-out-alt"></i>
-                <span>Logout</span>
+                <span>Login</span>
             </button>
         </div>
     </aside>
 
     <!-- Main Content -->
-    <main class="flex-1 flex flex-col min-w-0 overflow-hidden h-full app-main"
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden h-full"
         :class="isDarkMode ? 'bg-slate-900' : 'bg-gradient-to-br from-slate-50 via-gray-50 to-blue-50/30'">
         <!-- Header -->
         <header class="shadow-sm border-b py-3 px-4 sm:px-6 flex justify-between items-center z-10 shrink-0"
             :class="isDarkMode ? 'bg-slate-800/95 border-slate-700' : 'bg-white/95 border-gray-100/80'">
             <div class="flex items-center space-x-4">
                 <button @click="sidebarOpen = !sidebarOpen"
-                    class="sm:hidden p-2.5 rounded-xl transition active:scale-90 transform-gpu"
+                    class="md:hidden p-2.5 rounded-xl transition active:scale-90 transform-gpu"
                     :class="isDarkMode ? 'text-slate-300 bg-slate-700 hover:bg-slate-600' : 'text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100'">
                     <i class="fas fa-bars text-lg"></i>
                 </button>
@@ -325,7 +347,7 @@
 
             <!-- Dashboard Page (Informasi) -->
             <div x-show="currentPage === 'dashboard'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6">
                 <div class="max-w-5xl mx-auto">
 
                     <div class="flex justify-between items-center mb-6">
@@ -472,7 +494,7 @@
 
             <!-- Public Inventory Catalog Page -->
             <div x-show="currentPage === 'public-inventori'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6">
                 <div class="max-w-6xl mx-auto">
 
                     <!-- Header & Filters -->
@@ -605,7 +627,7 @@
 
             <!-- Jejaring Dashboard Page -->
             <div x-show="currentPage === 'jejaring-dashboard'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="currentPage === 'jejaring-dashboard'">
                     <div class="max-w-5xl mx-auto">
                     <div x-show="isLoggedIn && loginData.role === 'jejaring'"
@@ -689,7 +711,7 @@
 
             <!-- Jejaring SBBK (Stok Masuk) Page -->
             <div x-show="currentPage === 'jejaring-sbbk'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="currentPage === 'jejaring-sbbk'">
                     <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
@@ -806,13 +828,13 @@
                             </div>
                         </div>
                     </div>
+                    </div>
                 </template>
-                </div>
             </div>
 
             <!-- Jejaring Permintaan Page -->
             <div x-show="currentPage === 'jejaring-permintaan'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="currentPage === 'jejaring-permintaan'">
                     <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
@@ -888,13 +910,13 @@
                             </table>
                         </div>
                     </div>
+                    </div>
                 </template>
-                </div>
             </div>
 
             <!-- Public SBBK Page -->
             <div x-show="currentPage === 'public-sbbk'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                         <div
@@ -1023,7 +1045,7 @@
 
             <!-- Jejaring Inventory Page (sama dengan Admin, sumber data berbeda) -->
             <div x-show="currentPage === 'jejaring-inventori'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="currentPage === 'jejaring-inventori'">
                     <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
@@ -1250,12 +1272,12 @@
                             </div>
                         </div>
                     </div>
+                    </div>
                 </template>
-                </div>
             </div>
             <!-- Stok Opname Page (untuk Jejaring) -->
             <div x-show="currentPage === 'stok-opname'" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="currentPage === 'stok-opname'">
                     <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
@@ -1474,7 +1496,7 @@
 
             <!-- Custom Menu Detail Page (Grid of Links) -->
             <div x-show="currentPage.startsWith('custom-')" x-cloak
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="activeCustomMenu">
                     <div class="max-w-6xl mx-auto">
                         <div class="bg-white/95 rounded-3xl p-8 mb-8 shadow-sm border border-gray-100/80 text-center">
@@ -1507,8 +1529,8 @@
 
             <!-- Admin: Daftar Permintaan -->
             <div x-show="currentPage === 'admin-permintaan'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white">
                         <div class="flex space-x-2">
@@ -1595,8 +1617,8 @@
 
             <!-- Admin: Inventori Obat -->
             <div x-show="currentPage === 'admin-inventori'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div class="border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white overflow-x-auto">
                         <div class="p-4 flex justify-between items-center min-w-max gap-2">
                             <div class="flex space-x-2">
@@ -1885,8 +1907,8 @@
 
             <!-- Admin: Stok Masuk -->
             <div x-show="currentPage === 'admin-stok-masuk'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
                         <div class="flex items-center space-x-3 w-full md:w-auto overflow-hidden">
@@ -2020,8 +2042,8 @@
 
             <!-- Admin: Stok Keluar -->
             <div x-show="currentPage === 'admin-stok-keluar'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
                         <div class="flex items-center space-x-3 w-full md:w-auto overflow-hidden">
@@ -2166,8 +2188,8 @@
 
             <!-- Admin: Pengaturan Menu -->
             <div x-show="currentPage === 'admin-menus'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-6xl mx-auto">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-4xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                         <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
                             <h3 class="text-lg font-extrabold text-gray-800">Pengaturan Menu Sidebar</h3>
@@ -2254,8 +2276,8 @@
 
             <!-- Admin: Manajemen User -->
             <div x-show="currentPage === 'admin-users'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-6xl mx-auto">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-5xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                         <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
                             <div>
@@ -2341,7 +2363,7 @@
 
             <!-- Admin: Jejaring Management -->
             <div x-show="currentPage === 'admin-jejaring'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
                 <div class="max-w-5xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
                         <h3 class="text-lg font-extrabold text-gray-800 mb-4">Manajemen Jejaring</h3>
@@ -2401,30 +2423,13 @@
 
             <!-- Admin Laporan Stok Jejaring (Desktop Matrix & Monitoring Opname Tabs) -->
             <div x-show="currentPage === 'admin-laporan-jejaring'" x-cloak
-                class="absolute inset-0 overflow-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
+                class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
                 <template x-if="currentPage === 'admin-laporan-jejaring'">
                     <div class="max-w-7xl mx-auto space-y-4">
 
-                    <!-- Sub-Tab Header Bar -->
-                    <div
-                        class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-2 flex items-center justify-between gap-3 flex-wrap">
-                        <div
-                            class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl w-full sm:w-auto">
-                            <button @click="subTabLaporanJejaring = 'rekap-stok'"
-                                :class="subTabLaporanJejaring === 'rekap-stok' ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-extrabold shadow-sm' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 font-medium'"
-                                class="px-4 py-2 rounded-lg text-xs transition-all flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                <i class="fas fa-table-list text-sm"></i> Rekap Stok Seluruh Jejaring
-                            </button>
-                            <button @click="subTabLaporanJejaring = 'monitoring-opname'"
-                                :class="subTabLaporanJejaring === 'monitoring-opname' ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-extrabold shadow-sm' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 font-medium'"
-                                class="px-4 py-2 rounded-lg text-xs transition-all flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                <i class="fas fa-clipboard-check text-sm"></i> Pemantauan Stok Opname
-                            </button>
-                        </div>
-                    </div>
 
-                    <!-- TAB 1: REKAP STOK SELURUH JEJARING -->
-                    <div x-show="subTabLaporanJejaring === 'rekap-stok'" class="space-y-4">
+                    <!-- REKAP STOK SELURUH JEJARING -->
+                    <div class="space-y-4">
                         <!-- Page Header Card -->
                         <div
                             class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -2567,7 +2572,7 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <template x-for="(row, idx) in laporanRekapStokJejaring" :key="'r_' + idx">
+                                        <template x-for="(row, idx) in paginatedLaporanRekapStokJejaring" :key="'r_' + idx">
                                             <tr
                                                 class="border-b border-gray-100 dark:border-slate-700/60 hover:bg-blue-50/30 dark:hover:bg-slate-700/40 transition">
                                                 <!-- Sticky Name Column -->
@@ -2642,12 +2647,42 @@
                                     </tfoot>
                                 </table>
                             </div>
+                            
+                            <!-- Pagination Controls -->
+                            <div class="px-4 py-3 border-t border-gray-100 dark:border-slate-700/80 bg-gray-50/50 dark:bg-slate-800/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                                <div class="text-sm text-gray-500 dark:text-slate-400">
+                                    Menampilkan <span class="font-bold text-gray-800 dark:text-slate-200" x-text="paginatedLaporanRekapStokJejaring.length"></span> dari <span class="font-bold text-gray-800 dark:text-slate-200" x-text="laporanRekapStokJejaring.length"></span> obat
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button @click="if(currentPageLaporanJejaring > 1) currentPageLaporanJejaring--"
+                                        :disabled="currentPageLaporanJejaring === 1"
+                                        class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-slate-600 text-sm font-semibold text-gray-600 dark:text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-slate-700 transition shadow-sm">
+                                        <i class="fas fa-chevron-left mr-1"></i> Prev
+                                    </button>
+                                    <span class="text-sm font-bold text-gray-700 dark:text-slate-200 px-2"
+                                        x-text="currentPageLaporanJejaring + ' / ' + totalPagesLaporanJejaring"></span>
+                                    <button @click="if(currentPageLaporanJejaring < totalPagesLaporanJejaring) currentPageLaporanJejaring++"
+                                        :disabled="currentPageLaporanJejaring === totalPagesLaporanJejaring"
+                                        class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-slate-600 text-sm font-semibold text-gray-600 dark:text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-slate-700 transition shadow-sm">
+                                        Next <i class="fas fa-chevron-right ml-1"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- TAB 2: PEMANTAUAN STOK OPNAME JEJARING -->
-                    <div x-show="subTabLaporanJejaring === 'monitoring-opname'" class="space-y-4"
-                        style="display: none;">
+                    </div>
+                </template>
+            </div>
+
+            <!-- Admin Pemantauan Stok Opname Jejaring -->
+            <div x-show="currentPage === 'admin-pemantauan-opname'" x-cloak
+                class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
+                <template x-if="currentPage === 'admin-pemantauan-opname'">
+                    <div class="max-w-7xl mx-auto space-y-4">
+                        
+                        <!-- PEMANTAUAN STOK OPNAME JEJARING -->
+                        <div class="space-y-4">
                         <!-- Monitoring Header Card -->
                         <div
                             class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -2829,13 +2864,13 @@
                             </div>
                         </div>
                     </div>
-
                 </div>
+                </template>
             </div>
 
             <!-- Modal Detail Riwayat Opname Jejaring -->
             <div x-show="modalDetailOpnameJejaring.show" x-cloak
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
                 <div @click.away="modalDetailOpnameJejaring.show = false"
                     class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700 max-w-3xl w-full overflow-hidden space-y-0">
                     <!-- Modal Header -->
@@ -2911,8 +2946,8 @@
             </div>
 
             <div x-show="currentPage === 'admin-analisa-stok'"
-                class="absolute inset-0 overflow-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div
                         class="p-4 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center bg-gradient-to-r from-gray-50 to-white gap-3">
                         <div class="flex items-center space-x-3 w-full md:w-auto flex-wrap gap-y-2">
@@ -3744,8 +3779,8 @@
                     class="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-inner">
                     <i class="fas fa-shield-alt text-3xl text-blue-600"></i>
                 </div>
-                <h3 class="text-2xl font-extrabold text-gray-800 tracking-tight">Login Admin</h3>
-                <p class="text-gray-400 text-sm mt-2">Silakan masuk untuk mengelola sistem</p>
+                <h3 class="text-2xl font-extrabold text-gray-800 tracking-tight">Login</h3>
+                <p class="text-gray-400 text-sm mt-2">Silakan masuk untuk menggunakan sistem</p>
             </div>
 
             <form @submit.prevent="loginAction" class="space-y-5">

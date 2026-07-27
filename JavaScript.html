@@ -137,6 +137,8 @@
             filterStokOpname: 'semua',
             searchLaporanSeluruhJejaring: '',
             filterStokLaporanJejaring: 'semua',
+            currentPageLaporanJejaring: 1,
+            itemsPerPageLaporanJejaring: 10,
             allJejaringInventoriMap: {},
             isLoadingLaporanJejaring: false,
             _cachedLaporanRekapStokJejaring: null,
@@ -621,7 +623,12 @@
                     }
 
                     const token = localStorage.getItem('GUDANG_TOKEN');
-                    this.sidebarOpen = window.innerWidth >= 640;
+                    this.sidebarOpen = window.innerWidth >= 768;
+                    window.addEventListener('resize', () => {
+                        if (window.innerWidth >= 768) {
+                            this.sidebarOpen = true;
+                        }
+                    });
                     if (token) {
                         this.isLoggedIn = true;
                         this.loginData.role = localStorage.getItem('GUDANG_ROLE') || 'user';
@@ -937,7 +944,9 @@
             openCustomMenuPage(menu) {
                 this.activeCustomMenu = menu;
                 this.currentPage = 'custom-' + menu.id;
-                this.sidebarOpen = false;
+                if (window.innerWidth < 768) {
+                    this.sidebarOpen = false;
+                }
             },
 
             async fetchData(force = false) {
@@ -2669,14 +2678,49 @@
                     let stokAPBD = parseInt(item['Stok APBD']) || 0;
                     let stokJKN = parseInt(item['Stok JKN']) || 0;
 
-                    if (this.loginData.role === 'jejaring' && jejMap.size > 0) {
-                        const idTrim = id.trim();
-                        const namaUpper = nama.trim().toUpperCase();
-                        const jejItem = (idTrim && jejMap.get(idTrim)) || jejMap.get(namaUpper);
-                        if (jejItem) {
-                            stokAPBD = parseInt(jejItem['Stok APBD']) || 0;
-                            stokJKN = parseInt(jejItem['Stok JKN']) || 0;
+                    if (this.loginData.role === 'jejaring') {
+                        // Calculate REAL-TIME system stock based on transactions (Masuk) and adjustments (Opname)
+                        // to prevent desync issues with static sheet values.
+                        let runAPBD = 0;
+                        let runJKN = 0;
+
+                        // Add all incoming stock
+                        if (Array.isArray(this.jejaringStokMasukList)) {
+                            this.jejaringStokMasukList.forEach(trx => {
+                                const trxName = String(trx['Nama Obat'] || trx.namaObat || '').trim().toUpperCase();
+                                if (trxName === nama.trim().toUpperCase()) {
+                                    const qty = parseInt(trx['Jumlah'] || trx.jumlah || 0) || 0;
+                                    const isJKN = String(trx['Sumber Dana'] || trx.sumberDana || '').trim().toUpperCase() === 'JKN';
+                                    if (isJKN) runJKN += qty; else runAPBD += qty;
+                                }
+                            });
                         }
+
+                        // Apply the latest opname adjustments to reset the baseline
+                        // (Only taking the latest opname for this drug, or iterating chronologically)
+                        // Actually, simpler: just iterate chronologically and let opname override current running total
+                        if (Array.isArray(this.jejaringOpnameList)) {
+                            // Sort chronologically (assuming they are appended in order, or we can sort by ID which contains timestamp)
+                            const sortedOpname = [...this.jejaringOpnameList].sort((a, b) => {
+                                const idA = String(a['ID Opname'] || a.id || '');
+                                const idB = String(b['ID Opname'] || b.id || '');
+                                return idA.localeCompare(idB);
+                            });
+                            
+                            sortedOpname.forEach(op => {
+                                const opName = String(op['Nama Obat'] || op.nama || '').trim().toUpperCase();
+                                if (opName === nama.trim().toUpperCase()) {
+                                    const realAPBD = parseInt(op['Stok Nyata APBD']) || 0;
+                                    const realJKN = parseInt(op['Stok Nyata JKN']) || 0;
+                                    // Opname sets a new baseline, overwriting past transactions up to this point
+                                    runAPBD = realAPBD;
+                                    runJKN = realJKN;
+                                }
+                            });
+                        }
+
+                        stokAPBD = runAPBD;
+                        stokJKN = runJKN;
                     }
 
                     const existing = existingMap.get(id) || existingMap.get(nama);
@@ -2916,6 +2960,18 @@
 
                 this._cachedLaporanRekapStokJejaring = result;
                 return result;
+            },
+
+            get paginatedLaporanRekapStokJejaring() {
+                const list = this.laporanRekapStokJejaring;
+                const start = (this.currentPageLaporanJejaring - 1) * this.itemsPerPageLaporanJejaring;
+                const end = start + this.itemsPerPageLaporanJejaring;
+                return list.slice(start, end);
+            },
+
+            get totalPagesLaporanJejaring() {
+                const list = this.laporanRekapStokJejaring;
+                return Math.ceil(list.length / this.itemsPerPageLaporanJejaring) || 1;
             },
 
             async fetchAdminOpnameStatus(monthStr) {

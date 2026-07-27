@@ -8,8 +8,8 @@
   - **Apotek** (`Index Apotek.html` → `dist/apotek.html`) — React, standalone inline JS. E-Resep pharmacy app.
   - **Jejaring demo** (`demo-jejaring.html` → `dist/demo-jejaring.html`) — Self-contained Alpine.js prototype with its own `demoApp()` (does not use `appData()`).
 - Shared CSS: `Stylesheet.html`. Shared JS: `JavaScript.html` (Gudang only; Apotek has its own inline JS).
-- Runtime: `google.script.run` inside Apps Script, or `runApi()` (→ `fetchFromAppsScript()`) on Vercel/localhost, which POSTs `{ action, args }` to the Web App URL.
-- `doPost()` in `Kode.js`:2039 is the JSON API entrypoint. Only actions in `ALLOWED_ACTIONS` (line 2040) are permitted.
+- Runtime: `google.script.run` inside Apps Script, or `runApi()` via `fetchFromAppsScript()` on Vercel/localhost, which POSTs `{ action, args }` to the Web App URL.
+- `doGet()` in `Kode.js:4` serves `Index` or `Index Apotek` based on `?p=` parameter. `doPost()` in `Kode.js:2039` is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` (lines 2040-2089) are permitted.
 
 ## Commands
 
@@ -19,34 +19,38 @@ npm run build    # build.js → dist/
 npm run dev      # serve dist/ via `serve`
 ```
 
-No test runner, linter, formatter, or typecheck.
+No test runner, linter, formatter, or typecheck. `npm run build` is the primary verification step.
 
 ## Build & deploy
 
 - **Never edit `dist/` directly**. Change source files in root and rebuild.
-- `build.js` injects `Stylesheet.html` + `JavaScript.html` into each HTML page, replaces `serverData` with `{}`, renames `Index.html` → `index.html`, `Index Apotek.html` → `apotek.html`.
+- `build.js` injects `Stylesheet.html` + `JavaScript.html` into each HTML page, replaces `<?= serverData ?>` with `{}`, renames `Index.html` → `index.html`, `Index Apotek.html` → `apotek.html`. Also copies PWA icons and `sw.js`/`manifest.json` to `dist/`.
+- `dist/` is gitignored.
 - `vercel.json`: serves `dist/`, clean URLs.
-- `push.bat` stages everything (`git add .`), commits, pushes `origin main`. Review staged diff before using — it will commit any untracked changes.
-
-## Frontend–backend sync rules
-
-- Every `Kode.js` function called via `runApi('name')` must be whitelisted in `ALLOWED_ACTIONS` inside `doPost()`, or Vercel will reject it.
-- Backend signature changes must also update the frontend caller and — for local preview — the inline fallback logic (scattered mock behavior, not a single mock object).
-- Sheet schema changes require coordinated updates: `setupDatabase()` headers, data parsing in `Kode.js`, and frontend state in `JavaScript.html`.
+- `push.bat` stages everything, commits, pushes `origin main`. Review staged diff before using — it will commit any untracked changes.
+- `sw.js` uses stale-while-revalidate for GET requests, bypasses `script.google.com`.
 
 ## Environment switching
 
-Two Apps Script Web App URLs are defined in both `JavaScript.html:15-16` and `Index Apotek.html:48-49`:
-- **PROD**: `AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec`
-- **DEV**: `AKfycbzjzqAXG0M4LJ_Jpnh19eg0pzO5efCURXx5Z9vjhzLhrXJXLMj2sQUpGuxTGVIgBLzJBQ/exec`
+PROD: `AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec`
+DEV:  `AKfycbzjzqAXG0M4LJ_Jpnh19eg0pzO5efCURXx5Z9vjhzLhrXJXLMj2sQUpGuxTGVIgBLzJBQ/exec`
 
-To switch environment, change `WEB_APP_URLS` in `JavaScript.html` and `webAppUrl` in `Index Apotek.html`, then rebuild.
+To switch, update `WEB_APP_URLS` (single-element array) in `JavaScript.html:19-21` and `webAppUrl` in `Index Apotek.html:50`, then rebuild. See `CONFIG_PRODUKSI.md` for the full guide including which git remote to push.
+
+## Frontend–backend sync rules
+
+- Every `Kode.js` function called via `runApi('name')` must be in `ALLOWED_ACTIONS` inside `doPost()` (lines 2040-2089), or Vercel will reject it.
+- Backend signature changes must also update the frontend caller and — for local preview — the inline fallback logic (scattered mock behavior, not a single mock object).
+- Sheet schema changes require coordinated updates: `setupDatabase()` headers, data parsing in `Kode.js`, and frontend state in `JavaScript.html`.
 
 ## Caching
 
-- `getAllData()` uses `CacheService.getScriptCache()` with 60s TTL (keys `GF_DATA_ADMIN`, `GF_DATA_PUBLIC`). Multiple other cache keys exist for jejaring/opname data.
-- **Always call `clearDataCache()` after write operations.** It removes `GF_DATA_*`, `GF_JEJ_LIST`, `GF_JEJ_ALL_INV`, and `GF_JEJ_OPNAME_STATUS_*` keys.
-- Frontend also caches in `localStorage` (`GUDANG_MENUS`, `GUDANG_INFO`, `GUDANG_ALL_DATA`) for instant-load on repeat visits.
+- Backend caches with `CacheService.getScriptCache()`:
+  - `getAllData()`: keys `GF_DATA_ADMIN`/`GF_DATA_PUBLIC`, 60s TTL.
+  - Jejaring data: keys `GF_JEJ_LIST`, `GF_JEJ_ALL_INV`, `GF_JEJ_INV_<DESA>`, `GF_JEJ_OPNAME_STATUS_<MONTH>`, 45-60s TTL.
+- **Always call `clearDataCache()` after write operations** (removes `GF_DATA_*`, `GF_JEJ_LIST`, `GF_JEJ_ALL_INV`, `GF_JEJ_OPNAME_STATUS_CURRENT`, `GF_JEJ_OPNAME_STATUS_<MONTH>`).
+- For per-desa cache, call `clearJejaringCache(namaDesa)` (removes `GF_JEJ_INV_<DESA>` and `GF_JEJ_ALL_INV`).
+- Frontend caches in `localStorage` (`GUDANG_MENUS`, `GUDANG_INFO`, `GUDANG_ALL_DATA`) for instant-load on repeat visits.
 
 ## Data model
 
@@ -67,3 +71,4 @@ Sheet names are uppercased with spaces → underscores.
 - Medicine names stored uppercase.
 - `Kode.js` mixes `var` and `let`; follow existing style in the file you edit.
 - Also update `JavaScript.html` when backend data shape changes — it uses inline fallback branches (not a centralized mock) when the API call silently fails.
+- Default user created by `setupDatabase()`: `admin`/`admin123` (role `admin`). Fallback login in `doLogin()`: `admin`/`admin123` when no users exist.

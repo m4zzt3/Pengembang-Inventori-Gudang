@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gudang-farmasi-v2';
+const CACHE_NAME = 'gudang-farmasi-v3';
 const ASSETS = [
   '/',
   '/index.html',
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (e) => {
           if (networkResponse.status === 200) {
             caches.open(CACHE_NAME).then((cache) => cache.put(e.request, networkResponse));
           }
-        }).catch(() => {/* ignore background fetch errors */});
+        }).catch(() => {/* ignore background fetch errors */ });
         return cachedResponse;
       }
       return fetch(e.request);
