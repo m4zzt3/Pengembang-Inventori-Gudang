@@ -1079,4 +1079,14 @@
     html.dark [class*="from-blue-50"][class*="to-indigo-50"]:not(button) {
         background: rgba(30, 58, 138, 0.15) !important;
     }
+
+    /* Fix SweetAlert backdrop and prevent background collapse */
+    body.swal2-shown {
+        overflow: auto !important;
+        height: 100% !important;
+    }
+    .swal2-container {
+        backdrop-filter: blur(4px) !important;
+        background-color: rgba(15, 23, 42, 0.4) !important;
+    }
 </style>

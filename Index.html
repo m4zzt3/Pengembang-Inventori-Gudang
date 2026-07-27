@@ -148,7 +148,7 @@
                     :class="currentPage === 'jejaring-sbbk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-receipt w-5 text-center"></i>
-                    <span class="text-sm">Penerimaan</span>
+                    <span class="text-sm">Stok Masuk</span>
                 </a>
                 <a @click="currentPage = 'stok-opname'; sidebarOpen = false"
                     :class="currentPage === 'stok-opname' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
@@ -221,6 +221,13 @@
                     <i class="fas fa-network-wired w-5 text-center"
                         :class="isDarkMode ? 'text-amber-400' : 'text-amber-500'"></i>
                     <span class="text-sm">Manajemen Jejaring</span>
+                </a>
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-laporan-jejaring'; sidebarOpen = false"
+                    :class="currentPage === 'admin-laporan-jejaring' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-table-list w-5 text-center"
+                        :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
+                    <span class="text-sm">Laporan Stok Jejaring</span>
                 </a>
             </div>
 
@@ -653,7 +660,7 @@
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-2">
                         <div class="flex space-x-2 items-center">
-                            <h3 class="font-extrabold text-gray-800 text-sm hidden sm:block mr-2">Riwayat Penerimaan</h3>
+                            <h3 class="font-extrabold text-gray-800 text-sm hidden sm:block mr-2">Riwayat Stok Masuk</h3>
                             <div class="relative">
                                 <input type="text" x-model="searchStokKeluar" placeholder="Cari tanggal/unit..."
                                     class="border-gray-200 rounded-xl px-3 pr-8 py-2 text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 w-48 sm:w-64 outline-none transition">
@@ -717,7 +724,7 @@
                                 <tr x-show="filteredGroupedStokKeluar.length === 0">
                                     <td colspan="5" class="px-4 py-12 text-center text-gray-500">
                                         <i class="fas fa-receipt text-3xl mb-3 text-gray-300 block"></i>
-                                        Tidak ada data penerimaan ditemukan untuk jejaring ini.
+                                        Tidak ada data stok masuk ditemukan untuk jejaring ini.
                                     </td>
                                 </tr>
                             </tbody>
@@ -750,7 +757,7 @@
                         <div x-show="filteredGroupedStokKeluar.length === 0"
                             class="text-center py-12 text-gray-500 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
                             <i class="fas fa-receipt text-3xl mb-3 text-gray-300 block"></i>
-                            Tidak ada data penerimaan ditemukan.
+                            Tidak ada data stok masuk ditemukan.
                         </div>
                     </div>
                 </div>
@@ -1175,16 +1182,24 @@
                 <div class="max-w-6xl mx-auto">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                     <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
-                        <div class="flex items-center space-x-3">
-                            <h3 class="font-extrabold text-gray-800 text-sm">Stok Opname</h3>
-                            <div class="relative">
+                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                            <h3 class="hidden md:block font-extrabold text-gray-800 text-sm whitespace-nowrap mr-1">Stok Opname</h3>
+                            <div class="relative flex-1 min-w-[8rem]">
                                 <input type="text" x-model="searchOpname" placeholder="Cari obat..."
-                                    class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-48 sm:w-64">
+                                    class="w-full border-gray-300 rounded-lg text-xs sm:text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none">
                                 <button x-show="searchOpname" @click="searchOpname = ''"
                                     class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
                                     <i class="fas fa-times text-sm"></i>
                                 </button>
                             </div>
+                            <select x-model="filterStokOpname"
+                                class="border-gray-300 rounded-lg text-xs border focus:ring-emerald-500 px-2 py-1.5 text-gray-700 font-semibold bg-white shadow-sm cursor-pointer hover:border-emerald-400 outline-none w-32 sm:w-36 shrink-0">
+                                <option value="semua">Semua Obat</option>
+                                <option value="tersedia">Obat Tersedia</option>
+                                <option value="kosong">Obat Kosong</option>
+                                <option value="diopname">Sudah Diopname</option>
+                                <option value="belum_diopname">Belum Diopname</option>
+                            </select>
                         </div>
                         <div class="flex items-center space-x-2">
                             <span class="text-xs text-gray-400">
@@ -1201,7 +1216,7 @@
                             </button>
                         </div>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="hidden md:block overflow-x-auto">
                         <table class="w-full text-left text-xs text-gray-600 whitespace-nowrap">
                             <thead class="bg-gray-100 text-gray-700 uppercase">
                                 <tr>
@@ -1217,9 +1232,9 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="(item, i) in filteredListOpname" :key="i">
+                                <template x-for="(item, i) in filteredListOpname" :key="'op_' + i">
                                     <tr class="border-b hover:bg-gray-50 transition-colors"
-                                        :class="(item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined) || (item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined) ? 'bg-amber-50/50' : ''">
+                                        :class="isOpnameItemFilled(item) ? 'bg-amber-50/50' : ''">
                                         <td class="px-3 py-2 bg-white sticky left-0 z-10 border-r border-gray-50 uppercase w-64">
                                             <div class="font-medium text-gray-800 line-clamp-3 leading-tight whitespace-normal max-w-[16rem]"
                                                 x-text="item.nama" :title="item.nama"></div>
@@ -1235,8 +1250,8 @@
                                                 placeholder="0">
                                         </td>
                                         <td class="px-2 py-2 text-center font-bold border-r border-gray-200"
-                                            x-text="(item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined) ? ((parseInt(item.realAPBD) || 0) - (parseInt(item.stokAPBD) || 0) > 0 ? '+' + ((parseInt(item.realAPBD) || 0) - (parseInt(item.stokAPBD) || 0)) : (parseInt(item.realAPBD) || 0) - (parseInt(item.stokAPBD) || 0)) : '—'"
-                                            :class="(item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined) ? ((parseInt(item.realAPBD) || 0) - (parseInt(item.stokAPBD) || 0) > 0 ? 'text-green-600' : ((parseInt(item.realAPBD) || 0) - (parseInt(item.stokAPBD) || 0) < 0 ? 'text-red-600' : 'text-gray-400')) : 'text-gray-300'">
+                                            x-text="getSelisihText(item.stokAPBD, item.realAPBD)"
+                                            :class="getSelisihClass(item.stokAPBD, item.realAPBD)">
                                         </td>
                                         
                                         <!-- JKN -->
@@ -1248,8 +1263,8 @@
                                                 placeholder="0">
                                         </td>
                                         <td class="px-2 py-2 text-center font-bold border-r border-gray-200"
-                                            x-text="(item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined) ? ((parseInt(item.realJKN) || 0) - (parseInt(item.stokJKN) || 0) > 0 ? '+' + ((parseInt(item.realJKN) || 0) - (parseInt(item.stokJKN) || 0)) : (parseInt(item.realJKN) || 0) - (parseInt(item.stokJKN) || 0)) : '—'"
-                                            :class="(item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined) ? ((parseInt(item.realJKN) || 0) - (parseInt(item.stokJKN) || 0) > 0 ? 'text-green-600' : ((parseInt(item.realJKN) || 0) - (parseInt(item.stokJKN) || 0) < 0 ? 'text-red-600' : 'text-gray-400')) : 'text-gray-300'">
+                                            x-text="getSelisihText(item.stokJKN, item.realJKN)"
+                                            :class="getSelisihClass(item.stokJKN, item.realJKN)">
                                         </td>
                                         
                                         <td class="px-3 py-2">
@@ -1266,6 +1281,83 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <!-- Mobile Card Layout for Stok Opname (block md:hidden) -->
+                    <div class="block md:hidden p-3 space-y-3 bg-gray-50/50 dark:bg-slate-900/30 border-t border-gray-100 dark:border-slate-800">
+                        <template x-for="(item, i) in filteredListOpname" :key="'m_op_' + i">
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border transition flex flex-col gap-3 shadow-sm"
+                                :class="isOpnameItemFilled(item) ? 'border-amber-300 dark:border-amber-600/50 bg-amber-50/30 dark:bg-amber-950/20' : 'border-gray-200 dark:border-slate-700/80'">
+                                
+                                <!-- Top: Name & Satuan -->
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="w-full">
+                                        <h4 class="font-extrabold text-gray-800 dark:text-slate-200 text-sm uppercase leading-snug break-words" x-text="item.nama"></h4>
+                                        <div class="mt-1 flex items-center gap-1.5">
+                                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100/50" x-text="item.satuan"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- APBD & JKN Inputs Grid -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <!-- APBD Box -->
+                                    <div class="p-3 rounded-xl bg-green-50/70 dark:bg-green-950/20 border border-green-200/70 dark:border-green-800/40 flex flex-col gap-1.5">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-[10px] font-extrabold text-green-700 dark:text-green-400 uppercase tracking-wider">APBD</span>
+                                            <span class="text-xs font-bold text-gray-500">Stok: <strong class="text-green-700 dark:text-green-400" x-text="item.stokAPBD || 0"></strong></span>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <div class="flex-1">
+                                                <label class="text-[9px] font-bold text-gray-400 block mb-0.5">Fisik (Real)</label>
+                                                <input type="number" x-model="item.realAPBD" min="0" placeholder="0"
+                                                    class="w-full text-center border rounded-lg px-2 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition"
+                                                    :class="item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-extrabold' : 'bg-white border-gray-300 text-gray-700'">
+                                            </div>
+                                            <div class="w-20 text-right">
+                                                <label class="text-[9px] font-bold text-gray-400 block mb-0.5">Selisih</label>
+                                                <span class="text-xs font-extrabold block"
+                                                    x-text="getSelisihText(item.stokAPBD, item.realAPBD)"
+                                                    :class="getSelisihClass(item.stokAPBD, item.realAPBD)"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- JKN Box -->
+                                    <div class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-800/40 flex flex-col gap-1.5">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-[10px] font-extrabold text-purple-700 dark:text-purple-400 uppercase tracking-wider">JKN</span>
+                                            <span class="text-xs font-bold text-gray-500">Stok: <strong class="text-purple-700 dark:text-purple-400" x-text="item.stokJKN || 0"></strong></span>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <div class="flex-1">
+                                                <label class="text-[9px] font-bold text-gray-400 block mb-0.5">Fisik (Real)</label>
+                                                <input type="number" x-model="item.realJKN" min="0" placeholder="0"
+                                                    class="w-full text-center border rounded-lg px-2 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition"
+                                                    :class="item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined ? 'bg-teal-50 border-teal-400 text-teal-900 font-extrabold' : 'bg-white border-gray-300 text-gray-700'">
+                                            </div>
+                                            <div class="w-20 text-right">
+                                                <label class="text-[9px] font-bold text-gray-400 block mb-0.5">Selisih</label>
+                                                <span class="text-xs font-extrabold block"
+                                                    x-text="getSelisihText(item.stokJKN, item.realJKN)"
+                                                    :class="getSelisihClass(item.stokJKN, item.realJKN)"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Keterangan Field -->
+                                <div>
+                                    <input type="text" x-model="item.keterangan" placeholder="Keterangan opname (opsional)..."
+                                        class="w-full border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition bg-gray-50 dark:bg-slate-900/50 text-gray-700 dark:text-slate-200">
+                                </div>
+                            </div>
+                        </template>
+
+                        <div x-show="filteredListOpname.length === 0" class="text-center py-12 text-sm text-gray-400 dark:text-slate-500">
+                            <i class="fas fa-box-open text-3xl mb-3 text-gray-300 dark:text-slate-700 block"></i>
+                            Tidak ada data obat.
+                        </div>
                     </div>
                 </div>
                 </div>
@@ -2163,6 +2255,393 @@
                 </div>
             </div>
 
+            <!-- Admin Laporan Stok Jejaring (Desktop Matrix & Monitoring Opname Tabs) -->
+            <div x-show="currentPage === 'admin-laporan-jejaring'" x-cloak x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
+                class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-7xl mx-auto space-y-4">
+                    
+                    <!-- Sub-Tab Header Bar -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-2 flex items-center justify-between gap-3 flex-wrap">
+                        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl w-full sm:w-auto">
+                            <button @click="subTabLaporanJejaring = 'rekap-stok'"
+                                :class="subTabLaporanJejaring === 'rekap-stok' ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-extrabold shadow-sm' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 font-medium'"
+                                class="px-4 py-2 rounded-lg text-xs transition-all flex items-center gap-2 flex-1 sm:flex-none justify-center">
+                                <i class="fas fa-table-list text-sm"></i> Rekap Stok Seluruh Jejaring
+                            </button>
+                            <button @click="subTabLaporanJejaring = 'monitoring-opname'"
+                                :class="subTabLaporanJejaring === 'monitoring-opname' ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-extrabold shadow-sm' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 font-medium'"
+                                class="px-4 py-2 rounded-lg text-xs transition-all flex items-center gap-2 flex-1 sm:flex-none justify-center">
+                                <i class="fas fa-clipboard-check text-sm"></i> Pemantauan Stok Opname
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TAB 1: REKAP STOK SELURUH JEJARING -->
+                    <div x-show="subTabLaporanJejaring === 'rekap-stok'" class="space-y-4">
+                        <!-- Page Header Card -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="font-extrabold text-gray-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
+                                    <i class="fas fa-table-list text-emerald-500"></i> Laporan Rekap Stok Seluruh Jejaring
+                                </h3>
+                                <p class="text-xs text-gray-400 dark:text-slate-400 mt-0.5">Matriks pemantauan stok obat (APBD & JKN) di seluruh unit jejaring puskesmas</p>
+                            </div>
+                            <div class="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
+                                <!-- Search -->
+                                <div class="relative flex-1 md:w-56">
+                                    <input type="text" x-model="searchLaporanSeluruhJejaring" placeholder="Cari obat..."
+                                        class="w-full border-gray-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm border focus:ring-emerald-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 outline-none shadow-sm">
+                                    <button x-show="searchLaporanSeluruhJejaring" @click="searchLaporanSeluruhJejaring = ''"
+                                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
+                                </div>
+                                <!-- Status Filter -->
+                                <select x-model="filterStokLaporanJejaring"
+                                    class="border-gray-300 dark:border-slate-700 rounded-xl text-xs border focus:ring-emerald-500 px-3 py-2 text-gray-700 dark:text-slate-200 font-medium bg-white dark:bg-slate-900 shadow-sm cursor-pointer outline-none">
+                                    <option value="semua">Semua Obat</option>
+                                    <option value="tersedia">Stok Tersedia</option>
+                                    <option value="kosong">Stok Kosong</option>
+                                </select>
+                                <!-- Refresh Button -->
+                                <button @click="fetchAdminLaporanJejaring()" :disabled="isLoadingLaporanJejaring"
+                                    class="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-emerald-200/60 dark:border-emerald-800/40 disabled:opacity-50">
+                                    <i class="fas fa-sync-alt" :class="isLoadingLaporanJejaring ? 'fa-spin' : ''"></i> Refresh
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Summary Stats Bar -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span class="text-[10px] font-extrabold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Total Unit Jejaring</span>
+                                <div class="text-xl font-black text-gray-800 dark:text-slate-100 mt-1" x-text="jejaringList.length || 0"></div>
+                            </div>
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span class="text-[10px] font-extrabold text-green-600 dark:text-green-400 uppercase tracking-wider block">Total Stok APBD</span>
+                                <div class="text-xl font-black text-green-700 dark:text-green-300 mt-1" x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAPBD || 0), 0).toLocaleString('id-ID')"></div>
+                            </div>
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span class="text-[10px] font-extrabold text-purple-600 dark:text-purple-400 uppercase tracking-wider block">Total Stok JKN</span>
+                                <div class="text-xl font-black text-purple-700 dark:text-purple-300 mt-1" x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalJKN || 0), 0).toLocaleString('id-ID')"></div>
+                            </div>
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Grand Total Seluruhnya</span>
+                                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1" x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAkhir || 0), 0).toLocaleString('id-ID')"></div>
+                            </div>
+                        </div>
+
+                        <!-- Main Wide Matrix Table -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs text-gray-600 dark:text-slate-300 whitespace-nowrap">
+                                    <thead>
+                                        <!-- Tier 1 Header -->
+                                        <tr class="bg-slate-100 dark:bg-slate-900/80 text-gray-700 dark:text-slate-200 uppercase font-extrabold border-b border-gray-200 dark:border-slate-700">
+                                            <th rowspan="2" class="px-4 py-3 sticky left-0 z-20 bg-slate-100 dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 min-w-[14rem] shadow-sm">Nama Obat</th>
+                                            <th rowspan="2" class="px-2 py-3 text-center border-r border-gray-200 dark:border-slate-700 max-w-[4.5rem] text-[10px]">Satuan</th>
+                                            
+                                            <!-- Gudang Farmasi Column Header (Gudang Utama) -->
+                                            <th colspan="2" class="px-3 py-2 text-center border-r border-gray-200 dark:border-slate-700 bg-emerald-100/70 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 tracking-wider font-extrabold">
+                                                GUDANG FARMASI
+                                            </th>
+
+                                            <!-- Dynamic Columns per Jejaring -->
+                                            <template x-for="j in jejaringList" :key="j.id || j.namaDesa">
+                                                <th colspan="2" class="px-3 py-2 text-center border-r border-gray-200 dark:border-slate-700 bg-blue-50/70 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 tracking-wider">
+                                                    <span x-text="j.namaDesa"></span>
+                                                </th>
+                                            </template>
+
+                                            <!-- Total Columns -->
+                                            <th colspan="3" class="px-4 py-2 text-center bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 tracking-wider font-black">
+                                                TOTAL KESELURUHAN
+                                            </th>
+                                        </tr>
+
+                                        <!-- Tier 2 Header -->
+                                        <tr class="bg-slate-50 dark:bg-slate-900/50 text-gray-600 dark:text-slate-400 uppercase text-[10px] font-bold border-b border-gray-200 dark:border-slate-700">
+                                            <template x-for="(col, cIdx) in jejaringSubHeaders" :key="'sub_' + cIdx">
+                                                <th class="px-3 py-1.5 text-center font-bold w-16"
+                                                    :class="col.type === 'APBD' ? 'text-green-700 dark:text-green-400 bg-green-50/40 dark:bg-green-950/20' : 'text-purple-700 dark:text-purple-400 bg-purple-50/40 dark:bg-purple-950/20 border-r border-gray-200 dark:border-slate-700'"
+                                                    x-text="col.label"></th>
+                                            </template>
+                                            <th class="px-3 py-1.5 text-center text-green-800 dark:text-green-300 bg-green-100/50 dark:bg-green-900/30 w-20">TOTAL APBD</th>
+                                            <th class="px-3 py-1.5 text-center text-purple-800 dark:text-purple-300 bg-purple-100/50 dark:bg-purple-900/30 w-20">TOTAL JKN</th>
+                                            <th class="px-3 py-1.5 text-center text-emerald-900 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-900/50 w-24">TOTAL AKHIR</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="(row, idx) in laporanRekapStokJejaring" :key="'r_' + idx">
+                                            <tr class="border-b border-gray-100 dark:border-slate-700/60 hover:bg-blue-50/30 dark:hover:bg-slate-700/40 transition">
+                                                <!-- Sticky Name Column -->
+                                                <td class="px-4 py-2.5 font-bold text-gray-800 dark:text-slate-200 sticky left-0 z-10 bg-white dark:bg-slate-800 border-r border-gray-150 dark:border-slate-700/80 uppercase shadow-sm">
+                                                    <div class="line-clamp-2 leading-tight whitespace-normal max-w-[15rem]" x-text="row.nama" :title="row.nama"></div>
+                                                </td>
+                                                <td class="px-2 py-2 text-center text-gray-500 dark:text-slate-400 border-r border-gray-100 dark:border-slate-700/60 text-[10px] max-w-[4.5rem] truncate uppercase" x-text="row.satuan" :title="row.satuan"></td>
+
+                                                <!-- Dynamic Stocks per Unit (Gudang & Jejaring) -->
+                                                <template x-for="cell in row.columns" :key="cell.key">
+                                                    <td class="px-3 py-2.5 text-center font-bold"
+                                                        :class="cell.isAPBD ? (cell.hasStock ? 'text-green-700 dark:text-green-400' : 'text-gray-300 dark:text-slate-600') : (cell.hasStock ? 'text-purple-700 dark:text-purple-400 border-r border-gray-100 dark:border-slate-700/60' : 'text-gray-300 dark:text-slate-600 border-r border-gray-100 dark:border-slate-700/60')"
+                                                        x-text="cell.val"></td>
+                                                </template>
+
+                                                <!-- Summary Columns -->
+                                                <td class="px-3 py-2.5 text-center font-black text-green-800 dark:text-green-300 bg-green-50/30 dark:bg-green-950/10" x-text="row.totalAPBD || 0"></td>
+                                                <td class="px-3 py-2.5 text-center font-black text-purple-800 dark:text-purple-300 bg-purple-50/30 dark:bg-purple-950/10" x-text="row.totalJKN || 0"></td>
+                                                <td class="px-3 py-2.5 text-center font-black text-base bg-emerald-50 dark:bg-emerald-950/30"
+                                                    :class="row.totalAkhir > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-300 dark:text-slate-600'"
+                                                    x-text="row.totalAkhir || 0"></td>
+                                            </tr>
+                                        </template>
+                                        
+                                        <tr x-show="isLoadingLaporanJejaring">
+                                            <td :colspan="((jejaringList.length + 1) * 2) + 5" class="p-10 text-center text-emerald-600 dark:text-emerald-400 font-bold">
+                                                <i class="fas fa-spinner fa-spin text-3xl mb-3 block text-emerald-500"></i>
+                                                Memuat data rekap stok seluruh jejaring...
+                                            </td>
+                                        </tr>
+                                        <tr x-show="!isLoadingLaporanJejaring && laporanRekapStokJejaring.length === 0">
+                                            <td :colspan="((jejaringList.length + 1) * 2) + 5" class="p-12 text-center text-gray-400 dark:text-slate-500">
+                                                <i class="fas fa-search text-3xl mb-3 block text-gray-300 dark:text-slate-600"></i>
+                                                Tidak ada data obat yang sesuai filter.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+
+                                    <!-- Table Summary Footer Row -->
+                                    <tfoot x-show="laporanRekapStokJejaring.length > 0" class="bg-slate-100 dark:bg-slate-900 font-extrabold text-gray-800 dark:text-slate-100 border-t-2 border-gray-300 dark:border-slate-600">
+                                        <tr>
+                                            <td class="px-4 py-3 sticky left-0 bg-slate-100 dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 shadow-sm" colspan="2">
+                                                TOTAL SELURUH OBAT
+                                            </td>
+                                            <template x-for="(col, cIdx) in jejaringSubHeaders" :key="'foot_' + cIdx">
+                                                <td class="px-3 py-3 text-center"
+                                                    :class="col.type === 'APBD' ? 'text-green-700 dark:text-green-400' : 'text-purple-700 dark:text-purple-400 border-r border-gray-200 dark:border-slate-700'"
+                                                    x-text="col.type === 'APBD' ? laporanRekapStokJejaring.reduce((a, b) => a + ((b.perJejaring[col.desa] && b.perJejaring[col.desa].apbd) || 0), 0).toLocaleString('id-ID') : laporanRekapStokJejaring.reduce((a, b) => a + ((b.perJejaring[col.desa] && b.perJejaring[col.desa].jkn) || 0), 0).toLocaleString('id-ID')"></td>
+                                            </template>
+                                            <td class="px-3 py-3 text-center text-green-800 dark:text-green-300 bg-green-100/60 dark:bg-green-950/40"
+                                                x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAPBD || 0), 0).toLocaleString('id-ID')"></td>
+                                            <td class="px-3 py-3 text-center text-purple-800 dark:text-purple-300 bg-purple-100/60 dark:bg-purple-950/40"
+                                                x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalJKN || 0), 0).toLocaleString('id-ID')"></td>
+                                            <td class="px-3 py-3 text-center text-emerald-700 dark:text-emerald-300 text-sm bg-emerald-100 dark:bg-emerald-950/60"
+                                                x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAkhir || 0), 0).toLocaleString('id-ID')"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: PEMANTAUAN STOK OPNAME JEJARING -->
+                    <div x-show="subTabLaporanJejaring === 'monitoring-opname'" class="space-y-4" style="display: none;">
+                        <!-- Monitoring Header Card -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="font-extrabold text-gray-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
+                                    <i class="fas fa-clipboard-check text-emerald-500"></i> Pemantauan Status Stok Opname Jejaring
+                                </h3>
+                                <p class="text-xs text-gray-400 dark:text-slate-400 mt-0.5">Monitoring kelengkapan pelaksanaan opname obat per unit jejaring desa dalam 1 bulan</p>
+                            </div>
+                            <div class="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
+                                <!-- Search Desa -->
+                                <div class="relative flex-1 md:w-48">
+                                    <input type="text" x-model="searchMonitoringJejaring" placeholder="Cari desa..."
+                                        class="w-full border-gray-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm border focus:ring-emerald-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 outline-none shadow-sm">
+                                    <button x-show="searchMonitoringJejaring" @click="searchMonitoringJejaring = ''"
+                                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
+                                </div>
+                                <!-- Month Picker -->
+                                <div class="flex items-center bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 shadow-sm">
+                                    <i class="fas fa-calendar-alt text-gray-400 text-xs mr-2"></i>
+                                    <input type="month" x-model="filterBulanMonitoringOpname"
+                                        class="text-xs font-bold text-gray-700 dark:text-slate-200 outline-none bg-transparent cursor-pointer">
+                                </div>
+                                <!-- Refresh Button -->
+                                <button @click="fetchAdminOpnameStatus()" :disabled="isLoadingOpnameStatus"
+                                    class="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-emerald-200/60 dark:border-emerald-800/40 disabled:opacity-50">
+                                    <i class="fas fa-sync-alt" :class="isLoadingOpnameStatus ? 'fa-spin' : ''"></i> Refresh
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Stat Cards for Opname Monitoring -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] font-extrabold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Total Jejaring</span>
+                                    <div class="text-2xl font-black text-gray-800 dark:text-slate-100 mt-1" x-text="statsMonitoringOpname.total"></div>
+                                </div>
+                                <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                            </div>
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] font-extrabold text-green-600 dark:text-green-400 uppercase tracking-wider block">Sudah Opname</span>
+                                    <div class="text-2xl font-black text-green-700 dark:text-green-300 mt-1" x-text="statsMonitoringOpname.sudah"></div>
+                                </div>
+                                <div class="w-10 h-10 rounded-xl bg-green-50 dark:bg-green-950/50 text-green-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-check-circle"></i>
+                                </div>
+                            </div>
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] font-extrabold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Belum Opname</span>
+                                    <div class="text-2xl font-black text-rose-700 dark:text-rose-300 mt-1" x-text="statsMonitoringOpname.belum"></div>
+                                </div>
+                                <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-exclamation-circle"></i>
+                                </div>
+                            </div>
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Kelengkapan</span>
+                                    <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1" x-text="statsMonitoringOpname.persen + '%'"></div>
+                                </div>
+                                <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-chart-pie"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Monitoring Status Table -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs text-gray-600 dark:text-slate-300">
+                                    <thead class="bg-slate-100 dark:bg-slate-900/80 text-gray-700 dark:text-slate-200 uppercase font-extrabold border-b border-gray-200 dark:border-slate-700">
+                                        <tr>
+                                            <th class="px-4 py-3.5 text-center w-12">No</th>
+                                            <th class="px-4 py-3.5">Nama Jejaring / Desa</th>
+                                            <th class="px-4 py-3.5 text-center">Terakhir Opname</th>
+                                            <th class="px-4 py-3.5 text-center">Status Bulan Ini</th>
+                                            <th class="px-4 py-3.5 text-center">Item Obat</th>
+                                            <th class="px-4 py-3.5 text-center w-28">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100 dark:divide-slate-700/60">
+                                        <template x-for="(item, idx) in filteredOpnameStatusList" :key="'ops_' + idx">
+                                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                                                <td class="px-4 py-3.5 text-center font-bold text-gray-400" x-text="idx + 1"></td>
+                                                <td class="px-4 py-3.5">
+                                                    <div class="font-extrabold text-gray-800 dark:text-slate-100 text-sm uppercase" x-text="item.namaDesa"></div>
+                                                    <div class="text-[10px] text-gray-400" x-text="'Kode: ' + (item.kodeDesa || '—') + ' | User: ' + (item.username || '—')"></div>
+                                                </td>
+                                                <td class="px-4 py-3.5 text-center font-semibold text-gray-600 dark:text-slate-300" x-text="item.terakhirOpname"></td>
+                                                <td class="px-4 py-3.5 text-center">
+                                                    <template x-if="item.sudahOpnameBulanIni">
+                                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300 border border-green-200/60">
+                                                            <i class="fas fa-check-circle"></i> Sudah Opname
+                                                        </span>
+                                                    </template>
+                                                    <template x-if="!item.sudahOpnameBulanIni">
+                                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/60">
+                                                            <i class="fas fa-exclamation-circle"></i> Belum Opname
+                                                        </span>
+                                                    </template>
+                                                </td>
+                                                <td class="px-4 py-3.5 text-center font-bold text-gray-700 dark:text-slate-200">
+                                                    <span x-text="item.opnameItemCount || 0"></span> Obat
+                                                </td>
+                                                <td class="px-4 py-3.5 text-center">
+                                                    <button @click="openDetailOpnameJejaring(item)"
+                                                        class="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 rounded-xl text-xs font-bold transition flex items-center gap-1 mx-auto border border-blue-200/60 dark:border-blue-800/40">
+                                                        <i class="fas fa-list"></i> Detail
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </template>
+
+                                        <tr x-show="isLoadingOpnameStatus">
+                                            <td colspan="6" class="p-10 text-center text-emerald-600 dark:text-emerald-400 font-bold">
+                                                <i class="fas fa-spinner fa-spin text-3xl mb-3 block text-emerald-500"></i>
+                                                Memuat status opname seluruh jejaring...
+                                            </td>
+                                        </tr>
+
+                                        <tr x-show="!isLoadingOpnameStatus && filteredOpnameStatusList.length === 0">
+                                            <td colspan="6" class="p-12 text-center text-gray-400 dark:text-slate-500">
+                                                <i class="fas fa-search text-3xl mb-3 block text-gray-300 dark:text-slate-600"></i>
+                                                Tidak ada jejaring yang sesuai.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Modal Detail Riwayat Opname Jejaring -->
+            <div x-show="modalDetailOpnameJejaring.show" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                <div @click.away="modalDetailOpnameJejaring.show = false"
+                    class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700 max-w-3xl w-full overflow-hidden space-y-0">
+                    <!-- Modal Header -->
+                    <div class="p-5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center justify-between">
+                        <div>
+                            <h3 class="font-extrabold text-base sm:text-lg flex items-center gap-2">
+                                <i class="fas fa-history"></i> Riwayat Stok Opname - <span x-text="modalDetailOpnameJejaring.namaDesa"></span>
+                            </h3>
+                            <p class="text-xs text-emerald-100 mt-0.5" x-text="'Terakhir Opname: ' + (modalDetailOpnameJejaring.date || '—')"></p>
+                        </div>
+                        <button @click="modalDetailOpnameJejaring.show = false" class="text-emerald-100 hover:text-white transition text-lg leading-none">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+
+                    <!-- Modal Body -->
+                    <div class="p-5 max-h-[60vh] overflow-y-auto space-y-3">
+                        <div x-show="modalDetailOpnameJejaring.isLoading" class="p-10 text-center text-emerald-600 dark:text-emerald-400 font-bold">
+                            <i class="fas fa-spinner fa-spin text-3xl mb-2 block"></i>
+                            Memuat riwayat opname...
+                        </div>
+
+                        <div x-show="!modalDetailOpnameJejaring.isLoading && modalDetailOpnameJejaring.items.length === 0" class="p-8 text-center text-gray-400">
+                            Belum ada riwayat stok opname tercatat untuk desa ini.
+                        </div>
+
+                        <div x-show="!modalDetailOpnameJejaring.isLoading && modalDetailOpnameJejaring.items.length > 0" class="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700">
+                            <table class="w-full text-left text-xs text-gray-600 dark:text-slate-300 whitespace-nowrap">
+                                <thead class="bg-slate-100 dark:bg-slate-900 font-bold uppercase text-[10px]">
+                                    <tr>
+                                        <th class="px-3 py-2">Tanggal</th>
+                                        <th class="px-3 py-2">Nama Obat</th>
+                                        <th class="px-3 py-2 text-center">Fisik APBD</th>
+                                        <th class="px-3 py-2 text-center">Fisik JKN</th>
+                                        <th class="px-3 py-2">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100 dark:divide-slate-700">
+                                    <template x-for="(r, idx) in modalDetailOpnameJejaring.items" :key="idx">
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+                                            <td class="px-3 py-2 font-medium" x-text="r['Tanggal'] || '—'"></td>
+                                            <td class="px-3 py-2 font-extrabold uppercase text-gray-800 dark:text-slate-200" x-text="r['Nama Obat'] || '—'"></td>
+                                            <td class="px-3 py-2 text-center font-bold text-green-700 dark:text-green-400" x-text="r['Stok Nyata APBD'] || 0"></td>
+                                            <td class="px-3 py-2 text-center font-bold text-purple-700 dark:text-purple-400" x-text="r['Stok Nyata JKN'] || 0"></td>
+                                            <td class="px-3 py-2 text-gray-500" x-text="r['Keterangan'] || '—'"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Modal Footer -->
+                    <div class="p-4 bg-gray-50 dark:bg-slate-900 border-t border-gray-100 dark:border-slate-700 flex justify-end">
+                        <button @click="modalDetailOpnameJejaring.show = false"
+                            class="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-xl text-xs font-bold hover:bg-gray-300 transition">
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div x-show="currentPage === 'admin-analisa-stok'" x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
                 class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
@@ -2632,14 +3111,14 @@
                                     <td class="px-4 py-3 whitespace-nowrap" x-text="trx.tanggal"></td>
                                     <td class="px-4 py-3 font-semibold text-gray-800">
                                         <span
-                                            :class="trx.jenis === 'Masuk' ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'"
+                                            :class="(trx.jenis || '').includes('Masuk') ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'"
                                             class="px-2 py-1 rounded text-xs font-bold" x-text="trx.jenis"></span>
                                     </td>
                                     <td class="px-4 py-3 text-gray-800" x-text="trx.sumberTujuan"></td>
                                     <td class="px-4 py-3 text-center text-green-600 font-bold text-base"
-                                        x-text="trx.jenis === 'Masuk' ? trx.jumlah : '-'"></td>
+                                        x-text="(trx.jenis || '').includes('Masuk') ? trx.jumlah : '-'"></td>
                                     <td class="px-4 py-3 text-center text-red-600 font-bold text-base"
-                                        x-text="trx.jenis === 'Keluar' ? trx.jumlah : '-'"></td>
+                                        x-text="(trx.jenis || '').includes('Keluar') ? trx.jumlah : '-'"></td>
                                     <td class="px-4 py-3 text-center">
                                         <span
                                             :class="trx.sumberDana === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
@@ -2660,6 +3139,71 @@
                 <button @click="modalKartuStok.show = false"
                     class="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 font-medium shadow-sm transition flex items-center">
                     Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Jumlah Permintaan (Minta Obat) -->
+    <div x-show="modalMintaObat.show" x-cloak
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 scale-95"
+        x-transition:enter-end="opacity-100 scale-100"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100 scale-100"
+        x-transition:leave-end="opacity-0 scale-95"
+        class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[80] flex items-center justify-center p-4 overflow-y-auto"
+        style="display: none;">
+        <div @click.away="modalMintaObat.show = false"
+            class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 dark:border-slate-700 relative flex flex-col gap-4">
+            
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-700 pb-3">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                        <i class="fas fa-cart-plus text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-gray-800 dark:text-slate-100 text-base leading-tight">Jumlah Permintaan</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-400">Masukkan jumlah obat yang ingin diminta</p>
+                    </div>
+                </div>
+                <button type="button" @click="modalMintaObat.show = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 transition">
+                    <i class="fas fa-times text-base"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40">
+                    <h4 class="font-bold text-gray-800 dark:text-slate-200 text-sm uppercase leading-snug" x-text="modalMintaObat.obat ? modalMintaObat.obat.nama : ''"></h4>
+                    <div class="mt-1 flex items-center justify-between text-xs text-gray-500 dark:text-slate-400 font-medium">
+                        <span>Satuan: <strong class="text-blue-600 dark:text-blue-400 uppercase" x-text="modalMintaObat.obat ? modalMintaObat.obat.satuan : ''"></strong></span>
+                        <span>Tersedia: <strong class="text-green-600 dark:text-green-400 font-bold" x-text="modalMintaObat.maxStok"></strong></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider mb-2">Jumlah Permintaan</label>
+                    <div class="flex items-center border border-gray-300 dark:border-slate-600 rounded-xl overflow-hidden bg-white dark:bg-slate-900 focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 h-12 shadow-sm">
+                        <button type="button" @click="if(!modalMintaObat.jumlah || modalMintaObat.jumlah <= 1) { modalMintaObat.jumlah = ''; } else if(modalMintaObat.jumlah > 1) { modalMintaObat.jumlah--; }"
+                            class="w-12 h-full bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200 font-extrabold text-xl transition border-r border-gray-200 dark:border-slate-700 flex items-center justify-center active:scale-95 transform-gpu">-</button>
+                        <input type="number" x-ref="inputMintaQty" x-model="modalMintaObat.jumlah" min="1" :max="modalMintaObat.maxStok" placeholder="0"
+                            @focus="$event.target.select()"
+                            @keydown.enter="confirmMintaObat()"
+                            class="w-full text-center text-lg font-black text-gray-800 dark:text-slate-100 bg-transparent border-none outline-none focus:ring-0 placeholder:text-gray-300 dark:placeholder:text-slate-600">
+                        <button type="button" @click="if(!modalMintaObat.jumlah) { modalMintaObat.jumlah = 1; } else if(modalMintaObat.jumlah < modalMintaObat.maxStok) { modalMintaObat.jumlah++; }"
+                            class="w-12 h-full bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200 font-extrabold text-xl transition border-l border-gray-200 dark:border-slate-700 flex items-center justify-center active:scale-95 transform-gpu">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-gray-100 dark:border-slate-700">
+                <button type="button" @click="modalMintaObat.show = false"
+                    class="px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition">
+                    Batal
+                </button>
+                <button type="button" @click="confirmMintaObat()"
+                    class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/20 hover:shadow-lg transition flex items-center">
+                    <i class="fas fa-cart-plus mr-2"></i> Masukkan
                 </button>
             </div>
         </div>
@@ -3197,7 +3741,7 @@
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-6xl shadow-2xl relative my-auto">
             <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
-                <h3 class="text-lg font-bold text-gray-800">Tambah Penerimaan Stok</h3>
+                <h3 class="text-lg font-bold text-gray-800">Tambah Stok Masuk</h3>
                 <button @click="modalStok.show = false" class="text-gray-400 hover:text-gray-600"><i
                         class="fas fa-times"></i></button>
             </div>
@@ -3208,7 +3752,7 @@
                             class="text-red-500">*</span></label>
                     <input type="text" x-model="modalStok.sumberUmum"
                         @input="modalStok.sumberUmum = $event.target.value.toUpperCase(); $event.target.value = modalStok.sumberUmum"
-                        placeholder="Contoh: PENGADAAN DINAS KESEHATAN / PENERIMAAN DARI DISTRIBUTOR A"
+                        placeholder="Contoh: PENGADAAN DINAS KESEHATAN / STOK MASUK DARI DISTRIBUTOR A"
                         style="text-transform: uppercase"
                         class="w-full border px-4 py-2.5 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500">
                 </div>
@@ -3927,7 +4471,7 @@
                             class="flex items-center space-x-3 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:border-blue-200 hover:shadow-md transition duration-200 group">
                             <div class="flex-1 min-w-0 pr-2">
                                 <h5 class="font-bold text-sm text-gray-800 break-words leading-tight"
-                                    x-text="item.tempNamaObat"></h5>
+                                    x-text="item.namaObat || item.tempNamaObat"></h5>
                                 <div class="text-xs text-gray-500 mt-1.5 flex items-center flex-wrap gap-1"><span
                                         class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full leading-none uppercase font-bold text-[10px]"
                                         x-text="item.satuan"></span> <span class="text-gray-300">•</span> <span
@@ -4053,12 +4597,12 @@
             <span>Inventori</span>
         </button>
 
-        <!-- Penerimaan Jejaring -->
+        <!-- Stok Masuk Jejaring -->
         <button x-show="isLoggedIn && loginData.role === 'jejaring'" @click="currentPage = 'jejaring-sbbk'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'jejaring-sbbk' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-receipt text-lg"></i>
-            <span>Penerimaan</span>
+            <span>Stok Masuk</span>
         </button>
 
         <!-- Opname -->

@@ -45,7 +45,9 @@
                         .withSuccessHandler(resolve)
                         .withFailureHandler(reject)[method](...args);
                 } else {
-                    const webAppUrl = 'https://script.google.com/macros/s/AKfycbzAZoGVgvXiXiq-Gn9YIbC6UJ8cerTeKti04e36ScY9BdBi6RvUmFj3ItYIj-gHO7QxYw/exec';
+                    const devWebAppUrl = 'https://script.google.com/macros/s/AKfycbzjzqAXG0M4LJ_Jpnh19eg0pzO5efCURXx5Z9vjhzLhrXJXLMj2sQUpGuxTGVIgBLzJBQ/exec';
+                    const prodWebAppUrl = 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
+                    const webAppUrl = prodWebAppUrl;
                     fetch(webAppUrl, {
                         method: 'POST',
                         mode: 'cors',

@@ -1,61 +1,48 @@
 # AGENTS.md — Gudang Farmasi PKM Sekar
 
-Bahasa Indonesia, padat, hanya fakta yang mudah terlewat.
-
 ## Arsitektur
 
-- **Backend**: `Kode.js` — Google Apps Script, Google Sheets sebagai database.
-- **Frontend**: SPA — HTML + Tailwind CDN + Alpine.js 3.13.3 + Font Awesome + SweetAlert2.
-- **Dual deployment**: Sama persis kodenya jalan di Apps Script (`google.script.run`) maupun sebagai static site di Vercel (`POST` ke Apps Script Web App URL lewat `runApi()`).
-- **Entrypoints frontend**: `Index.html` (gudang), `Index Apotek.html` (apotek), `demo-jejaring.html` (jejaring).
-- **Semua logika frontend**: `JavaScript.html` — fungsi `appData()` untuk state Alpine.js, fungsi `runApi()` untuk akses data.
-- **Semua styling**: `Stylesheet.html`.
+- Backend Google Apps Script ada di `Kode.js`; database adalah Google Sheets.
+- Tiga aplikasi berbagi frontend: `Index.html` (gudang), `Index Apotek.html` (apotek), dan `demo-jejaring.html` (jejaring).
+- Seluruh state Alpine.js dan akses data berada di `JavaScript.html` (`appData()` dan `runApi()`); seluruh CSS ada di `Stylesheet.html`.
+- Kode berjalan langsung di Apps Script melalui `google.script.run`, atau di Vercel/lokal melalui `runApi()` yang mengirim `POST` ke Web App Apps Script.
 
-## Perintah penting
+## Perintah
 
 ```bash
-npm install          # install serve (satu-satunya dependency)
-npm run build        # node build.js -> output ke dist/
-npm run dev          # serve dist/ (mock API, cocok preview statis)
-push.bat             # git add . + commit + push ke main -> trigger Vercel deploy
+npm install
+npm run build    # hasil ke dist/
+npm run dev      # serve dist/ dengan mock API
 ```
 
-Tidak ada test runner, linter, atau formatter.
+Tidak ada test runner, linter, formatter, atau typecheck. `vercel.json` menerbitkan `dist/` dengan clean URL.
 
-## Build process (`build.js`)
+## Build dan deployment
 
-1. Copy PWA assets (`manifest.json`, `sw.js`, logo, favicon) ke `dist/`.
-2. Baca `Stylesheet.html` dan `JavaScript.html`.
-3. Untuk setiap `.html` lain: replace `<?= include('Stylesheet') ?>` dan `<?= include('JavaScript') ?>` dengan isi file masing-masing.
-4. Replace `<?= serverData ?>` dengan `{}`.
-5. Rename output: `Index.html` → `index.html`, `Index Apotek.html` → `apotek.html`, lainnya lowercase dengan spasi jadi `-`.
+- Jangan edit `dist/`; ubah file sumber di root lalu jalankan `npm run build`.
+- `build.js` menyisipkan `Stylesheet.html` dan `JavaScript.html` ke setiap halaman, mengganti `serverData` menjadi `{}`, dan mengubah `Index Apotek.html` menjadi `dist/apotek.html`.
+- Build dapat mengunduh ikon PWA cadangan bila aset ikon lokal tidak tersedia.
+- `push.bat` menjalankan `git add .`, commit, lalu push ke `origin main`; jangan gunakan tanpa meninjau perubahan yang akan ikut ter-stage.
 
-**JANGAN EDIT FILE DI `dist/`** — selalu edit file sumber di root, lalu rebuild.
+## Sinkronisasi backend–frontend
 
-## Dogma backend-frontend
+- Setiap fungsi `Kode.js` yang dipanggil melalui `runApi()` harus memiliki nama dan argumen yang sama, serta didaftarkan di `ALLOWED_ACTIONS` dalam `doPost()` agar berfungsi di Vercel.
+- Perbarui mock API di awal `JavaScript.html` bila signature backend berubah; mock dipakai preview lokal.
+- Perubahan skema sheet harus memperbarui header `setupDatabase()`, parser pembacaan data, dan state/frontend yang mengonsumsi field tersebut.
+- `getAllData()` memakai cache 60 detik; selalu panggil `clearDataCache()` setelah operasi tulis.
 
-- Setiap fungsi di `Kode.js` yang dipanggil dari client harus terdaftar di array `ALLOWED_ACTIONS` dalam `doPost()` (baris ~1659).
-- `runApi('namaFungsi', ...args)` di `JavaScript.html` harus match persis dengan nama fungsi di `Kode.js`.
-- Mock API di `JavaScript.html` (baris ~4-56) harus diupdate tiap kali signature fungsi backend berubah — kalau tidak, preview lokal/Vercel bakal error.
-- Ganti struktur sheet Google Sheets? Update header di `setupDatabase()` + parser di `getAllData()` + frontend.
+## Koneksi gagal
 
-## Sheet & data
+- Error "Gagal mengambil data dari server" umumnya terjadi karena filter download CNAME Vercel:
+  - `https://script.google.com/macros/s/AKfycbzAZoGVgvXiXiq-Gn9YIbC6UJ8cerTeKti04e36ScY9BdBi6RvUmFj3ItYIj-gHO7QxYw/exec` bisa diblokir oleh jaringan perusahaan/ISP
+  - Solusi: aktifkan bypass (localhost/ScriptApp) agar Apps Script fallback ke `google.script.run`
+- Use `npm run dev` untuk preview lokal yang stabil
+- Isi `webAppUrl` cadangan di `Index Apotek.html:48` dan `JavaScript.html:71`
+  untuk mencegah error di Vercel.
 
-9 sheet inti: `Inventori Obat`, `Permintaan Obat`, `Stok Masuk`, `Stok Keluar`, `Informasi`, `Settings`, `CustomMenus`, `Users`, `Jejaring`.
+## Data dan konvensi
 
-Sheet dinamis:
-- `JEJ_<DESA>_Inventori`, `_Permintaan`, `_StokOpname` (jejaring/pustu).
-- `<USERNAME>_Inventori`, `_Resep`, `_StokMasuk`, `_Wilayah`, `_Aturan` (apotek).
+- Sheet inti: `Inventori Obat`, `Permintaan Obat`, `Stok Masuk`, `Stok Keluar`, `Informasi`, `Settings`, `CustomMenus`, `Users`, dan `Jejaring`.
+- Sheet dinamis jejaring memakai awalan `JEJ_<DESA>_`; sheet apotek memakai awalan `<USERNAME>_`.
+- Pertahankan gaya `var`/`let` di fungsi yang diedit. Response API memakai `{ success: boolean, message: string }`; tanggal backend memakai `dd/MM/yyyy`.
 
-Header sheet ada di `setupDatabase()` baris ~37-48 dan `createJejaringSheets()` baris ~105-108.
-
-## Caching
-
-`getAllData()` pakai `CacheService` dengan TTL 60 detik. `clearDataCache()` wajib dipanggil tiap ada write.
-
-## Konvensi kode
-
-- `Kode.js` pakai `var` dan `let` campuran — pertahankan gaya existing.
-- Tanggal format `dd/MM/yyyy` (backend) atau `dd MMM yyyy` (informasi).
-- Semua response API pakai format `{ success: boolean, message: string }`.
-- Mock login `JavaScript.html`: `admin/admin123` atau `admin/supermen97`, `jejaring/jejaring123`.

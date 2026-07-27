@@ -246,6 +246,97 @@ function getJejaringInventori(namaDesa) {
     });
 }
 
+function getAllJejaringInventori() {
+    const jejaringList = getJejaringList();
+    const result = {};
+    jejaringList.forEach(j => {
+        if (j && j.namaDesa) {
+            result[j.namaDesa] = getJejaringInventori(j.namaDesa);
+        }
+    });
+    return result;
+}
+
+function getAllJejaringOpnameStatus(targetMonth) {
+    const list = getJejaringList();
+    if (!targetMonth) {
+        const now = new Date();
+        targetMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    }
+    const parts = targetMonth.split('-');
+    const tYear = parseInt(parts[0]);
+    const tMonth = parseInt(parts[1]);
+
+    return list.map(j => {
+        const namaDesa = j.namaDesa || '';
+        const inv = getJejaringInventori(namaDesa);
+        const riwayat = getRiwayatOpname(namaDesa);
+
+        let latestDateStr = '';
+        let latestTimestamp = 0;
+        let isDoneTargetMonth = false;
+
+        inv.forEach(item => {
+            const dateVal = item['Terakhir Opname'];
+            if (dateVal) {
+                const p = String(dateVal).trim().split('/');
+                if (p.length === 3) {
+                    const d = parseInt(p[0]);
+                    const m = parseInt(p[1]);
+                    const y = parseInt(p[2]);
+                    const dt = new Date(y, m - 1, d);
+                    if (dt.getTime() > latestTimestamp) {
+                        latestTimestamp = dt.getTime();
+                        latestDateStr = String(dateVal).trim();
+                    }
+                    if (y === tYear && m === tMonth) {
+                        isDoneTargetMonth = true;
+                    }
+                }
+            }
+        });
+
+        riwayat.forEach(r => {
+            const dateVal = r['Tanggal'];
+            if (dateVal) {
+                const p = String(dateVal).trim().split('/');
+                if (p.length === 3) {
+                    const d = parseInt(p[0]);
+                    const m = parseInt(p[1]);
+                    const y = parseInt(p[2]);
+                    const dt = new Date(y, m - 1, d);
+                    if (dt.getTime() > latestTimestamp) {
+                        latestTimestamp = dt.getTime();
+                        latestDateStr = String(dateVal).trim();
+                    }
+                    if (y === tYear && m === tMonth) {
+                        isDoneTargetMonth = true;
+                    }
+                }
+            }
+        });
+
+        let opnameItemCount = 0;
+        if (latestDateStr) {
+            opnameItemCount = inv.filter(item => String(item['Terakhir Opname']).trim() === latestDateStr).length;
+            if (opnameItemCount === 0 && riwayat.length > 0) {
+                opnameItemCount = riwayat.filter(r => String(r['Tanggal']).trim() === latestDateStr).length;
+            }
+        }
+
+        return {
+            id: j.id,
+            kodeDesa: j.kodeDesa,
+            namaDesa: namaDesa,
+            username: j.username,
+            terakhirOpname: latestDateStr || 'Belum Pernah',
+            sudahOpnameBulanIni: isDoneTargetMonth,
+            opnameItemCount: opnameItemCount,
+            riwayatCount: riwayat.length
+        };
+    });
+}
+
 function deleteJejaring(id) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName('Jejaring');
@@ -317,6 +408,87 @@ function getSheetData(sheetName) {
         });
         return obj;
     });
+}
+
+function getJejaringStokAwalForMonth(namaDesa, year, month) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const invSheetName = findJejaringSheetName(namaDesa, '_Inventori');
+    if (!invSheetName) return {};
+
+    const sheetInv = ss.getSheetByName(invSheetName);
+    if (!sheetInv || sheetInv.getLastRow() <= 1) return {};
+
+    const prefix = invSheetName.replace('_Inventori', '');
+    const sheetMasuk = ss.getSheetByName(prefix + '_StokMasuk');
+    const sheetOpname = ss.getSheetByName(prefix + '_StokOpname');
+    const targetYear = parseInt(year) || new Date().getFullYear();
+    const targetMonth = parseInt(month) || (new Date().getMonth() + 1);
+
+    function parsePeriod(dateStr) {
+        if (!dateStr) return null;
+        const parts = String(dateStr).split(' ')[0].split('/');
+        if (parts.length !== 3) return null;
+        return { y: parseInt(parts[2], 10), m: parseInt(parts[1], 10) };
+    }
+
+    function isOnOrAfterTarget(period) {
+        if (!period || !period.y || !period.m) return false;
+        return period.y > targetYear || (period.y === targetYear && period.m >= targetMonth);
+    }
+
+    const invData = sheetInv.getDataRange().getDisplayValues();
+    const result = {};
+    invData.slice(1).forEach(row => {
+        const namaObat = String(row[1] || '').trim();
+        if (!namaObat) return;
+        result[namaObat] = {
+            'Stok APBD': parseInt(row[3]) || 0,
+            'Stok JKN': parseInt(row[4]) || 0,
+            'Satuan': row[2] || ''
+        };
+    });
+
+    if (sheetMasuk && sheetMasuk.getLastRow() > 1) {
+        const masukData = sheetMasuk.getDataRange().getDisplayValues();
+        masukData.slice(1).forEach(row => {
+            const period = parsePeriod(row[2]);
+            if (!isOnOrAfterTarget(period)) return;
+
+            const namaObat = String(row[5] || '').trim();
+            if (!namaObat || !result[namaObat]) return;
+
+            const qty = parseInt(row[6]) || 0;
+            const sumberDana = String(row[7] || 'APBD').trim().toUpperCase();
+            if (sumberDana === 'JKN') {
+                result[namaObat]['Stok JKN'] = Math.max(0, result[namaObat]['Stok JKN'] - qty);
+            } else {
+                result[namaObat]['Stok APBD'] = Math.max(0, result[namaObat]['Stok APBD'] - qty);
+            }
+        });
+    }
+
+    if (sheetOpname && sheetOpname.getLastRow() > 1) {
+        const opnameData = sheetOpname.getDataRange().getDisplayValues();
+        opnameData.slice(1).forEach(row => {
+            const period = parsePeriod(row[1]);
+            if (!isOnOrAfterTarget(period)) return;
+
+            const namaObat = String(row[2] || '').trim();
+            if (!namaObat || !result[namaObat]) return;
+
+            const sysAPBD = parseInt(row[3]) || 0;
+            const sysJKN = parseInt(row[4]) || 0;
+            const realAPBD = parseInt(row[5]) || 0;
+            const realJKN = parseInt(row[6]) || 0;
+            const diffAPBD = realAPBD - sysAPBD;
+            const diffJKN = realJKN - sysJKN;
+
+            result[namaObat]['Stok APBD'] = Math.max(0, result[namaObat]['Stok APBD'] - diffAPBD);
+            result[namaObat]['Stok JKN'] = Math.max(0, result[namaObat]['Stok JKN'] - diffJKN);
+        });
+    }
+
+    return result;
 }
 
 // 3. API: Inventori Obat (Public & Admin)
@@ -928,6 +1100,7 @@ function saveStokKeluar(paramData) {
 
         // Catat ke riwayat keluar
         sheetKeluar.appendRow([newId, dateStr, data.namaObat, jumlahKeluar, data.sumberDana, data.unitTujuan, data.noBatch || '', data.ed || '']);
+        data.idKeluar = newId; // Save ID Keluar to the item object reference
 
         // Potong stok di inventori
         for (let i = 1; i < rowsInventori.length; i++) {
@@ -981,17 +1154,72 @@ function syncStockToJejaring(items) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const jejaringList = getJejaringList();
     const jejaringMap = {};
+
+    // Normalization helper for loose matching
+    const cleanStr = function(str) {
+        return String(str || '')
+            .trim()
+            .toUpperCase()
+            .replace(/^DESA\s+/, '')
+            .replace(/^JEJ_/, '')
+            .replace(/_/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    };
+
     jejaringList.forEach(j => {
-        const namaKey = String(j.namaDesa || '').trim().toUpperCase();
-        const userKey = String(j.username || '').trim().toUpperCase();
-        if (namaKey) jejaringMap[namaKey] = j.namaDesa;
-        if (userKey) jejaringMap[userKey] = j.namaDesa;
+        const realName = j.namaDesa;
+        if (!realName) return;
+
+        const nama = String(j.namaDesa).trim().toUpperCase();
+        const user = String(j.username || '').trim().toUpperCase();
+        const kode = String(j.kodeDesa || '').trim().toUpperCase();
+
+        // 1. Direct match mappings (highest priority)
+        jejaringMap[nama] = realName;
+        if (user) jejaringMap[user] = realName;
+        if (kode) jejaringMap[kode] = realName;
+
+        // 2. Loose match mappings (lower priority)
+        const normNama = cleanStr(j.namaDesa);
+        const normUser = cleanStr(j.username);
+        const normKode = cleanStr(j.kodeDesa);
+
+        if (normNama && !jejaringMap[normNama]) jejaringMap[normNama] = realName;
+        if (normUser && !jejaringMap[normUser]) jejaringMap[normUser] = realName;
+        if (normKode && !jejaringMap[normKode]) jejaringMap[normKode] = realName;
     });
 
     const groupedByDest = {};
     (Array.isArray(items) ? items : [items]).forEach(item => {
-        const dest = String(item.unitTujuan || item['Unit/Tujuan'] || '').trim().toUpperCase();
-        const namaDesa = jejaringMap[dest];
+        const rawDest = String(item.unitTujuan || item['Unit/Tujuan'] || '').trim();
+        const destUpper = rawDest.toUpperCase();
+        const destClean = cleanStr(rawDest);
+
+        // Try direct match first, then fallback to normalized/loose match, then check if any key is contained
+        let namaDesa = jejaringMap[destUpper] || jejaringMap[destClean];
+        if (!namaDesa) {
+            // Substring search
+            const keys = Object.keys(jejaringMap);
+            for (let k = 0; k < keys.length; k++) {
+                const key = keys[k];
+                if (key.length > 2 && (destClean.indexOf(key) !== -1 || key.indexOf(destClean) !== -1)) {
+                    namaDesa = jejaringMap[key];
+                    break;
+                }
+            }
+        }
+
+        // Try matching Nama Lengkap in Users sheet to resolve user's username if still not found
+        if (!namaDesa) {
+            const users = getSheetData('Users');
+            const matchedUser = users.find(u => String(u['Nama Lengkap'] || '').trim().toUpperCase() === destUpper);
+            if (matchedUser) {
+                const username = String(matchedUser['Username'] || '').trim().toUpperCase();
+                namaDesa = jejaringMap[username];
+            }
+        }
+
         if (namaDesa) {
             const cleanName = normalizeJejaringName(namaDesa);
             if (!groupedByDest[cleanName]) groupedByDest[cleanName] = { namaDesa: namaDesa, items: [] };
@@ -1296,6 +1524,7 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
 
             // Catat ke Sheet Stok Keluar
             const newIdKeluar = 'OUT-' + new Date().getTime() + Math.floor(Math.random() * 1000);
+            item.idKeluar = newIdKeluar; // Save ID Keluar to the item object reference
             sheetKeluar.appendRow([newIdKeluar, dateStr, item.namaObat, jumlahDiberikan, item.sumberDana, unitTujuan, item.noBatch || '', item.ed || '']);
 
             // Potong Stok
@@ -1342,7 +1571,8 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
                 sumberDana: item.sumberDana,
                 noBatch: item.noBatch || '',
                 ed: item.ed || '',
-                satuan: item.satuan || '-'
+                satuan: item.satuan || '-',
+                idKeluar: item.idKeluar || '' // Map the ID Keluar for syncStockToJejaring
             }));
             syncStockToJejaring(stokKeluarData);
 
@@ -1661,9 +1891,12 @@ function doPost(e) {
         'setupDatabase',
         'createPharmacySheets',
         'createJejaringSheets',
+        'getJejaringStokAwalForMonth',
         'saveJejaring',
         'getJejaringList',
         'getJejaringInventori',
+        'getAllJejaringInventori',
+        'getAllJejaringOpnameStatus',
         'getJejaringStokMasuk',
         'deleteJejaring',
         'syncDrugsToJejaring',
