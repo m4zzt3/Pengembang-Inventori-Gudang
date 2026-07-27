@@ -1145,7 +1145,7 @@
     }
 
     /* Bulletproof Responsive Sidebar Layout */
-    @media (max-width: 767px) {
+    @media (max-width: 639px) {
         .app-sidebar {
             position: fixed !important;
             top: 0;
@@ -1169,9 +1169,12 @@
         }
     }
 
-    @media (min-width: 768px) {
+    @media (min-width: 640px) {
         .app-sidebar {
             position: relative !important;
+            top: auto !important;
+            bottom: auto !important;
+            left: auto !important;
             transform: none !important;
             flex-shrink: 0 !important;
             z-index: 10;
