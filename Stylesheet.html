@@ -31,7 +31,7 @@
     }
 
     /* Scroll performance optimizations */
-    .overflow-y-auto {
+    .overflow-y-auto, .overflow-auto {
         will-change: scroll-position;
         -webkit-overflow-scrolling: touch;
     }
@@ -1142,5 +1142,52 @@
     .swal2-toast .swal2-icon {
         margin: 0 !important;
         transform: scale(0.85) !important;
+    }
+
+    /* Bulletproof Responsive Sidebar Layout */
+    @media (max-width: 767px) {
+        .app-sidebar {
+            position: fixed !important;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 65;
+            height: 100% !important;
+        }
+        .app-sidebar-closed {
+            transform: translateX(-100%) !important;
+        }
+        .app-sidebar-open {
+            transform: translateX(0) !important;
+        }
+        .app-main {
+            width: 100% !important;
+            margin-left: 0 !important;
+        }
+        .app-backdrop {
+            display: block;
+        }
+    }
+
+    @media (min-width: 768px) {
+        .app-sidebar {
+            position: relative !important;
+            transform: none !important;
+            flex-shrink: 0 !important;
+            z-index: 10;
+            height: 100% !important;
+            display: flex !important;
+        }
+        .app-sidebar-closed, .app-sidebar-open {
+            transform: none !important;
+        }
+        .app-main {
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
+            margin-left: 0 !important;
+        }
+        .app-backdrop {
+            display: none !important;
+        }
     }
 </style>
