@@ -76,6 +76,7 @@
             showScrollTop: false, // Tombol scroll ke atas di inventori
             showScrollBottom: true, // Tombol scroll ke bawah di inventori
             initialDataLoaded: false,
+            lastFetchTime: 0,
 
             loginData: { username: '', password: '', currentUsername: '', currentNama: '', role: 'user', aksesMenu: [] },
             jejaringInventori: [],
@@ -420,7 +421,7 @@
                     const res = await runApi('saveJejaring', payload);
                     if (res && res.success) {
                         Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
-                        this.fetchData();
+                        this.fetchData(true);
                     } else {
                         if (res) Swal.fire('Gagal', res.message, 'error');
                     }
@@ -445,7 +446,7 @@
                             const res = await runApi('deleteJejaring', id);
                             if (res && res.success) {
                                 Swal.fire({ icon: 'success', title: 'Jejaring Dihapus', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
-                                this.fetchData();
+                                this.fetchData(true);
                             } else {
                                 if (res) Swal.fire('Gagal', res.message, 'error');
                             }
@@ -462,7 +463,7 @@
                 try {
                     const res = await runApi('syncDrugsToJejaring');
                     Swal.fire({ icon: 'success', title: 'Sinkronisasi Berhasil', text: 'Obat jejaring telah disamakan dengan admin.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-                    this.fetchData();
+                    this.fetchData(true);
                 } catch (e) {
                     Swal.fire('Error', 'Gagal sinkronisasi.', 'error');
                 }
@@ -573,7 +574,7 @@
                                 invItem._totalStok = item.realAPBD + item.realJKN;
                             }
                         });
-                        this.fetchData();
+                        this.fetchData(true);
                         Swal.fire({
                             icon: 'success',
                             title: 'Opname Tersimpan',
@@ -938,7 +939,14 @@
                 this.sidebarOpen = false;
             },
 
-            async fetchData() {
+            async fetchData(force = false) {
+                // Performance: skip re-fetch if data was loaded recently (15s cooldown)
+                // This prevents redundant API calls when user rapidly switches sidebar menus
+                const now = Date.now();
+                if (!force && this.initialDataLoaded && this.lastFetchTime && (now - this.lastFetchTime < 15000)) {
+                    return;
+                }
+
                 if (!this.initialDataLoaded) {
                     this.isLoading = true;
                 }
@@ -951,33 +959,23 @@
                     // Fetch jejaring-specific inventory if logged in as jejaring
                     if (this.loginData.role === 'jejaring') {
                         // Prioritize currentNama for Jejaring to match sheet name directly
-                        const param = this.loginData.role === 'jejaring'
-                            ? (this.loginData.currentNama || this.loginData.currentUsername || '')
-                            : (this.loginData.currentUsername || this.loginData.currentNama || '');
+                        const param = this.loginData.currentNama || this.loginData.currentUsername || '';
 
-                        let selYear = new Date().getFullYear();
-                        let selMonth = new Date().getMonth() + 1;
-                        if (this.filterBulanInventori) {
-                            const parts = this.filterBulanInventori.split('-');
-                            selYear = parseInt(parts[0]);
-                            selMonth = parseInt(parts[1]);
-                        }
-
-                        // Fetch inventori and stok masuk in parallel
-                        const [jejaringRes, jejaringMasukRes, jejaringOpnameRes, jejaringAwalRes] = await Promise.all([
+                        // Fetch inventori, stok masuk, and riwayat opname in parallel
+                        const [jejaringRes, jejaringMasukRes, jejaringOpnameRes] = await Promise.all([
                             runApi('getJejaringInventori', param),
                             runApi('getJejaringStokMasuk', param),
-                            runApi('getRiwayatOpname', param),
-                            runApi('getJejaringStokAwalForMonth', param, selYear, selMonth)
+                            runApi('getRiwayatOpname', param)
                         ]);
                         this.jejaringInventori = Array.isArray(jejaringRes) ? jejaringRes : [];
                         this.jejaringStokMasukList = Array.isArray(jejaringMasukRes) ? jejaringMasukRes : [];
                         this.jejaringOpnameList = Array.isArray(jejaringOpnameRes) ? jejaringOpnameRes : [];
-                        this.jejaringStokAwal = jejaringAwalRes || {};
 
                         // Re-initialize listOpname with jejaring inventory merged with master list
                         this.updateListOpname();
                     }
+
+                    this.lastFetchTime = Date.now();
                 } catch (e) {
                     console.error('Fetch error:', e);
                     Swal.fire({
@@ -988,7 +986,7 @@
                         confirmButtonColor: '#2563eb'
                     }).then((result) => {
                         if (result.isConfirmed) {
-                            this.fetchData();
+                            this.fetchData(true);
                         }
                     });
                 }
@@ -2751,9 +2749,12 @@
             async fetchAdminLaporanJejaring() {
                 this.isLoadingLaporanJejaring = true;
                 try {
+                    // No need to fetch getAllData here, it's handled by initial fetchData() or its cooldown
+                    // Ensure inventoriObat is ready, if not, initial fetchData() might be slow or just finished
                     if (!Array.isArray(this.inventoriObat) || this.inventoriObat.length === 0) {
-                        const resData = await runApi('getAllData', this.isLoggedIn);
-                        this.processFetchedData(resData);
+                        // If for some reason inventoriObat is empty, trigger a full (forced) data fetch
+                        // This ensures master data is available for reporting
+                        await this.fetchData(true);
                     }
                     const res = await runApi('getAllJejaringInventori');
                     this.allJejaringInventoriMap = (res && typeof res === 'object') ? res : {};

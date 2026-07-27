@@ -606,7 +606,8 @@
             <!-- Jejaring Dashboard Page -->
             <div x-show="currentPage === 'jejaring-dashboard'" x-cloak
                 class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-5xl mx-auto">
+                <template x-if="currentPage === 'jejaring-dashboard'">
+                    <div class="max-w-5xl mx-auto">
                     <div x-show="isLoggedIn && loginData.role === 'jejaring'"
                         class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                         <div
@@ -683,12 +684,14 @@
                         </div>
                     </template>
                 </div>
+                </template>
             </div>
 
             <!-- Jejaring SBBK (Stok Masuk) Page -->
             <div x-show="currentPage === 'jejaring-sbbk'" x-cloak
                 class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-6xl mx-auto">
+                <template x-if="currentPage === 'jejaring-sbbk'">
+                    <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                         <div
                             class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-2">
@@ -803,13 +806,15 @@
                             </div>
                         </div>
                     </div>
+                </template>
                 </div>
             </div>
 
             <!-- Jejaring Permintaan Page -->
             <div x-show="currentPage === 'jejaring-permintaan'" x-cloak
                 class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-6xl mx-auto">
+                <template x-if="currentPage === 'jejaring-permintaan'">
+                    <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                         <div
                             class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-2">
@@ -883,6 +888,7 @@
                             </table>
                         </div>
                     </div>
+                </template>
                 </div>
             </div>
 
@@ -1018,7 +1024,8 @@
             <!-- Jejaring Inventory Page (sama dengan Admin, sumber data berbeda) -->
             <div x-show="currentPage === 'jejaring-inventori'" x-cloak
                 class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-6xl mx-auto">
+                <template x-if="currentPage === 'jejaring-inventori'">
+                    <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                         <div class="border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white overflow-x-auto">
                             <div class="p-4 flex justify-between items-center min-w-max gap-2">
@@ -1243,12 +1250,14 @@
                             </div>
                         </div>
                     </div>
+                </template>
                 </div>
             </div>
             <!-- Stok Opname Page (untuk Jejaring) -->
             <div x-show="currentPage === 'stok-opname'" x-cloak
                 class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-6xl mx-auto">
+                <template x-if="currentPage === 'stok-opname'">
+                    <div class="max-w-6xl mx-auto">
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
                         <div
                             class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-3">
@@ -1460,6 +1469,7 @@
                         </div>
                     </div>
                 </div>
+                </template>
             </div>
 
             <!-- Custom Menu Detail Page (Grid of Links) -->
@@ -2392,7 +2402,8 @@
             <!-- Admin Laporan Stok Jejaring (Desktop Matrix & Monitoring Opname Tabs) -->
             <div x-show="currentPage === 'admin-laporan-jejaring'" x-cloak
                 class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
-                <div class="max-w-7xl mx-auto space-y-4">
+                <template x-if="currentPage === 'admin-laporan-jejaring'">
+                    <div class="max-w-7xl mx-auto space-y-4">
 
                     <!-- Sub-Tab Header Bar -->
                     <div
@@ -2896,6 +2907,7 @@
                         </button>
                     </div>
                 </div>
+                </template>
             </div>
 
             <div x-show="currentPage === 'admin-analisa-stok'"

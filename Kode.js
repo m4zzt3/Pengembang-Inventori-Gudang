@@ -194,8 +194,15 @@ function saveJejaring(data) {
 }
 
 function getJejaringList() {
+    var cache = CacheService.getScriptCache();
+    var cacheKey = "GF_JEJ_LIST";
+    var cached = cache.get(cacheKey);
+    if (cached) {
+        try { return JSON.parse(cached); } catch (e) { }
+    }
+
     const data = getSheetData('Jejaring');
-    return data.map(j => ({
+    var result = data.map(j => ({
         id: j['ID'],
         kodeDesa: j['Kode Desa'],
         namaDesa: j['Nama Desa'],
@@ -204,6 +211,9 @@ function getJejaringList() {
         password: j['Password'],
         tanggalDibuat: j['Tanggal Dibuat'],
     }));
+
+    try { cache.put(cacheKey, JSON.stringify(result), 60); } catch (e) { }
+    return result;
 }
 
 function findJejaringSheetName(nameOrUser, suffix) {
@@ -230,6 +240,15 @@ function findJejaringSheetName(nameOrUser, suffix) {
 }
 
 function getJejaringInventori(namaDesa) {
+    if (!namaDesa) return [];
+    var cache = CacheService.getScriptCache();
+    var cleanName = String(namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
+    var cacheKey = "GF_JEJ_INV_" + cleanName;
+    var cached = cache.get(cacheKey);
+    if (cached) {
+        try { return JSON.parse(cached); } catch (e) { /* fallback */ }
+    }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheetName = findJejaringSheetName(namaDesa, '_Inventori');
     if (!sheetName) return [];
@@ -239,25 +258,80 @@ function getJejaringInventori(namaDesa) {
     const data = sheet.getDataRange().getDisplayValues();
     if (data.length <= 1) return [];
     const headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
-    return data.slice(1).map(row => {
+    var result = data.slice(1).map(row => {
         let obj = {};
         headers.forEach((h, i) => { obj[h] = row[i] || ''; });
         return obj;
     });
+
+    try { cache.put(cacheKey, JSON.stringify(result), 45); } catch (e) { }
+    return result;
 }
 
 function getAllJejaringInventori() {
-    const jejaringList = getJejaringList();
-    const result = {};
-    jejaringList.forEach(j => {
+    // Performance: batch-read all JEJ_*_Inventori sheets in one pass
+    // instead of N+1 individual sheet queries
+    var cache = CacheService.getScriptCache();
+    var cacheKey = "GF_JEJ_ALL_INV";
+    var cached = cache.get(cacheKey);
+    if (cached) {
+        try { return JSON.parse(cached); } catch (e) { /* fallback */ }
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var allSheets = ss.getSheets();
+    var result = {};
+    var headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
+
+    // Build a map of desa name -> sheet for efficient matching
+    var jejaringList = getJejaringList();
+    var desaSheetMap = {};
+    jejaringList.forEach(function(j) {
         if (j && j.namaDesa) {
-            result[j.namaDesa] = getJejaringInventori(j.namaDesa);
+            var cleanName = String(j.namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
+            desaSheetMap['JEJ_' + cleanName + '_Inventori'] = j.namaDesa;
         }
     });
+
+    allSheets.forEach(function(sheet) {
+        var sheetName = sheet.getName();
+        var desaName = desaSheetMap[sheetName];
+        if (!desaName) return; // Not a jejaring inventori sheet
+
+        var data = sheet.getDataRange().getDisplayValues();
+        if (data.length <= 1) {
+            result[desaName] = [];
+            return;
+        }
+        result[desaName] = data.slice(1).map(function(row) {
+            var obj = {};
+            headers.forEach(function(h, i) { obj[h] = row[i] || ''; });
+            return obj;
+        });
+    });
+
+    // Ensure all jejaring appear in result even if their sheet is empty/missing
+    jejaringList.forEach(function(j) {
+        if (j && j.namaDesa && !result.hasOwnProperty(j.namaDesa)) {
+            result[j.namaDesa] = [];
+        }
+    });
+
+    // Cache for 45 seconds
+    try { cache.put(cacheKey, JSON.stringify(result), 45); } catch (e) { }
     return result;
 }
 
 function getAllJejaringOpnameStatus(targetMonth) {
+    // Performance: batch-read all JEJ_*_Inventori and JEJ_*_StokOpname sheets
+    // in one pass instead of 2N+1 separate sheet queries
+    var cache = CacheService.getScriptCache();
+    var cacheKey = "GF_JEJ_OPNAME_STATUS_" + (targetMonth || "CURRENT");
+    var cached = cache.get(cacheKey);
+    if (cached) {
+        try { return JSON.parse(cached); } catch (e) { /* fallback */ }
+    }
+
     const list = getJejaringList();
     if (!targetMonth) {
         const now = new Date();
@@ -267,16 +341,68 @@ function getAllJejaringOpnameStatus(targetMonth) {
     const tYear = parseInt(parts[0]);
     const tMonth = parseInt(parts[1]);
 
-    return list.map(j => {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var allSheets = ss.getSheets();
+
+    var invSheetsMap = {};
+    var opnameSheetsMap = {};
+
+    // Map clean desa name to real name
+    var cleanDesaMap = {};
+    list.forEach(function(j) {
+        if (j && j.namaDesa) {
+            var cleanName = String(j.namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
+            cleanDesaMap[cleanName] = j.namaDesa;
+        }
+    });
+
+    allSheets.forEach(function(sheet) {
+        var name = sheet.getName();
+        if (name.indexOf('JEJ_') === 0) {
+            var sParts = name.split('_');
+            var suffix = sParts[sParts.length - 1]; // e.g. "Inventori" or "StokOpname"
+
+            // Clean name part: JEJ_DESA_NAME_Inventori -> parts is ["JEJ", "DESA", "NAME", "Inventori"]
+            // Clean name is DESA_NAME
+            var cleanDesa = sParts.slice(1, -1).join('_');
+            var actualDesa = cleanDesaMap[cleanDesa];
+            if (!actualDesa) return;
+
+            var data = sheet.getDataRange().getDisplayValues();
+            var parsed = [];
+            if (data.length > 1) {
+                var rows = data.slice(1);
+                if (suffix === 'Inventori') {
+                    var headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
+                    parsed = rows.map(function(row) {
+                        var obj = {};
+                        headers.forEach(function(h, i) { obj[h] = row[i] || ''; });
+                        return obj;
+                    });
+                    invSheetsMap[actualDesa] = parsed;
+                } else if (suffix === 'StokOpname') {
+                    var opnameHeaders = ['ID Opname', 'Tanggal', 'Nama Obat', 'Stok Sistem APBD', 'Stok Sistem JKN', 'Stok Nyata APBD', 'Stok Nyata JKN', 'Keterangan'];
+                    parsed = rows.map(function(row) {
+                        var obj = {};
+                        opnameHeaders.forEach(function(h, i) { obj[h] = row[i] || ''; });
+                        return obj;
+                    });
+                    opnameSheetsMap[actualDesa] = parsed;
+                }
+            }
+        }
+    });
+
+    var result = list.map(function(j) {
         const namaDesa = j.namaDesa || '';
-        const inv = getJejaringInventori(namaDesa);
-        const riwayat = getRiwayatOpname(namaDesa);
+        const inv = invSheetsMap[namaDesa] || [];
+        const riwayat = opnameSheetsMap[namaDesa] || [];
 
         let latestDateStr = '';
         let latestTimestamp = 0;
         let isDoneTargetMonth = false;
 
-        inv.forEach(item => {
+        inv.forEach(function(item) {
             const dateVal = item['Terakhir Opname'];
             if (dateVal) {
                 const p = String(dateVal).trim().split('/');
@@ -296,7 +422,7 @@ function getAllJejaringOpnameStatus(targetMonth) {
             }
         });
 
-        riwayat.forEach(r => {
+        riwayat.forEach(function(r) {
             const dateVal = r['Tanggal'];
             if (dateVal) {
                 const p = String(dateVal).trim().split('/');
@@ -318,9 +444,9 @@ function getAllJejaringOpnameStatus(targetMonth) {
 
         let opnameItemCount = 0;
         if (latestDateStr) {
-            opnameItemCount = inv.filter(item => String(item['Terakhir Opname']).trim() === latestDateStr).length;
+            opnameItemCount = inv.filter(function(item) { return String(item['Terakhir Opname']).trim() === latestDateStr; }).length;
             if (opnameItemCount === 0 && riwayat.length > 0) {
-                opnameItemCount = riwayat.filter(r => String(r['Tanggal']).trim() === latestDateStr).length;
+                opnameItemCount = riwayat.filter(function(r) { return String(r['Tanggal']).trim() === latestDateStr; }).length;
             }
         }
 
@@ -335,6 +461,10 @@ function getAllJejaringOpnameStatus(targetMonth) {
             riwayatCount: riwayat.length
         };
     });
+
+    // Cache for 45 seconds
+    try { cache.put(cacheKey, JSON.stringify(result), 45); } catch (e) { }
+    return result;
 }
 
 function deleteJejaring(id) {
@@ -385,6 +515,7 @@ function deleteJejaring(id) {
                 // Delete row from Jejaring sheet
                 sheet.deleteRow(i + 1);
                 clearDataCache();
+                clearJejaringCache(namaDesa);
                 return { success: true, message: 'Jejaring dan seluruh datanya berhasil dihapus!' };
         }
     }
@@ -576,6 +707,14 @@ function clearDataCache() {
     const cache = CacheService.getScriptCache();
     cache.remove("GF_DATA_ADMIN");
     cache.remove("GF_DATA_PUBLIC");
+    cache.remove("GF_JEJ_LIST");
+    cache.remove("GF_JEJ_ALL_INV");
+
+    // Clear current month opname status cache
+    const now = new Date();
+    const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    cache.remove("GF_JEJ_OPNAME_STATUS_CURRENT");
+    cache.remove("GF_JEJ_OPNAME_STATUS_" + currentMonth);
 }
 
 // Fungsi helper: Kurangi stok dari Rincian Batch di Inventori Obat
@@ -860,7 +999,16 @@ function saveStokOpnameJejaring(namaDesa, dataList) {
 
     SpreadsheetApp.flush();
     clearDataCache();
+    clearJejaringCache(namaDesa);
     return { success: true, message: updated + ' obat berhasil diopname' };
+}
+
+function clearJejaringCache(namaDesa) {
+    if (!namaDesa) return;
+    const cache = CacheService.getScriptCache();
+    var cleanName = String(namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
+    cache.remove("GF_JEJ_INV_" + cleanName);
+    cache.remove("GF_JEJ_ALL_INV");
 }
 
 function deleteStokMasuk(id) {
@@ -1286,6 +1434,7 @@ function syncStockToJejaring(items) {
                 ]);
             }
         });
+        clearJejaringCache(group.namaDesa);
     });
 }
 
@@ -1353,6 +1502,7 @@ function syncDrugsToJejaring() {
                 totalSynced++;
             }
         }
+        clearJejaringCache(namaDesa);
     }
 
     SpreadsheetApp.flush();
