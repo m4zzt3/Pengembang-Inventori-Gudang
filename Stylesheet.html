@@ -1145,7 +1145,7 @@
     }
 
     /* Bulletproof Responsive Sidebar Layout */
-    @media (max-width: 639px) {
+    @media (max-width: 767px) {
         .app-sidebar {
             position: fixed !important;
             top: 0;
@@ -1169,25 +1169,28 @@
         }
     }
 
-    @media (min-width: 640px) {
-        .app-sidebar {
+    @media (min-width: 768px) {
+        aside,
+        .app-sidebar,
+        .app-sidebar-closed,
+        .app-sidebar-open {
             position: relative !important;
-            top: auto !important;
-            bottom: auto !important;
-            left: auto !important;
             transform: none !important;
             flex-shrink: 0 !important;
-            z-index: 10;
+            z-index: 10 !important;
             height: 100% !important;
             display: flex !important;
-        }
-        .app-sidebar-closed, .app-sidebar-open {
-            transform: none !important;
+            width: 16rem !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            left: auto !important;
+            top: auto !important;
         }
         .app-main {
             flex: 1 1 0% !important;
             min-width: 0 !important;
             margin-left: 0 !important;
+            width: auto !important;
         }
         .app-backdrop {
             display: none !important;
