@@ -4418,7 +4418,8 @@
     </div>
 
     <!-- Floating Cart Button -->
-    <button x-show="currentPage === 'public-inventori' || currentPage === 'jejaring-inventori'" @click="if(loginData.role==='jejaring') { publicCartUnitName=loginData.currentNama; } isCartModalOpen = true"
+    <button x-show="currentPage === 'public-inventori' || currentPage === 'jejaring-inventori'"
+        @click="if (!isLoggedIn) { Swal.fire({ icon: 'warning', title: 'Wajib Login', text: 'Anda harus login terlebih dahulu untuk mengakses keranjang dan mengajukan permintaan obat!', confirmButtonText: '<i class=\'fas fa-sign-in-alt mr-2\'></i>Login Sekarang', confirmButtonColor: '#059669', showCancelButton: true, cancelButtonText: 'Batal' }).then((result) => { if (result.isConfirmed) { openLoginModal(); } }); } else { if(loginData.role==='jejaring') { publicCartUnitName=loginData.currentNama; } isCartModalOpen = true; }"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-50"
         x-transition:enter-end="opacity-100 scale-100"
         class="fab-pulse fixed bottom-24 right-6 md:bottom-6 bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl w-16 h-16 shadow-xl shadow-blue-500/30 hover:shadow-2xl hover:shadow-blue-500/40 hover:scale-110 active:scale-95 transform-gpu transition duration-200 z-40 flex items-center justify-center"

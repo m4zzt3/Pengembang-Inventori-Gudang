@@ -332,6 +332,21 @@
             },
 
             addToCartFromJejaring(obat) {
+                if (!this.isLoggedIn) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        title: 'Akses Dibatasi',
+                        text: 'Anda harus login terlebih dahulu untuk mengajukan permintaan obat!',
+                        confirmButtonText: '<i class="fas fa-sign-in-alt mr-2"></i>Login Sekarang',
+                        confirmButtonColor: '#059669',
+                        showCancelButton: true,
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.openLoginModal();
+                        }
+                    });
+                }
                 const stokAPBD = parseInt(obat['Stok APBD'] || 0);
                 const stokJKN = parseInt(obat['Stok JKN'] || 0);
                 const maxStok = stokAPBD + stokJKN;
@@ -339,6 +354,21 @@
             },
 
             addToCart(obat) {
+                if (!this.isLoggedIn) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        title: 'Akses Dibatasi',
+                        text: 'Anda harus login terlebih dahulu untuk mengajukan permintaan obat!',
+                        confirmButtonText: '<i class="fas fa-sign-in-alt mr-2"></i>Login Sekarang',
+                        confirmButtonColor: '#059669',
+                        showCancelButton: true,
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.openLoginModal();
+                        }
+                    });
+                }
                 const maxStok = this.getPublicTotalStok(obat);
                 this.openModalMintaObat(obat['ID'], obat['Nama Obat'], obat['Satuan'], maxStok);
             },
@@ -442,6 +472,23 @@
             },
 
             submitPublicCart() {
+                if (!this.isLoggedIn) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Wajib Login',
+                        text: 'Pengajuan permintaan obat hanya dapat dilakukan oleh akun Unit / Jejaring yang telah login.',
+                        confirmButtonText: '<i class="fas fa-sign-in-alt mr-2"></i>Login Sekarang',
+                        confirmButtonColor: '#059669',
+                        showCancelButton: true,
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.isCartModalOpen = false;
+                            this.openLoginModal();
+                        }
+                    });
+                    return;
+                }
                 // Auto-fill unit name for jejaring users
                 if (this.loginData.role === 'jejaring' && this.loginData.currentNama) {
                     this.publicCartUnitName = this.loginData.currentNama;

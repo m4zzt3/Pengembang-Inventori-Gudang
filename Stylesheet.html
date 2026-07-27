@@ -1080,13 +1080,67 @@
         background: rgba(30, 58, 138, 0.15) !important;
     }
 
-    /* Fix SweetAlert backdrop and prevent background collapse */
+    /* Fix SweetAlert backdrop for regular modals only (exclude toasts) */
     body.swal2-shown {
         overflow: auto !important;
         height: 100% !important;
     }
-    .swal2-container {
+    .swal2-container:not(.swal2-top-end):not(.swal2-top-start):not(.swal2-bottom-end):not(.swal2-bottom-start) {
         backdrop-filter: blur(4px) !important;
         background-color: rgba(15, 23, 42, 0.4) !important;
+    }
+    
+    /* Make Toast container background transparent without page backdrop */
+    .swal2-container.swal2-top-end,
+    .swal2-container.swal2-top-start,
+    .swal2-container.swal2-bottom-end,
+    .swal2-container.swal2-bottom-start,
+    .swal2-container.swal2-top,
+    .swal2-container.swal2-bottom {
+        background-color: transparent !important;
+        backdrop-filter: none !important;
+        pointer-events: none !important;
+        padding: 0.75rem !important;
+    }
+    .swal2-toast {
+        pointer-events: auto !important;
+        border-radius: 1.25rem !important;
+        padding: 0.85rem 1.25rem !important;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05) !important;
+        background: #ffffff !important;
+        color: #1e293b !important;
+        font-family: inherit !important;
+        border: 1px solid rgba(226, 232, 240, 0.8) !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.75rem !important;
+    }
+    html.dark .swal2-toast {
+        background: #0f172a !important;
+        color: #f8fafc !important;
+        border-color: rgba(51, 65, 85, 0.8) !important;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
+    }
+    .swal2-toast .swal2-title {
+        font-size: 0.875rem !important;
+        font-weight: 800 !important;
+        margin: 0 !important;
+        color: #0f172a !important;
+    }
+    html.dark .swal2-toast .swal2-title {
+        color: #f8fafc !important;
+    }
+    .swal2-toast .swal2-html-container {
+        font-size: 0.75rem !important;
+        font-weight: 500 !important;
+        margin: 0.25rem 0 0 0 !important;
+        color: #64748b !important;
+    }
+    html.dark .swal2-toast .swal2-html-container {
+        color: #94a3b8 !important;
+    }
+    .swal2-toast .swal2-icon {
+        margin: 0 !important;
+        transform: scale(0.85) !important;
     }
 </style>
