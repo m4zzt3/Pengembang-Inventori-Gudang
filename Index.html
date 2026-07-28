@@ -503,7 +503,7 @@
                             <div class="relative flex-1">
                                 <i
                                     class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                                <input type="text" x-ref="searchPublicInput" x-model="searchPublicObat"
+                                <input type="text" x-ref="searchPublicInput" x-model.debounce.300ms="searchPublicObat"
                                     placeholder="Cari nama obat atau BMHP..."
                                     class="w-full pl-11 pr-10 py-3.5 bg-gray-50/80 border border-gray-200/80 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 rounded-xl transition outline-none text-gray-700 placeholder-gray-400">
                                 <button x-show="searchPublicObat" @click="searchPublicObat = ''"
@@ -721,7 +721,7 @@
                                 <h3 class="font-extrabold text-gray-800 text-sm hidden sm:block mr-2">Riwayat Stok Masuk
                                 </h3>
                                 <div class="relative">
-                                    <input type="text" x-model="searchStokKeluar" placeholder="Cari tanggal/unit..."
+                                    <input type="text" x-model.debounce.300ms="searchStokKeluar" placeholder="Cari tanggal/unit..."
                                         class="border-gray-200 rounded-xl px-3 pr-8 py-2 text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 w-48 sm:w-64 outline-none transition">
                                     <button x-show="searchStokKeluar" @click="searchStokKeluar = ''"
                                         class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
@@ -757,7 +757,7 @@
                                         <tr class="border-b hover:bg-gray-50">
                                             <td class="px-4 py-3 font-medium whitespace-nowrap" x-text="group.tanggal">
                                             </td>
-                                            <td class="px-4 py-3" x-text="'Gudang Farmasi Puskesmas Sekar'"></td>
+                                            <td class="px-4 py-3" x-text="group.pengirim || 'Gudang Farmasi Puskesmas Sekar'"></td>
                                             <td class="px-4 py-3">
                                                 <div class="max-h-12 overflow-y-auto text-xs">
                                                     <template x-for="item in group.obatList" :key="item['ID Keluar']">
@@ -803,7 +803,7 @@
                                     <div class="flex justify-between items-start mb-3">
                                         <div>
                                             <p class="text-xs font-bold text-gray-600" x-text="group.tanggal"></p>
-                                            <p class="text-xs text-gray-400 mt-0.5">Gudang Farmasi Puskesmas Sekar</p>
+                                            <p class="text-xs text-gray-400 mt-0.5" x-text="'Pengirim: ' + (group.pengirim || 'Gudang Farmasi Puskesmas Sekar')"></p>
                                         </div>
                                         <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full"
                                             x-text="group.totalItems + ' item'"></span>
@@ -842,7 +842,7 @@
                             class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-2">
                             <div class="flex space-x-2 items-center">
                                 <div class="relative">
-                                    <input type="text" x-model="searchPermintaan" placeholder="Cari tanggal..."
+                                    <input type="text" x-model.debounce.300ms="searchPermintaan" placeholder="Cari tanggal..."
                                         class="border-gray-200 rounded-xl px-3 pr-8 py-2 text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 w-48 sm:w-64 outline-none transition">
                                     <button x-show="searchPermintaan" @click="searchPermintaan = ''"
                                         class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
@@ -928,7 +928,7 @@
                                 <input type="month" x-model="filterBulanStokKeluar"
                                     class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none">
                                 <div class="relative flex items-center flex-1">
-                                    <input type="text" x-model="searchStokKeluar" placeholder="Cari unit/tanggal..."
+                                    <input type="text" x-model.debounce.300ms="searchStokKeluar" placeholder="Cari unit/tanggal..."
                                         class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-full sm:w-64">
                                     <button x-show="searchStokKeluar" @click="searchStokKeluar = ''"
                                         class="absolute right-2.5 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
@@ -1053,7 +1053,7 @@
                             <div class="p-4 flex justify-between items-center min-w-max gap-2">
                                 <div class="flex space-x-2">
                                     <div class="relative items-center flex">
-                                        <input type="text" x-model="searchObat" placeholder="Cari Obat..."
+                                        <input type="text" x-model.debounce.300ms="searchObat" placeholder="Cari Obat..."
                                             class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-2 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-48 sm:w-64">
                                         <button x-show="searchObat" @click="searchObat = ''"
                                             class="absolute right-2.5 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
@@ -1079,6 +1079,16 @@
                                             <span class="text-xs font-bold text-gray-600">1 Tahun</span>
                                         </label>
                                     </div>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button @click="printInventoriJejaring()"
+                                        class="bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-700 flex items-center shadow-sm whitespace-nowrap">
+                                        <i class="fas fa-print mr-2"></i> Cetak
+                                    </button>
+                                    <button @click="exportInventoriJejaring()"
+                                        class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 flex items-center shadow-sm whitespace-nowrap">
+                                        <i class="fas fa-file-excel mr-2"></i> Export Excel
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -1287,7 +1297,7 @@
                                 <h3 class="hidden md:block font-extrabold text-gray-800 text-sm whitespace-nowrap mr-1">
                                     Stok Opname</h3>
                                 <div class="relative flex-1 min-w-[8rem]">
-                                    <input type="text" x-model="searchOpname" placeholder="Cari obat..."
+                                    <input type="text" x-model.debounce.300ms="searchOpname" placeholder="Cari obat..."
                                         class="w-full border-gray-300 rounded-lg text-xs sm:text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none">
                                     <button x-show="searchOpname" @click="searchOpname = ''"
                                         class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
@@ -1326,7 +1336,7 @@
                                         <th
                                             class="px-3 py-3 text-left sticky left-0 z-10 bg-gray-50 border-r border-gray-200 w-64">
                                             Nama Obat</th>
-                                        <th class="px-2 py-3 text-center w-16">Satuan</th>
+                                        <th class="px-2 py-3 text-center w-24 max-w-[6rem]">Satuan</th>
                                         <th class="px-3 py-3 text-center text-green-700 bg-green-50">Stok APBD</th>
                                         <th class="px-3 py-3 text-center text-emerald-700 bg-emerald-50">Real APBD</th>
                                         <th
@@ -1349,7 +1359,10 @@
                                                 <div class="font-medium text-gray-800 line-clamp-3 leading-tight whitespace-normal max-w-[16rem]"
                                                     x-text="item.nama" :title="item.nama"></div>
                                             </td>
-                                            <td class="px-2 py-2 text-center text-gray-500" x-text="item.satuan"></td>
+                                            <td class="px-2 py-2 text-center text-gray-500 uppercase w-24">
+                                                <div class="line-clamp-2 leading-tight whitespace-normal max-w-[6rem] mx-auto text-center text-[10px] sm:text-xs"
+                                                    x-text="item.satuan" :title="item.satuan"></div>
+                                            </td>
 
                                             <!-- APBD -->
                                             <td class="px-2 py-2 text-center font-bold text-green-700 bg-green-50/30"
@@ -1409,7 +1422,7 @@
                                                 x-text="item.nama"></h4>
                                             <div class="mt-1 flex items-center gap-1.5">
                                                 <span
-                                                    class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100/50"
+                                                    class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100/50 break-words whitespace-normal leading-tight inline-block max-w-full"
                                                     x-text="item.satuan"></span>
                                             </div>
                                         </div>
@@ -1535,7 +1548,7 @@
                         class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white">
                         <div class="flex space-x-2">
                             <div class="relative items-center flex">
-                                <input type="text" x-model="searchPermintaan" placeholder="Cari unit/tanggal..."
+                                <input type="text" x-model.debounce.300ms="searchPermintaan" placeholder="Cari unit/tanggal..."
                                     class="border-gray-200 rounded-xl px-3 pr-8 py-2 text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 w-48 sm:w-64 outline-none transition">
                                 <button x-show="searchPermintaan" @click="searchPermintaan = ''"
                                     class="absolute right-2 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
@@ -1623,7 +1636,7 @@
                         <div class="p-4 flex justify-between items-center min-w-max gap-2">
                             <div class="flex space-x-2">
                                 <div class="relative items-center flex">
-                                    <input type="text" x-model="searchObat" placeholder="Cari Obat..."
+                                    <input type="text" x-model.debounce.300ms="searchObat" placeholder="Cari Obat..."
                                         class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-2 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-48 sm:w-64">
                                     <button x-show="searchObat" @click="searchObat = ''"
                                         class="absolute right-2.5 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
@@ -1916,7 +1929,7 @@
                             <input type="month" x-model="filterBulanStokMasuk"
                                 class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none">
                             <div class="relative flex items-center flex-1">
-                                <input type="text" x-model="searchStokMasuk" placeholder="Cari keterangan/tanggal..."
+                                <input type="text" x-model.debounce.300ms="searchStokMasuk" placeholder="Cari keterangan/tanggal..."
                                     class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-full sm:w-64">
                                 <button x-show="searchStokMasuk" @click="searchStokMasuk = ''"
                                     class="absolute right-2.5 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
@@ -2051,7 +2064,7 @@
                             <input type="month" x-model="filterBulanStokKeluar"
                                 class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none">
                             <div class="relative flex items-center flex-1">
-                                <input type="text" x-model="searchStokKeluar" placeholder="Cari unit/tanggal..."
+                                <input type="text" x-model.debounce.300ms="searchStokKeluar" placeholder="Cari unit/tanggal..."
                                     class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-full sm:w-64">
                                 <button x-show="searchStokKeluar" @click="searchStokKeluar = ''"
                                     class="absolute right-2.5 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
@@ -2297,7 +2310,7 @@
                                 <span class="absolute inset-y-0 left-0 flex items-center pl-3">
                                     <i class="fas fa-search text-gray-400"></i>
                                 </span>
-                                <input type="text" x-model="searchUser"
+                                <input type="text" x-model.debounce.300ms="searchUser"
                                     class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-gray-50/50 hover:bg-white transition-colors pl-10 pr-8 py-2 text-sm border"
                                     placeholder="Cari username atau nama...">
                                 <button x-show="searchUser" @click="searchUser = ''"
@@ -2445,7 +2458,7 @@
                             <div class="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
                                 <!-- Search -->
                                 <div class="relative flex-1 md:w-56">
-                                    <input type="text" x-model="searchLaporanSeluruhJejaring" placeholder="Cari obat..."
+                                    <input type="text" x-model.debounce.300ms="searchLaporanSeluruhJejaring" placeholder="Cari obat..."
                                         class="w-full border-gray-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm border focus:ring-emerald-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 outline-none shadow-sm">
                                     <button x-show="searchLaporanSeluruhJejaring"
                                         @click="searchLaporanSeluruhJejaring = ''"
@@ -2698,7 +2711,7 @@
                             <div class="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
                                 <!-- Search Desa -->
                                 <div class="relative flex-1 md:w-48">
-                                    <input type="text" x-model="searchMonitoringJejaring" placeholder="Cari desa..."
+                                    <input type="text" x-model.debounce.300ms="searchMonitoringJejaring" placeholder="Cari desa..."
                                         class="w-full border-gray-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm border focus:ring-emerald-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 outline-none shadow-sm">
                                     <button x-show="searchMonitoringJejaring" @click="searchMonitoringJejaring = ''"
                                         class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
@@ -2979,7 +2992,7 @@
                             </div>
 
                             <div class="relative flex items-center flex-1 min-w-[160px]">
-                                <input type="text" x-model="searchObat" placeholder="Cari obat..."
+                                <input type="text" x-model.debounce.300ms="searchObat" placeholder="Cari obat..."
                                     class="border-gray-300 rounded-lg text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none w-full">
                                 <i class="fas fa-search absolute right-3 text-gray-400 text-xs"></i>
                             </div>
@@ -3668,7 +3681,7 @@
                     </div>
                     <div class="mt-3 sm:mt-0 text-left sm:text-right">
                         <span class="font-bold block mb-1"
-                            x-text="modalDetailStok.isKeluar ? 'Unit Tujuan:' : 'Penyedia / Keterangan:'"></span>
+                            x-text="currentPage === 'jejaring-sbbk' ? 'Penerima (Unit Jejaring):' : (modalDetailStok.isKeluar ? 'Unit Tujuan:' : 'Penyedia / Keterangan:')"></span>
                         <span
                             x-text="modalDetailStok.currentGroup?.keterangan || modalDetailStok.currentGroup?.unitTujuan || '-'"></span>
                     </div>
@@ -4129,7 +4142,7 @@
                                             <div class="relative">
                                                 <i
                                                     class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
-                                                <input type="text" x-ref="searchInput" x-model="searchQuery"
+                                                <input type="text" x-ref="searchInput" x-model.debounce.300ms="searchQuery"
                                                     placeholder="Ketik nama obat..."
                                                     class="w-full pl-9 pr-8 py-2 border-2 border-green-500 rounded-lg focus:outline-none focus:border-green-500 text-sm"
                                                     @click.stop>
@@ -4270,7 +4283,7 @@
                             <div class="p-2 bg-white">
                                 <div class="relative">
                                     <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
-                                    <input type="text" x-ref="tujuanInput" x-model="searchQuery"
+                                    <input type="text" x-ref="tujuanInput" x-model.debounce.300ms="searchQuery"
                                         placeholder="Cari nama jejaring..."
                                         class="w-full pl-9 pr-8 py-2 border-2 border-green-500 rounded-lg focus:outline-none focus:border-green-500 text-sm"
                                         @click.stop @keydown.enter.prevent="
@@ -4348,7 +4361,7 @@
                                     <div class="p-2 bg-white">
                                         <div class="relative">
                                             <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
-                                            <input type="text" x-ref="searchInput" x-model="searchQuery"
+                                            <input type="text" x-ref="searchInput" x-model.debounce.300ms="searchQuery"
                                                 placeholder="Ketik nama obat..."
                                                 class="w-full pl-9 pr-8 py-2 border-2 border-green-500 rounded-lg focus:outline-none focus:border-green-500 text-sm"
                                                 @click.stop @keydown.down.prevent="

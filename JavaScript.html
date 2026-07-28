@@ -20,27 +20,32 @@
         PROD_WEB_APP_URL
     ];
 
-    async function fetchFromAppsScript(funcName, args) {
+    async function fetchFromAppsScript(funcName, args, retries = 3) {
         let lastErr;
         for (const webAppUrl of WEB_APP_URLS) {
-            try {
-                const response = await fetch(webAppUrl, {
-                    method: 'POST',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: funcName, args: args })
-                });
-                if (!response.ok) {
-                    throw new Error('Network response was not ok: ' + response.statusText);
+            for (let attempt = 1; attempt <= retries; attempt++) {
+                try {
+                    const response = await fetch(webAppUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: funcName, args: args })
+                    });
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok: ' + response.statusText);
+                    }
+                    const data = await response.json();
+                    if (data && data.success === false && data.message) {
+                        throw new Error(data.message);
+                    }
+                    return data;
+                } catch (err) {
+                    console.warn(`Real backend API retry attempt ${attempt}/${retries} (${funcName}):`, err);
+                    lastErr = err;
+                    if (attempt < retries) {
+                        await new Promise(r => setTimeout(r, attempt * 800));
+                    }
                 }
-                const data = await response.json();
-                if (data && data.success === false && data.message) {
-                    throw new Error(data.message);
-                }
-                return data;
-            } catch (err) {
-                console.error('Real backend API error (' + funcName + ') ' + webAppUrl + ':', err);
-                lastErr = err;
             }
         }
         const host = window.location.hostname;
@@ -657,25 +662,37 @@
 
                     // Load cached menu so it appears immediately
                     const cachedMenus = localStorage.getItem('GUDANG_MENUS');
-                    if (cachedMenus && !isLocalhostEnv()) {
-                        this.customMenus = JSON.parse(cachedMenus);
+                    if (cachedMenus) {
+                        try { this.customMenus = JSON.parse(cachedMenus); } catch (e) {}
                     }
 
                     // Load cached info for dashboard so it appears immediately
                     const cachedInfo = localStorage.getItem('GUDANG_INFO');
-                    if (cachedInfo && !isLocalhostEnv()) {
-                        this.informasiList = JSON.parse(cachedInfo);
+                    if (cachedInfo) {
+                        try { this.informasiList = JSON.parse(cachedInfo); } catch (e) {}
                     }
 
-                    // Load cached all data so it appears immediately
+                    // Fast First Paint: Load cached data instantly so opening app is instant
                     const cachedAllData = localStorage.getItem('GUDANG_ALL_DATA');
-                    if (cachedAllData && !isLocalhostEnv()) {
+                    if (cachedAllData) {
                         try {
                             this.processFetchedData(JSON.parse(cachedAllData));
                             this.initialDataLoaded = true;
                         } catch (e) {
                             console.error('Failed to parse cached all data', e);
                         }
+                    }
+
+                    // Fast First Paint for Jejaring data so Jejaring Inventory displays INSTANTLY (0ms)
+                    const cachedJejaring = localStorage.getItem('GUDANG_JEJARING_CACHE');
+                    if (cachedJejaring) {
+                        try {
+                            const jData = JSON.parse(cachedJejaring);
+                            this.jejaringInventori = Array.isArray(jData.jejaringInventori) ? jData.jejaringInventori : [];
+                            this.jejaringStokMasukList = Array.isArray(jData.jejaringStokMasukList) ? jData.jejaringStokMasukList : [];
+                            this.jejaringOpnameList = Array.isArray(jData.jejaringOpnameList) ? jData.jejaringOpnameList : [];
+                            this.updateListOpname();
+                        } catch (e) {}
                     }
 
                     // Gunakan data yang di-inject dari server jika ada
@@ -953,7 +970,7 @@
                 // Performance: skip re-fetch if data was loaded recently (15s cooldown)
                 // This prevents redundant API calls when user rapidly switches sidebar menus
                 const now = Date.now();
-                if (!force && this.initialDataLoaded && this.lastFetchTime && (now - this.lastFetchTime < 15000)) {
+                if (!force && this.initialDataLoaded && this.lastFetchTime && (now - this.lastFetchTime < 15000) && (!this.isLoggedIn || (this.jejaringList && this.jejaringList.length > 0))) {
                     return;
                 }
 
@@ -980,6 +997,15 @@
                         this.jejaringInventori = Array.isArray(jejaringRes) ? jejaringRes : [];
                         this.jejaringStokMasukList = Array.isArray(jejaringMasukRes) ? jejaringMasukRes : [];
                         this.jejaringOpnameList = Array.isArray(jejaringOpnameRes) ? jejaringOpnameRes : [];
+
+                        // Save jejaring cache for instant loading on next visit
+                        try {
+                            localStorage.setItem('GUDANG_JEJARING_CACHE', JSON.stringify({
+                                jejaringInventori: this.jejaringInventori,
+                                jejaringStokMasukList: this.jejaringStokMasukList,
+                                jejaringOpnameList: this.jejaringOpnameList
+                            }));
+                        } catch (e) {}
 
                         // Re-initialize listOpname with jejaring inventory merged with master list
                         this.updateListOpname();
@@ -1073,9 +1099,7 @@
 
                 // Caching menus to localStorage so they show immediately on next load
                 try {
-                    if (!isLocalhostEnv()) {
-                        localStorage.setItem('GUDANG_MENUS', JSON.stringify(this.customMenus));
-                    }
+                    localStorage.setItem('GUDANG_MENUS', JSON.stringify(this.customMenus));
                 } catch (e) { /* ignore if blocked */ }
 
                 // 3. Ambil Informasi/Dashboard
@@ -1083,9 +1107,7 @@
                 this.informasiList.reverse(); // Terbaru di atas
 
                 try {
-                    if (!isLocalhostEnv()) {
-                        localStorage.setItem('GUDANG_INFO', JSON.stringify(this.informasiList));
-                    }
+                    localStorage.setItem('GUDANG_INFO', JSON.stringify(this.informasiList));
                 } catch (e) { /* ignore if blocked */ }
 
                 // 4. Data Stok Keluar & Permintaan untuk Publik
@@ -1102,12 +1124,10 @@
                     this.jejaringList = Array.isArray(resData.jejaringList) ? resData.jejaringList : [];
                 }
 
-                // Cache all data locally for instant loading on Vercel
-                if (!isLocalhostEnv()) {
-                    try {
-                        localStorage.setItem('GUDANG_ALL_DATA', JSON.stringify(resData));
-                    } catch (e) { /* ignore if blocked */ }
-                }
+                // Save latest data to localStorage for instant load on next open
+                try {
+                    localStorage.setItem('GUDANG_ALL_DATA', JSON.stringify(resData));
+                } catch (e) { /* ignore */ }
             },
 
             // Auth
@@ -1169,7 +1189,7 @@
                         } else {
                             this.currentPage = 'dashboard';
                         }
-                        this.fetchData();
+                        this.fetchData(true);
                     } else {
                         Swal.fire('Login Gagal', res.message, 'error');
                     }
@@ -1896,6 +1916,162 @@
                 }, 500);
             },
 
+            printInventoriJejaring() {
+                let tableHtml = `
+                    <html><head><title>Cetak Laporan Inventori Obat Jejaring</title>
+                    <style>
+                        body { font-family: sans-serif; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        h2 { text-align: center; text-transform: uppercase; margin-bottom: 20px; font-size: 16px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+                        th, td { border: 1px solid #333; padding: 4px 2px; text-align: left; }
+                        th { background-color: #f3f4f6; text-align: center; }
+                        .apbd-akhir { color: #16a34a; font-weight: bold; text-align: center; }
+                        .jkn-akhir { color: #9333ea; font-weight: bold; text-align: center; }
+                        @media print {
+                            @page { size: portrait; margin: 1cm; }
+                        }
+                    </style>
+                    </head><body>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+                        <div style="width: 80px; flex-shrink: 0;">
+                            <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;">
+                        </div>
+                        <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                            <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">PEMERINTAH KABUPATEN BOJONEGORO</h1>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">DINAS KESEHATAN</h2>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">PUSKESMAS SEKAR</h2>
+                            <p style="margin: 0; font-size: 12px;">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+                        </div>
+                        <div style="width: 80px; flex-shrink: 0;">
+                            <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+                        </div>
+                    </div>
+                `;
+
+                let namaBulan = 'Semua Bulan';
+                if (this.filterBulanInventori) {
+                    const [y, m] = this.filterBulanInventori.split('-');
+                    const bulanIndo = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    namaBulan = `Bulan ${bulanIndo[parseInt(m, 10)]} ${y}`;
+                }
+                const namaUnit = this.loginData.currentNama ? ` (${this.loginData.currentNama})` : '';
+                tableHtml += `<h2>Laporan Inventori Obat Jejaring${namaUnit} ${namaBulan}${this.filterSatuTahun ? ' (1 Tahun)' : ''}</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th rowspan="2">Nama Obat</th>
+                                <th rowspan="2">Satuan</th>
+                                <th colspan="4">APBD</th>
+                                <th colspan="4">JKN</th>
+                                <th rowspan="2">Total<br>Akhir</th>
+                            </tr>
+                            <tr>
+                                <th>Awal</th>
+                                <th>Msk</th>
+                                <th>Klr</th>
+                                <th class="apbd-akhir">Akhir</th>
+                                <th>Awal</th>
+                                <th>Msk</th>
+                                <th>Klr</th>
+                                <th class="jkn-akhir">Akhir</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                this.laporanInventoriJejaring.forEach(obat => {
+                    tableHtml += `
+                        <tr>
+                            <td>${obat.nama}</td>
+                            <td>${obat.satuan}</td>
+                            <td style="text-align: center;">${obat.awalAPBD}</td>
+                            <td style="text-align: center;">${obat.masukAPBD}</td>
+                            <td style="text-align: center;">${obat.keluarAPBD}</td>
+                            <td class="apbd-akhir">${obat.akhirAPBD}</td>
+                            <td style="text-align: center;">${obat.awalJKN}</td>
+                            <td style="text-align: center;">${obat.masukJKN}</td>
+                            <td style="text-align: center;">${obat.keluarJKN}</td>
+                            <td class="jkn-akhir">${obat.akhirJKN}</td>
+                            <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
+                        </tr>
+                    `;
+                });
+
+                tableHtml += `</tbody></table></body></html>`;
+
+                let iframe = document.getElementById('printIframe');
+                if (!iframe) {
+                    iframe = document.createElement('iframe');
+                    iframe.id = 'printIframe';
+                    iframe.style.display = 'none';
+                    document.body.appendChild(iframe);
+                }
+
+                iframe.contentDocument.open();
+                iframe.contentDocument.write(tableHtml);
+                iframe.contentDocument.close();
+
+                setTimeout(() => {
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                }, 500);
+            },
+
+            exportInventoriJejaring() {
+                let tableHtml = `
+                    <table border="1">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="background-color: #f3f4f6;">Nama Obat</th>
+                                <th rowspan="2" style="background-color: #f3f4f6;">Satuan</th>
+                                <th colspan="4" style="background-color: #f3f4f6; text-align: center;">APBD</th>
+                                <th colspan="4" style="background-color: #f3f4f6; text-align: center;">JKN</th>
+                                <th rowspan="2" style="background-color: #f3f4f6;">Total Akhir</th>
+                            </tr>
+                            <tr>
+                                <th style="background-color: #f3f4f6;">Awal</th>
+                                <th style="background-color: #f3f4f6;">Masuk</th>
+                                <th style="background-color: #f3f4f6;">Keluar</th>
+                                <th style="background-color: #f3f4f6;">Akhir</th>
+                                <th style="background-color: #f3f4f6;">Awal</th>
+                                <th style="background-color: #f3f4f6;">Masuk</th>
+                                <th style="background-color: #f3f4f6;">Keluar</th>
+                                <th style="background-color: #f3f4f6;">Akhir</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                this.laporanInventoriJejaring.forEach(obat => {
+                    tableHtml += `
+                        <tr>
+                            <td>${obat.nama}</td>
+                            <td>${obat.satuan}</td>
+                            <td>${obat.awalAPBD}</td>
+                            <td>${obat.masukAPBD}</td>
+                            <td>${obat.keluarAPBD}</td>
+                            <td>${obat.akhirAPBD}</td>
+                            <td>${obat.awalJKN}</td>
+                            <td>${obat.masukJKN}</td>
+                            <td>${obat.keluarJKN}</td>
+                            <td>${obat.akhirJKN}</td>
+                            <td>${obat.totalAkhir}</td>
+                        </tr>
+                    `;
+                });
+
+                tableHtml += `</tbody></table>`;
+
+                const blob = new Blob(['\ufeff' + tableHtml], { type: 'application/vnd.ms-excel' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Laporan_Inventori_Jejaring_${this.loginData.currentNama || 'Jejaring'}_${this.filterBulanInventori}.xls`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            },
+
             // Permintaan Admin Logic
             get laporanInventori() {
                 if (this.currentPage !== 'admin-inventori') return this._cachedLaporanInventori || [];
@@ -2403,12 +2579,15 @@
                 if (this.currentPage === 'jejaring-sbbk') {
                     sourceList = this.jejaringStokMasukList.map(sm => ({
                         'Tanggal': sm['Tanggal'],
-                        'Unit/Tujuan': sm['Pengirim'] || 'Gudang Farmasi Puskesmas Sekar',
+                        'Unit/Tujuan': sm['Penerima'] || sm['Nama Desa'] || sm['unit/jejaring'] || this.loginData.currentNama || 'Jejaring',
+                        'Pengirim': sm['Pengirim'] || 'Gudang Farmasi Puskesmas Sekar',
                         'ID Keluar': sm['ID Masuk'],
                         'Nama Obat': sm['Nama Obat'],
                         'Jumlah': sm['Jumlah'],
                         'Sumber Dana': sm['Sumber Dana'],
-                        'No SBBK': sm['No SBBK']
+                        'No SBBK': sm['No SBBK'],
+                        'No. Batch': sm['No. Batch'] || sm['noBatch'] || sm['No Batch'] || '',
+                        'ED': sm['ED'] || sm['ed'] || ''
                     }));
                 }
                 sourceList.forEach(item => {
@@ -2417,6 +2596,7 @@
                         groups[key] = {
                             tanggal: item['Tanggal'],
                             unitTujuan: item['Unit/Tujuan'],
+                            pengirim: item['Pengirim'] || 'Gudang Farmasi Puskesmas Sekar',
                             totalItems: 0,
                             obatList: [],
                             allIds: []
@@ -3105,14 +3285,11 @@
                                 this.logout();
                             });
                         } else {
-                            this.fetchData();
+                            this.fetchData(true);
                         }
                     } else {
                         if (res) Swal.fire('Gagal', res.message, 'error');
-                        else {
-                            // Mock behavior if API block missing
-                            this.fetchData();
-                        }
+                        else Swal.fire('Gagal', 'Terjadi kesalahan sistem.', 'error');
                     }
                 } catch (e) {
                     Swal.fire('Error', 'Gagal menyimpan data user.', 'error');
@@ -3885,14 +4062,12 @@
                     const res = await runApi('saveMenu', payload);
                     if (res && res.success) {
                         Swal.fire({ icon: 'success', title: 'Menu Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
-                        this.fetchData();
-                    } else if (!res) {
-                        // Mocking fallback
-                        this.fetchData();
+                        this.fetchData(true);
+                    } else if (res) {
+                        Swal.fire('Gagal', res.message, 'error');
                     }
                 } catch (e) {
                     Swal.fire('Error', 'Gagal menyimpan menu.', 'error');
-                    this.fetchData(); // fallback even on mock error
                 }
                 this.isLoading = false;
             },

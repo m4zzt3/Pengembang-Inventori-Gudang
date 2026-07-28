@@ -202,17 +202,27 @@ function getJejaringList() {
     }
 
     const data = getSheetData('Jejaring');
-    var result = data.map(j => ({
-        id: j['ID'],
-        kodeDesa: j['Kode Desa'],
-        namaDesa: j['Nama Desa'],
-        alamat: j['Alamat'],
-        username: j['Username'],
-        password: j['Password'],
-        tanggalDibuat: j['Tanggal Dibuat'],
-    }));
+    var result = data.map(j => {
+        const getVal = (possibleKeys) => {
+            for (let pk of possibleKeys) {
+                for (let k in j) {
+                    if (k.trim().toLowerCase() === pk.toLowerCase()) return j[k] || "";
+                }
+            }
+            return "";
+        };
+        return {
+            id: getVal(['ID', 'id']),
+            kodeDesa: getVal(['Kode Desa', 'kodeDesa', 'KodeDesa', 'Kode_Desa']),
+            namaDesa: getVal(['Nama Desa', 'namaDesa', 'NamaDesa', 'Nama_Desa']),
+            alamat: getVal(['Alamat', 'alamat']),
+            username: getVal(['Username', 'username']),
+            password: getVal(['Password', 'password']),
+            tanggalDibuat: getVal(['Tanggal Dibuat', 'tanggalDibuat', 'Tanggal_Dibuat'])
+        };
+    });
 
-    try { cache.put(cacheKey, JSON.stringify(result), 60); } catch (e) { }
+    try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) { }
     return result;
 }
 
@@ -255,16 +265,27 @@ function getJejaringInventori(namaDesa) {
     const sheet = ss.getSheetByName(sheetName);
     if (!sheet) return [];
 
-    const data = sheet.getDataRange().getDisplayValues();
+    const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
     const headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
+    const tz = Session.getScriptTimeZone();
     var result = data.slice(1).map(row => {
         let obj = {};
-        headers.forEach((h, i) => { obj[h] = row[i] || ''; });
+        headers.forEach((h, i) => {
+            let val = row[i];
+            if (val instanceof Date) {
+                val = Utilities.formatDate(val, tz, "dd/MM/yyyy");
+            } else if (val === null || val === undefined) {
+                val = '';
+            } else {
+                val = String(val);
+            }
+            obj[h] = val;
+        });
         return obj;
     });
 
-    try { cache.put(cacheKey, JSON.stringify(result), 45); } catch (e) { }
+    try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) { }
     return result;
 }
 
@@ -698,22 +719,35 @@ function getAllData(isAdmin) {
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetsMap = {};
+    try {
+        ss.getSheets().forEach(function(s) { sheetsMap[s.getName()] = s; });
+    } catch (e) { }
+
     function fetchSheetData(sheetName) {
-        const sheet = ss.getSheetByName(sheetName);
+        const sheet = sheetsMap[sheetName] || ss.getSheetByName(sheetName);
         if (!sheet) return [];
-        const data = sheet.getDataRange().getDisplayValues();
+        const data = sheet.getDataRange().getValues();
         if (data.length <= 1) return [];
 
-        let headers = data[0];
+        let headers = data[0].map(h => String(h || '').trim());
         if (sheetName === 'Stok Masuk') headers = ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'];
         else if (sheetName === 'Stok Keluar') headers = ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'];
         else if (sheetName === 'Inventori Obat') headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok'];
-        const maxCols = headers.length;
+        const tz = Session.getScriptTimeZone();
         const rows = data.slice(1);
         return rows.map(row => {
             let obj = {};
             headers.forEach((header, i) => {
-                obj[header] = row[i] || "";
+                let val = row[i];
+                if (val instanceof Date) {
+                    val = Utilities.formatDate(val, tz, "dd/MM/yyyy");
+                } else if (val === null || val === undefined) {
+                    val = "";
+                } else {
+                    val = String(val);
+                }
+                obj[header] = val;
             });
             return obj;
         });
@@ -746,20 +780,12 @@ function getAllData(isAdmin) {
             aksesMenu: u['Akses Menu']
         }));
 
-        result.jejaringList = fetchSheetData('Jejaring').map(j => ({
-            id: j['ID'],
-            kodeDesa: j['Kode Desa'],
-            namaDesa: j['Nama Desa'],
-            alamat: j['Alamat'],
-            username: j['Username'],
-            password: j['Password'],
-            tanggalDibuat: j['Tanggal Dibuat']
-        }));
+        result.jejaringList = getJejaringList();
     }
 
-    // 2. Simpan ke Cache (60 detik)
+    // 2. Simpan ke Cache (300 detik / 5 menit)
     try {
-        cache.put(cacheKey, JSON.stringify(result), 60);
+        cache.put(cacheKey, JSON.stringify(result), 300);
     } catch (e) { }
 
     return result;
@@ -991,13 +1017,12 @@ function saveStokMasuk(paramData) {
 
                 const currentStokSource = parseInt(rowsInventori[i][colIndex - 1]) || 0;
                 const newStokSource = currentStokSource + parseInt(data.jumlah);
-                sheetInventori.getRange(i + 1, colIndex).setValue(newStokSource);
                 rowsInventori[i][colIndex - 1] = newStokSource;
 
                 // Update Total (Column F = 6)
                 const stokAPBD = parseInt(rowsInventori[i][3]) || 0;
                 const stokJKN = parseInt(rowsInventori[i][4]) || 0;
-                sheetInventori.getRange(i + 1, 6).setValue(stokAPBD + stokJKN);
+                rowsInventori[i][5] = stokAPBD + stokJKN;
 
                 // Tambahkan juga ke Rincian Stok (Batch) jika batch diisi
                 if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
@@ -1008,6 +1033,10 @@ function saveStokMasuk(paramData) {
             }
         }
     });
+
+    if (rowsInventori.length > 1) {
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
 
     SpreadsheetApp.flush();
     clearDataCache();
@@ -1036,10 +1065,10 @@ function saveStokOpnameJejaring(namaDesa, dataList) {
                 var realAPBD = parseInt(item.realAPBD) || 0;
                 var realJKN = parseInt(item.realJKN) || 0;
 
-                // Update sheet inventori
-                invSheet.getRange(i + 1, 4).setValue(realAPBD); // Kolom D = Stok APBD
-                invSheet.getRange(i + 1, 5).setValue(realJKN); // Kolom E = Stok JKN
-                invSheet.getRange(i + 1, 6).setValue(dateStr); // Kolom F = Terakhir Opname
+                // Update array inventori
+                invRows[i][3] = realAPBD; // Kolom D = Stok APBD
+                invRows[i][4] = realJKN;  // Kolom E = Stok JKN
+                invRows[i][5] = dateStr;  // Kolom F = Terakhir Opname
 
                 // Catat ke riwayat opname
                 if (opnameSheet) {
@@ -1059,6 +1088,10 @@ function saveStokOpnameJejaring(namaDesa, dataList) {
             }
         }
     });
+
+    if (invRows.length > 1) {
+        invSheet.getRange(1, 1, invRows.length, invRows[0].length).setValues(invRows);
+    }
 
     SpreadsheetApp.flush();
     clearDataCache();
@@ -1312,6 +1345,7 @@ function saveStokKeluar(paramData) {
         // Catat ke riwayat keluar
         sheetKeluar.appendRow([newId, dateStr, data.namaObat, jumlahKeluar, data.sumberDana, data.unitTujuan, data.noBatch || '', data.ed || '']);
         data.idKeluar = newId; // Save ID Keluar to the item object reference
+        data.dateStr = dateStr;
 
         // Potong stok di inventori
         for (let i = 1; i < rowsInventori.length; i++) {
@@ -1321,13 +1355,12 @@ function saveStokKeluar(paramData) {
 
                 const currentStok = parseInt(rowsInventori[i][colIndex - 1]) || 0;
                 const resultStok = Math.max(0, currentStok - jumlahKeluar);
-                sheetInventori.getRange(i + 1, colIndex).setValue(resultStok);
                 rowsInventori[i][colIndex - 1] = resultStok;
 
                 // Update Total (Column F = 6)
                 const stokAPBD = parseInt(rowsInventori[i][3]) || 0;
                 const stokJKN = parseInt(rowsInventori[i][4]) || 0;
-                sheetInventori.getRange(i + 1, 6).setValue(stokAPBD + stokJKN);
+                rowsInventori[i][5] = stokAPBD + stokJKN;
 
                 // Kurangi juga dari Rincian Stok (Batch) jika batch dipilih
                 if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
@@ -1338,6 +1371,10 @@ function saveStokKeluar(paramData) {
             }
         }
     });
+
+    if (rowsInventori.length > 1) {
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
 
     // Otomatis Sinkronisasi ke Apotek jika tujuan adalah User Apotek
     syncStockToPharmacy(dataList);
@@ -1459,6 +1496,18 @@ function syncStockToJejaring(items) {
             const satuan = item.satuan || item.Satuan || '-';
             const idKeluar = item.idKeluar || item['ID Keluar'] || '';
 
+            // Gunakan tanggal persis dari Stok Keluar (bukan real-time)
+            let itemDateStr = item.dateStr || item.tanggal || item['Tanggal'] || '';
+            if (itemDateStr && itemDateStr.indexOf('-') !== -1) {
+                const parts = itemDateStr.split(' ')[0].split('-');
+                if (parts.length === 3) {
+                    itemDateStr = `${parts[2]}/${parts[1]}/${parts[0]}`;
+                }
+            }
+            if (!itemDateStr) {
+                itemDateStr = dateStr;
+            }
+
             let found = false;
             for (let i = 1; i < invRows.length; i++) {
                 const rowName = String(invRows[i][1] || '').trim().toUpperCase();
@@ -1484,7 +1533,7 @@ function syncStockToJejaring(items) {
                 sheetMasuk.appendRow([
                     idMasuk,
                     noSbbk,
-                    dateStr,
+                    itemDateStr,
                     'GUDANG FARMASI PUSKESMAS SEKAR',
                     group.namaDesa,
                     namaObat,
@@ -1785,6 +1834,8 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
                 noBatch: item.noBatch || '',
                 ed: item.ed || '',
                 satuan: item.satuan || '-',
+                dateStr: dateStr,
+                tanggal: dateStr,
                 idKeluar: item.idKeluar || '' // Map the ID Keluar for syncStockToJejaring
             }));
             syncStockToJejaring(stokKeluarData);
@@ -1990,12 +2041,23 @@ function getRiwayatOpname(namaDesa) {
     if (!sheetName) return [];
     const sheet = ss.getSheetByName(sheetName);
     if (!sheet) return [];
-    const data = sheet.getDataRange().getDisplayValues();
+    const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
     const headers = ['ID Opname', 'Tanggal', 'Nama Obat', 'Stok Sistem APBD', 'Stok Sistem JKN', 'Stok Nyata APBD', 'Stok Nyata JKN', 'Keterangan'];
+    const tz = Session.getScriptTimeZone();
     return data.slice(1).map(row => {
         let obj = {};
-        headers.forEach((h, i) => { obj[h] = row[i] || ''; });
+        headers.forEach((h, i) => {
+            let val = row[i];
+            if (val instanceof Date) {
+                val = Utilities.formatDate(val, tz, "dd/MM/yyyy");
+            } else if (val === null || val === undefined) {
+                val = '';
+            } else {
+                val = String(val);
+            }
+            obj[h] = val;
+        });
         return obj;
     });
 }
@@ -2006,12 +2068,23 @@ function getJejaringStokMasuk(namaDesa) {
     if (!sheetName) return [];
     const sheet = ss.getSheetByName(sheetName);
     if (!sheet) return [];
-    const data = sheet.getDataRange().getDisplayValues();
+    const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
     const headers = ['ID Masuk', 'No SBBK', 'Tanggal', 'Pengirim', 'Tujuan Jejaring', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'No. Batch', 'ED', 'Status', 'ID Keluar'];
+    const tz = Session.getScriptTimeZone();
     return data.slice(1).map(row => {
         let obj = {};
-        headers.forEach((h, i) => { obj[h] = row[i] || ''; });
+        headers.forEach((h, i) => {
+            let val = row[i];
+            if (val instanceof Date) {
+                val = Utilities.formatDate(val, tz, "dd/MM/yyyy");
+            } else if (val === null || val === undefined) {
+                val = '';
+            } else {
+                val = String(val);
+            }
+            obj[h] = val;
+        });
         return obj;
     });
 }
