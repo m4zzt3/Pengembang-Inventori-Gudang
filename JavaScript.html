@@ -75,6 +75,7 @@
             isDarkMode: false,
             isLoggedIn: false,
             isLoading: false,
+            loadingMessage: 'Memuat...',
             showLogin: false,
             currentPage: 'dashboard',
             sidebarOpen: false, // Ditambahkan untuk mobile
@@ -998,6 +999,9 @@
                         this.jejaringStokMasukList = Array.isArray(jejaringMasukRes) ? jejaringMasukRes : [];
                         this.jejaringOpnameList = Array.isArray(jejaringOpnameRes) ? jejaringOpnameRes : [];
 
+                        // Force reactivity update for cached getters
+                        this._dataUpdateToken++;
+
                         // Save jejaring cache for instant loading on next visit
                         try {
                             localStorage.setItem('GUDANG_JEJARING_CACHE', JSON.stringify({
@@ -1027,6 +1031,7 @@
                     });
                 }
                 this.isLoading = false;
+                this.loadingMessage = 'Memuat...';
             },
 
 
@@ -1186,10 +1191,12 @@
                         Swal.fire({ icon: 'success', title: 'Login Berhasil', text: `Selamat datang, ${res.nama || res.username}`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
                         if (this.loginData.role === 'jejaring') {
                             this.currentPage = 'jejaring-dashboard';
+                            this.loadingMessage = 'Memuat data obat, sabar dulu ya...';
                         } else {
                             this.currentPage = 'dashboard';
+                            this.loadingMessage = 'Memuat...';
                         }
-                        this.fetchData(true);
+                        await this.fetchData(true);
                     } else {
                         Swal.fire('Login Gagal', res.message, 'error');
                     }
@@ -1201,6 +1208,11 @@
 
             logout() {
                 this.isLoggedIn = false;
+                this.jejaringInventori = [];
+                this.jejaringStokMasukList = [];
+                this.jejaringOpnameList = [];
+                this._dataUpdateToken++; // Force reactivity update
+                
                 try {
                     localStorage.removeItem('GUDANG_TOKEN');
                     localStorage.removeItem('GUDANG_ROLE');
@@ -1208,6 +1220,7 @@
                     localStorage.removeItem('GUDANG_NAMA');
                     localStorage.removeItem('GUDANG_AKSES');
                     localStorage.removeItem('APOTEK_USER'); // Tambahkan pembersihan apotek session
+                    localStorage.removeItem('GUDANG_JEJARING_CACHE'); // Clear jejaring cache
                 } catch (e) {
                     console.warn('localStorage is blocked:', e);
                 }
@@ -3155,6 +3168,16 @@
             },
 
             async fetchAdminOpnameStatus(monthStr) {
+                if (!this.opnameStatusJejaringList || this.opnameStatusJejaringList.length === 0) {
+                    this.opnameStatusJejaringList = (this.jejaringList || []).map(j => ({
+                        kodeDesa: j.kodeDesa,
+                        namaDesa: j.namaDesa,
+                        terakhirOpname: '...',
+                        sudahOpnameBulanIni: false,
+                        opnameItemCount: 0
+                    }));
+                }
+                
                 this.isLoadingOpnameStatus = true;
                 const m = monthStr || this.filterBulanMonitoringOpname;
                 try {
