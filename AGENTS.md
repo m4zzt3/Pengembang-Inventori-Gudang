@@ -9,7 +9,7 @@
   - **Jejaring demo** (`demo-jejaring.html` → `dist/demo-jejaring.html`) — Self-contained Alpine.js prototype with its own `demoApp()` (does not use `appData()`).
 - Shared CSS: `Stylesheet.html`. Shared JS: `JavaScript.html` (Gudang only; Apotek has its own inline JS).
 - Runtime: `google.script.run` inside Apps Script, or `runApi()` via `fetchFromAppsScript()` on Vercel/localhost, which POSTs `{ action, args }` to the Web App URL.
-- `doGet()` in `Kode.js:4` serves `Index` or `Index Apotek` based on `?p=` parameter. `doPost()` in `Kode.js:2039` is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` (lines 2040-2089) are permitted.
+- `doGet()` in `Kode.js:4` serves `Index` or `Index Apotek` based on `?p=` parameter. `doPost()` in `Kode.js:2175` is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` (lines 2176-2225) are permitted.
 
 ## Commands
 
@@ -35,11 +35,13 @@ No test runner, linter, formatter, or typecheck. `npm run build` is the primary 
 PROD: `AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec`
 DEV:  `AKfycbzjzqAXG0M4LJ_Jpnh19eg0pzO5efCURXx5Z9vjhzLhrXJXLMj2sQUpGuxTGVIgBLzJBQ/exec`
 
-To switch, update `WEB_APP_URLS` (single-element array) in `JavaScript.html:19-21` and `webAppUrl` in `Index Apotek.html:50`, then rebuild. See `CONFIG_PRODUKSI.md` for the full guide including which git remote to push.
+To switch, update `WEB_APP_URLS` (single-element array) in `JavaScript.html:19-21` and `webAppUrl` in `Index Apotek.html:50`, then rebuild. See `CONFIG_PRODUKSI.md` for full guide.
+
+Two git remotes: `origin` → production (`m4zzt3/Gudang-Farmasi-Puskesmas-Sekar`), `dev` → development (`m4zzt3/Pengembang-Inventori-Gudang`). `push.bat` pushes `origin main`.
 
 ## Frontend–backend sync rules
 
-- Every `Kode.js` function called via `runApi('name')` must be in `ALLOWED_ACTIONS` inside `doPost()` (lines 2040-2089), or Vercel will reject it.
+- Every `Kode.js` function called via `runApi('name')` must be in `ALLOWED_ACTIONS` inside `doPost()` (lines 2176-2225), or Vercel will reject it.
 - Backend signature changes must also update the frontend caller and — for local preview — the inline fallback logic (scattered mock behavior, not a single mock object).
 - Sheet schema changes require coordinated updates: `setupDatabase()` headers, data parsing in `Kode.js`, and frontend state in `JavaScript.html`.
 
@@ -72,3 +74,4 @@ Sheet names are uppercased with spaces → underscores.
 - `Kode.js` mixes `var` and `let`; follow existing style in the file you edit.
 - Also update `JavaScript.html` when backend data shape changes — it uses inline fallback branches (not a centralized mock) when the API call silently fails.
 - Default user created by `setupDatabase()`: `admin`/`admin123` (role `admin`). Fallback login in `doLogin()`: `admin`/`admin123` when no users exist.
+- Local preview mock credentials: `admin/admin123`, `admin/supermen97`, `jejaring/jejaring123`.

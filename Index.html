@@ -118,7 +118,7 @@
                     :class="currentPage === 'public-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
                     <i class="fas fa-th-large w-5 text-center"></i>
-                    <span class="text-sm">Inventori dan Permintaan</span>
+                    <span class="text-sm">Katalog Gudang</span>
                 </a>
                 <a @click="currentPage = 'public-sbbk'; sidebarOpen = false"
                     :class="currentPage === 'public-sbbk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
@@ -600,13 +600,7 @@
                                                 x-text="obat['Satuan']"></span>
                                         </div>
                                     </div>
-                                    <button @click="addToCart(obat)"
-                                        class="btn-ripple w-full mt-3 flex items-center justify-center py-2.5 rounded-xl text-sm font-bold transition duration-200 shadow-sm"
-                                        :class="obat._totalStok > 0 ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white active:scale-95 transform-gpu cursor-pointer shadow-blue-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
-                                        :disabled="obat._totalStok <= 0">
-                                        <i class="fas fa-cart-plus mr-1.5"></i> <span
-                                            x-text="obat._totalStok > 0 ? 'Tambah ke Keranjang' : 'Stok Habis'"></span>
-                                    </button>
+
                                 </div>
                             </div>
                         </template>
@@ -4766,7 +4760,7 @@
     </div>
 
     <!-- Floating Cart Button -->
-    <button x-show="currentPage === 'public-inventori' || currentPage === 'jejaring-inventori'"
+    <button x-show="currentPage === 'jejaring-inventori'"
         @click="if (!isLoggedIn) { Swal.fire({ icon: 'warning', title: 'Wajib Login', text: 'Anda harus login terlebih dahulu untuk mengakses keranjang dan mengajukan permintaan obat!', confirmButtonText: '<i class=\'fas fa-sign-in-alt mr-2\'></i>Login Sekarang', confirmButtonColor: '#059669', showCancelButton: true, cancelButtonText: 'Batal' }).then((result) => { if (result.isConfirmed) { openLoginModal(); } }); } else { if(loginData.role==='jejaring') { publicCartUnitName=loginData.currentNama; } isCartModalOpen = true; }"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-50"
         x-transition:enter-end="opacity-100 scale-100"
@@ -4976,12 +4970,12 @@
             <span>Dashboard</span>
         </button>
 
-        <!-- Inventori & Permintaan Publik -->
+        <!-- Katalog Gudang Publik -->
         <button x-show="!isLoggedIn" @click="currentPage = 'public-inventori'; sidebarOpen = false"
             class="mobile-nav-item"
             :class="currentPage === 'public-inventori' ? 'mobile-nav-active' : (isDarkMode ? 'text-slate-400' : 'text-gray-400')">
             <i class="fas fa-capsules text-lg"></i>
-            <span>Inventori</span>
+            <span>Katalog</span>
         </button>
 
         <!-- SBBK Publik -->
