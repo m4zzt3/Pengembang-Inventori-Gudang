@@ -808,11 +808,14 @@ function clearDataCache() {
 
 // Fungsi helper: Kurangi stok dari Rincian Batch di Inventori Obat
 // Dipanggil setelah memotong stok APBD/JKN untuk memperbarui rincian per-batch
-function deductFromRincianStok(sheetInventori, rowIndex, noBatch, jumlahKeluar, sumberDana) {
+function deductFromRincianStok(sheetInventori, rowIndex, noBatch, jumlahKeluar, sumberDana, currentRawValue) {
     if (!noBatch || noBatch === '-' || noBatch === '') return;
 
-    const rincianCell = sheetInventori.getRange(rowIndex, 8); // Kolom H = Rincian Stok
-    let rawRincian = rincianCell.getValue();
+    let rawRincian = currentRawValue;
+    if (rawRincian === undefined) {
+        const rincianCell = sheetInventori.getRange(rowIndex, 8); // Kolom H = Rincian Stok
+        rawRincian = rincianCell.getValue();
+    }
     if (!rawRincian || String(rawRincian).trim() === '') return;
 
     let rincianArr = [];
@@ -826,13 +829,15 @@ function deductFromRincianStok(sheetInventori, rowIndex, noBatch, jumlahKeluar, 
 
     let sisa = parseInt(jumlahKeluar) || 0;
     let updated = false;
+    const targetBatch = String(noBatch).trim().toUpperCase();
+    const targetSumber = String(sumberDana || 'APBD').trim().toUpperCase();
 
-    // Kurangi dari batch yang sesuai (cocokkan No. Batch dan Sumber Dana)
+    // Kurangi dari batch yang sesuai (cocokkan No. Batch dan Sumber Dana secara case-insensitive)
     rincianArr = rincianArr.map(function (r) {
         if (sisa <= 0) return r; // Sudah selesai
-        const rBatch = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim();
-        const rSumber = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim();
-        if (rBatch === String(noBatch).trim() && rSumber === String(sumberDana).trim()) {
+        const rBatch = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim().toUpperCase();
+        const rSumber = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim().toUpperCase();
+        if (rBatch === targetBatch && rSumber === targetSumber) {
             const stokSaatIni = parseInt(r.jumlah) || 0;
             const dipotong = Math.min(sisa, stokSaatIni);
             sisa -= dipotong;
@@ -849,15 +854,20 @@ function deductFromRincianStok(sheetInventori, rowIndex, noBatch, jumlahKeluar, 
         return (parseInt(r.jumlah) || 0) > 0;
     });
 
-    rincianCell.setValue(JSON.stringify(rincianArr));
+    const newJson = JSON.stringify(rincianArr);
+    sheetInventori.getRange(rowIndex, 8).setValue(newJson);
+    return newJson;
 }
 
 // Fungsi helper: Tambah stok ke Rincian Batch di Inventori Obat saat stok masuk
-function addToRincianStok(sheetInventori, rowIndex, noBatch, ed, jumlahMasuk, sumberDana) {
+function addToRincianStok(sheetInventori, rowIndex, noBatch, ed, jumlahMasuk, sumberDana, currentRawValue) {
     if (!noBatch || noBatch === '-' || noBatch === '') return;
 
-    const rincianCell = sheetInventori.getRange(rowIndex, 8); // Kolom H = Rincian Stok
-    let rawRincian = rincianCell.getValue();
+    let rawRincian = currentRawValue;
+    if (rawRincian === undefined) {
+        const rincianCell = sheetInventori.getRange(rowIndex, 8); // Kolom H = Rincian Stok
+        rawRincian = rincianCell.getValue();
+    }
 
     let rincianArr = [];
     if (rawRincian && String(rawRincian).trim() !== '') {
@@ -871,14 +881,16 @@ function addToRincianStok(sheetInventori, rowIndex, noBatch, ed, jumlahMasuk, su
 
     const jumlah = parseInt(jumlahMasuk) || 0;
     const batchStr = String(noBatch).trim();
+    const batchUpper = batchStr.toUpperCase();
     const sumberStr = String(sumberDana || 'APBD').trim();
+    const sumberUpper = sumberStr.toUpperCase();
     const edStr = String(ed || '').trim();
 
-    // Cek apakah batch + sumber sudah ada
+    // Cek apakah batch + sumber sudah ada (case-insensitive)
     const existing = rincianArr.find(function (r) {
-        const rBatch = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim();
-        const rSumber = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim();
-        return rBatch === batchStr && rSumber === sumberStr;
+        const rBatch = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim().toUpperCase();
+        const rSumber = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim().toUpperCase();
+        return rBatch === batchUpper && rSumber === sumberUpper;
     });
 
     if (existing) {
@@ -896,7 +908,9 @@ function addToRincianStok(sheetInventori, rowIndex, noBatch, ed, jumlahMasuk, su
         });
     }
 
-    rincianCell.setValue(JSON.stringify(rincianArr));
+    const newJson = JSON.stringify(rincianArr);
+    sheetInventori.getRange(rowIndex, 8).setValue(newJson);
+    return newJson;
 }
 
 function getObatList() {
@@ -1026,7 +1040,10 @@ function saveStokMasuk(paramData) {
 
                 // Tambahkan juga ke Rincian Stok (Batch) jika batch diisi
                 if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
-                    addToRincianStok(sheetInventori, i + 1, data.noBatch, data.ed || '', data.jumlah, data.sumberDana);
+                    const newRincian = addToRincianStok(sheetInventori, i + 1, data.noBatch, data.ed || '', data.jumlah, data.sumberDana, rowsInventori[i][7]);
+                    if (newRincian !== undefined) {
+                        rowsInventori[i][7] = newRincian;
+                    }
                 }
 
                 break;
@@ -1144,7 +1161,10 @@ function deleteStokMasuk(id) {
                     // Kembalikan juga pengurangan di Rincian Stok (Batch) jika ada batch
                     const noBatchRow = String(rowsMasuk[i][8] || '').trim();
                     if (noBatchRow && noBatchRow !== '-') {
-                        deductFromRincianStok(sheetInventori, j + 1, noBatchRow, jumlahBatal, sumberDana);
+                        const newRincian = deductFromRincianStok(sheetInventori, j + 1, noBatchRow, jumlahBatal, sumberDana, rowsInventori[j][7]);
+                        if (newRincian !== undefined) {
+                            rowsInventori[j][7] = newRincian;
+                        }
                     }
 
                     break;
@@ -1304,7 +1324,10 @@ function deleteStokKeluar(id) {
                     const noBatchRow = String(rowsKeluar[i][6] || '').trim();
                     const edRow = String(rowsKeluar[i][7] || '').trim();
                     if (noBatchRow && noBatchRow !== '-') {
-                        addToRincianStok(sheetInventori, j + 1, noBatchRow, edRow, jumlahBatal, sumberDana);
+                        const newRincian = addToRincianStok(sheetInventori, j + 1, noBatchRow, edRow, jumlahBatal, sumberDana, rowsInventori[j][7]);
+                        if (newRincian !== undefined) {
+                            rowsInventori[j][7] = newRincian;
+                        }
                     }
                     break;
                 }
@@ -1364,7 +1387,10 @@ function saveStokKeluar(paramData) {
 
                 // Kurangi juga dari Rincian Stok (Batch) jika batch dipilih
                 if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
-                    deductFromRincianStok(sheetInventori, i + 1, data.noBatch, jumlahKeluar, data.sumberDana);
+                    const newRincian = deductFromRincianStok(sheetInventori, i + 1, data.noBatch, jumlahKeluar, data.sumberDana, rowsInventori[i][7]);
+                    if (newRincian !== undefined) {
+                        rowsInventori[i][7] = newRincian;
+                    }
                 }
 
                 break;
@@ -1714,7 +1740,10 @@ function updateStokKeluar(payloadObj) {
                 const noBatchOld = String(oldItem.noBatch || '').trim();
                 const edOld = String(oldItem.ed || '').trim();
                 if (noBatchOld && noBatchOld !== '-') {
-                    addToRincianStok(sheetInventori, i + 1, noBatchOld, edOld, jumlahRefund, oldItem.sumberDana);
+                    const newRincian = addToRincianStok(sheetInventori, i + 1, noBatchOld, edOld, jumlahRefund, oldItem.sumberDana, rowsInventori[i][7]);
+                    if (newRincian !== undefined) {
+                        rowsInventori[i][7] = newRincian;
+                    }
                 }
                 break;
             }
@@ -1808,7 +1837,10 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
 
                     // Kurangi juga dari Rincian Stok (Batch) jika batch dipilih
                     if (item.noBatch && item.noBatch !== '-' && item.noBatch !== '') {
-                        deductFromRincianStok(sheetInventori, i + 1, item.noBatch, jumlahDiberikan, item.sumberDana);
+                        const newRincian = deductFromRincianStok(sheetInventori, i + 1, item.noBatch, jumlahDiberikan, item.sumberDana, invRows[i][7]);
+                        if (newRincian !== undefined) {
+                            invRows[i][7] = newRincian;
+                        }
                     }
 
                     break;

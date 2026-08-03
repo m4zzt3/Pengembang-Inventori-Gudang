@@ -3427,21 +3427,11 @@
                 // Salin item permintaan dan beri initial state untuk 'pemberian' dan 'sumberDana'
                 this.modalValidasi.items = JSON.parse(JSON.stringify(reqData['Detail Obat (JSON)']));
                 this.modalValidasi.items.forEach(item => {
-                    const batches = this.getBatchesForObat(item.namaObat);
-                    item._batches = batches; // Precompute and attach the batches list!
+                    const batches = this.getBatchesForObat(item.namaObat, false); // hanya batch dengan stok > 0
+                    item._batches = batches;
 
-                    const activeBatches = batches.filter(b => b.jumlah > 0);
-                    const targetBatch = activeBatches.length > 0 ? activeBatches[0] : (batches.length > 0 ? batches[0] : null);
-
-                    if (targetBatch) {
-                        item.noBatch = targetBatch.batch;
-                        item.ed = this.formatDateForInput(targetBatch.ed);
-                        item.sumberDana = targetBatch.sumber;
-                    } else {
-                        item.noBatch = '-';
-                        item.ed = '';
-                        item.sumberDana = 'APBD'; // fallback
-                    }
+                    // Auto-select rekomendasi ED terdekat (FEFO)
+                    this.selectNearestBatch(item);
 
                     const stokReal = this.getStokSaatIni(item.idObat, item.sumberDana);
                     item.pemberian = item.jumlah > stokReal ? stokReal : item.jumlah;
@@ -3487,18 +3477,69 @@
 
             formatDateForInput(dateStr) {
                 if (!dateStr || dateStr === '-') return '';
-                if (dateStr.includes('-')) return dateStr; // Already YYYY-MM-DD
-                const parts = dateStr.split('/');
-                if (parts.length === 3) {
-                    return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                const str = String(dateStr).trim();
+                if (!str) return '';
+
+                // If already YYYY-MM-DD
+                if (str.includes('-')) {
+                    const parts = str.split('T')[0].split('-');
+                    if (parts.length === 3 && parts[0].length === 4) {
+                        const yyyy = parts[0];
+                        const mm = parts[1].padStart(2, '0');
+                        const dd = parts[2].padStart(2, '0');
+                        return `${yyyy}-${mm}-${dd}`;
+                    }
                 }
-                return '';
+
+                // If slash formatted: DD/MM/YYYY or MM/DD/YYYY or YYYY/MM/DD
+                if (str.includes('/')) {
+                    const parts = str.split(' ')[0].split('/');
+                    if (parts.length === 3) {
+                        let p0 = parseInt(parts[0], 10);
+                        let p1 = parseInt(parts[1], 10);
+                        let p2 = parseInt(parts[2], 10);
+                        if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
+                            if (p0 > 1000) {
+                                return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
+                            }
+                            const yyyy = p2 < 100 ? (2000 + p2) : p2;
+                            let dd, mm;
+                            if (p0 > 12) {
+                                dd = p0; mm = p1;
+                            } else if (p1 > 12) {
+                                mm = p0; dd = p1;
+                            } else {
+                                dd = p0; mm = p1;
+                            }
+                            return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                        }
+                    }
+                }
+
+                try {
+                    const d = new Date(str);
+                    if (!isNaN(d.getTime())) {
+                        const yyyy = d.getFullYear();
+                        const mm = String(d.getMonth() + 1).padStart(2, '0');
+                        const dd = String(d.getDate()).padStart(2, '0');
+                        return `${yyyy}-${mm}-${dd}`;
+                    }
+                } catch (e) {}
+
+                return str;
             },
 
-            getBatchesForObat(namaObat) {
+            getBatchesForObat(namaObat, includeZeroStock = false) {
                 if (!namaObat) return [];
                 const normalized = String(namaObat).trim().toUpperCase();
                 let batches = [];
+
+                const isSameBatch = (x, bUpper, edNorm, sUpper) => {
+                    const xBUpper = String(x.batch || '').trim().toUpperCase();
+                    const xSUpper = String(x.sumber || 'APBD').trim().toUpperCase();
+                    const xEdNorm = this.formatDateForInput(x.ed);
+                    return xBUpper === bUpper && xSUpper === sUpper && (xEdNorm === edNorm || String(x.ed).trim() === edNorm);
+                };
 
                 // 1. Dari Rincian Stok Manual di Master (Inventori Obat)
                 const ob = this.inventoriObat.find(o => {
@@ -3515,18 +3556,18 @@
                             }
                             if (Array.isArray(rawRincian)) {
                                 rawRincian.forEach(r => {
-                                    // Cari key batch & ed (case-insensitive)
                                     let b = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim();
                                     let e = String(r.ed || r.ED || r.expired || r.expiredDate || '').trim();
                                     let s = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim().toUpperCase();
                                     let j = parseInt(r.jumlah || r.Jumlah || r.stok || 0) || 0;
-                                    if (b && e) {
-                                        // Duplication check within Rincian Stok itself (case-insensitive and trimmed)
-                                        const exist = batches.find(x => x.batch.trim().toUpperCase() === b.toUpperCase() && x.ed.trim() === e && x.sumber === s);
+                                    if (b && e && (includeZeroStock || j > 0)) {
+                                        const bUpper = b.toUpperCase();
+                                        const edNorm = this.formatDateForInput(e) || e;
+                                        const exist = batches.find(x => isSameBatch(x, bUpper, edNorm, s));
                                         if (exist) {
                                             exist.jumlah += j;
                                         } else {
-                                            batches.push({ batch: b, ed: e, sumber: s, jumlah: j });
+                                            batches.push({ batch: b, ed: edNorm, sumber: s, jumlah: j });
                                         }
                                     }
                                 });
@@ -3537,23 +3578,26 @@
                     }
                 }
 
-                // 2. Dari Riwayat Stok Masuk (Hanya jika tersedia)
-                if (this.stokMasukList && Array.isArray(this.stokMasukList)) {
+                // 2. Dari Riwayat Stok Masuk (Hanya jika includeZeroStock = true)
+                if (includeZeroStock && this.stokMasukList && Array.isArray(this.stokMasukList)) {
                     this.stokMasukList.forEach(m => {
                         const mNama = String(m['Nama Obat'] || m['namaObat'] || '').trim().toUpperCase();
                         if (mNama === normalized && m['ED'] && m['ED'] !== '-') {
                             const b = String(m['No. Batch'] || m['batch'] || '').trim();
                             const e = String(m['ED'] || m['ed'] || '').trim();
                             const s = String(m['Sumber Dana'] || m['sumberDana'] || 'APBD').trim().toUpperCase();
-                            // Cek duplikasi (case-insensitive batch name and match ED and Sumber)
-                            const exist = batches.find(x => x.batch.trim().toUpperCase() === b.toUpperCase() && x.ed.trim() === e && x.sumber === s);
-                            if (!exist) {
-                                batches.push({
-                                    batch: b,
-                                    ed: e,
-                                    sumber: s,
-                                    jumlah: 0
-                                });
+                            if (b) {
+                                const bUpper = b.toUpperCase();
+                                const edNorm = this.formatDateForInput(e) || e;
+                                const exist = batches.find(x => isSameBatch(x, bUpper, edNorm, s));
+                                if (!exist) {
+                                    batches.push({
+                                        batch: b,
+                                        ed: edNorm,
+                                        sumber: s,
+                                        jumlah: 0
+                                    });
+                                }
                             }
                         }
                     });
@@ -3571,29 +3615,32 @@
 
             getBatchStock(namaObat, noBatch, sumberDana, cachedBatches) {
                 if (!namaObat || !noBatch) return null;
-                const batches = cachedBatches || this.getBatchesForObat(namaObat);
-                const b = batches.find(x => x.batch === noBatch && x.sumber === (sumberDana || 'APBD'));
+                const batches = cachedBatches || this.getBatchesForObat(namaObat, false);
+                const targetBatch = String(noBatch).trim().toUpperCase();
+                const targetSumber = String(sumberDana || 'APBD').trim().toUpperCase();
+                const b = batches.find(x => String(x.batch).trim().toUpperCase() === targetBatch && String(x.sumber).trim().toUpperCase() === targetSumber);
                 return b ? (b.jumlah !== undefined ? b.jumlah : 0) : 0;
             },
 
             selectNearestBatch(item, source) {
-                const batches = item._batches || this.getBatchesForObat(item.namaObat || item.tempNamaObat);
+                const batches = item._batches || this.getBatchesForObat(item.namaObat || item.tempNamaObat, false);
 
                 let targetBatch = null;
                 if (source) {
-                    // Source-specific mode: filter by source and find closest with stock > 0, fallback to any of that source
-                    const filtered = batches.filter(b => b.sumber === source);
-                    const activeFiltered = filtered.filter(b => b.jumlah > 0);
-                    targetBatch = activeFiltered.length > 0 ? activeFiltered[0] : (filtered.length > 0 ? filtered[0] : null);
+                    // Filter by source and find closest with stock > 0
+                    const filtered = batches.filter(b => b.sumber === source && b.jumlah > 0);
+                    const nonExpired = filtered.filter(b => !this.isExpired(b.ed));
+                    targetBatch = nonExpired.length > 0 ? nonExpired[0] : (filtered.length > 0 ? filtered[0] : null);
                     item.sumberDana = source;
                 } else {
-                    // Overall closest mode: find closest across all sources with stock > 0, fallback to any batch
+                    // Overall closest mode: find closest across all sources with stock > 0
                     const activeBatches = batches.filter(b => b.jumlah > 0);
-                    targetBatch = activeBatches.length > 0 ? activeBatches[0] : (batches.length > 0 ? batches[0] : null);
+                    const nonExpired = activeBatches.filter(b => !this.isExpired(b.ed));
+                    targetBatch = nonExpired.length > 0 ? nonExpired[0] : (activeBatches.length > 0 ? activeBatches[0] : null);
                     if (targetBatch) {
                         item.sumberDana = targetBatch.sumber;
                     } else {
-                        item.sumberDana = 'APBD'; // default fallback
+                        item.sumberDana = 'APBD';
                     }
                 }
 
@@ -3601,14 +3648,8 @@
                     item.noBatch = targetBatch.batch;
                     item.ed = this.formatDateForInput(targetBatch.ed);
                 } else {
-                    // Jika tidak ada batch, set ke '-' jika benar-benar tidak ada batch sama sekali
-                    if (batches.length === 0) {
-                        item.noBatch = '-';
-                        item.ed = '';
-                    } else {
-                        item.noBatch = '';
-                        item.ed = '';
-                    }
+                    item.noBatch = '-';
+                    item.ed = '';
                 }
             },
 
