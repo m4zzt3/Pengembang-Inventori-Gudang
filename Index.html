@@ -200,6 +200,14 @@
                     <i class="fas fa-chart-line text-center w-5"></i>
                     <span class="text-sm">Laporan Analisa Stok</span>
                 </a>
+                <a x-show="loginData.role === 'admin'"
+                    @click="currentPage = 'admin-laporan-penerimaan'; sidebarOpen = false"
+                    :class="currentPage === 'admin-laporan-penerimaan' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-file-invoice-dollar w-5 text-center"
+                        :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
+                    <span class="text-sm">Laporan Penerimaan Obat</span>
+                </a>
                 <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-menus'; sidebarOpen = false"
                     :class="currentPage === 'admin-menus' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
@@ -271,36 +279,6 @@
                 </template>
             </div>
         </div>
-
-        <div class="p-4 pt-4 pb-8 md:pb-4 border-t shrink-0"
-            :class="isDarkMode ? 'border-slate-700' : 'border-gray-100/80'">
-            
-            <!-- User Profile Info & Logout -->
-            <div x-show="isLoggedIn" class="flex items-center justify-between px-1">
-                <div class="flex items-center space-x-3 min-w-0 pr-2">
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 dark:from-blue-900/60 dark:to-blue-800/60 border border-blue-200 dark:border-blue-700/50 flex items-center justify-center text-blue-700 dark:text-blue-300 font-bold shadow-sm shrink-0">
-                        <span x-text="loginData.currentNama ? loginData.currentNama.charAt(0).toUpperCase() : (loginData.currentUsername ? loginData.currentUsername.charAt(0).toUpperCase() : 'U')"></span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm font-extrabold text-gray-800 dark:text-slate-100 truncate tracking-tight" x-text="loginData.currentNama || loginData.currentUsername || 'Pengguna'"></p>
-                        <p class="text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate uppercase tracking-wider bg-blue-50 dark:bg-blue-900/30 inline-block px-1.5 py-0.5 rounded-md mt-0.5" x-text="loginData.role"></p>
-                    </div>
-                </div>
-                
-                <button @click="logout()" title="Keluar"
-                    class="btn-ripple shrink-0 w-10 h-10 rounded-xl flex items-center justify-center transition border shadow-sm"
-                    :class="isDarkMode ? 'bg-red-900/30 text-red-400 border-red-800/50 hover:bg-red-900/50' : 'bg-red-50 text-red-600 border-red-100/50 hover:bg-red-100'">
-                    <i class="fas fa-sign-out-alt"></i>
-                </button>
-            </div>
-
-            <button x-show="!isLoggedIn" @click="showLogin = true; sidebarOpen = false"
-                class="btn-ripple w-full flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl transition font-semibold border shadow-sm"
-                :class="isDarkMode ? 'bg-blue-900/30 text-blue-400 border-blue-800/50 hover:bg-blue-900/50' : 'bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-600 border-blue-100/50 hover:from-blue-100 hover:to-indigo-100'">
-                <i class="fas fa-sign-in-alt"></i>
-                <span>Login</span>
-            </button>
-        </div>
     </aside>
 
     <!-- Main Content -->
@@ -318,18 +296,10 @@
                 <h2 class="text-lg sm:text-xl font-extrabold truncate tracking-tight"
                     :class="isDarkMode ? 'text-white' : 'text-gray-800'" x-text="getPageTitle()"></h2>
             </div>
-            <div class="flex items-center space-x-3 shrink-0">
-                <!-- Toggle Dark Mode -->
-                <button @click="toggleDarkMode()"
-                    class="p-2.5 w-10 h-10 rounded-xl transition active:scale-90 transform-gpu flex items-center justify-center"
-                    :class="isDarkMode ? 'text-yellow-400 bg-slate-700 hover:bg-slate-600' : 'text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100'">
-                    <i class="fas text-lg transition-transform duration-200"
-                        :class="isDarkMode ? 'fa-sun rotate-180' : 'fa-moon'"></i>
-                </button>
-
+            <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
                 <div x-show="isLoading" x-transition
-                    class="flex items-center text-sm text-blue-600 bg-blue-50 px-4 py-2 rounded-full border border-blue-100 shadow-sm">
-                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-blue-600" xmlns="http://www.w3.org/2000/svg"
+                    class="flex items-center text-xs sm:text-sm text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full border border-blue-100 dark:border-blue-800 shadow-sm">
+                    <svg class="animate-spin -ml-1 mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600 dark:text-blue-400" xmlns="http://www.w3.org/2000/svg"
                         fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
                         </circle>
@@ -337,7 +307,55 @@
                             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
                         </path>
                     </svg>
-                    <span class="font-medium" x-text="loadingMessage || 'Memuat...'"></span>
+                    <span class="font-medium dark:text-blue-300" x-text="loadingMessage || 'Memuat...'"></span>
+                </div>
+
+                <!-- Toggle Dark Mode -->
+                <button @click="toggleDarkMode()"
+                    class="p-2.5 w-10 h-10 rounded-xl transition active:scale-90 transform-gpu flex items-center justify-center shrink-0"
+                    :class="isDarkMode ? 'text-yellow-400 bg-slate-700 hover:bg-slate-600' : 'text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100'"
+                    title="Ubah Tema Mode">
+                    <i class="fas text-lg transition-transform duration-200"
+                        :class="isDarkMode ? 'fa-sun rotate-180' : 'fa-moon'"></i>
+                </button>
+
+                <!-- Tombol Login Header (saat Belum Login) -->
+                <button x-show="!isLoggedIn" @click="showLogin = true"
+                    class="btn-ripple flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-bold transition border shadow-sm active:scale-95 transform-gpu shrink-0"
+                    :class="isDarkMode ? 'bg-blue-900/40 text-blue-300 border-blue-800/60 hover:bg-blue-900/60' : 'bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-600 border-blue-100 hover:from-blue-100 hover:to-indigo-100'">
+                    <i class="fas fa-sign-in-alt text-sm"></i>
+                    <span>Login</span>
+                </button>
+
+                <!-- Widget Profil Header / Avatar User (saat Sudah Login) -->
+                <div x-show="isLoggedIn" class="relative shrink-0" x-data="{ profileMenuOpen: false }">
+                    <button @click="profileMenuOpen = !profileMenuOpen" @click.away="profileMenuOpen = false"
+                        class="flex items-center space-x-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl border transition active:scale-95 transform-gpu shadow-sm"
+                        :class="isDarkMode ? 'bg-slate-700/80 border-slate-600 text-slate-100 hover:bg-slate-700' : 'bg-gray-50 border-gray-200/80 text-gray-800 hover:bg-gray-100'">
+                        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm shrink-0">
+                            <span x-text="loginData.currentNama ? loginData.currentNama.charAt(0).toUpperCase() : (loginData.currentUsername ? loginData.currentUsername.charAt(0).toUpperCase() : 'U')"></span>
+                        </div>
+                        <span class="text-xs font-bold max-w-[80px] sm:max-w-[120px] truncate hidden sm:inline" x-text="loginData.currentNama || loginData.currentUsername"></span>
+                        <i class="fas fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200" :class="profileMenuOpen ? 'rotate-180' : ''"></i>
+                    </button>
+                    
+                    <!-- Dropdown Menu Profil Ringkas -->
+                    <div x-show="profileMenuOpen" x-transition:enter="transition ease-out duration-150"
+                        x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                        x-transition:leave="transition ease-in duration-100"
+                        x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+                        class="absolute right-0 mt-2 w-48 rounded-2xl shadow-xl py-2 z-50 border"
+                        :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-gray-100 text-gray-700'"
+                        style="display: none;">
+                        <div class="px-4 py-2 border-b" :class="isDarkMode ? 'border-slate-700' : 'border-gray-100'">
+                            <p class="text-xs font-extrabold text-gray-800 dark:text-slate-100 truncate" x-text="loginData.currentNama || loginData.currentUsername"></p>
+                            <p class="text-[10px] text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mt-0.5" x-text="loginData.role"></p>
+                        </div>
+                        <button @click="logout(); profileMenuOpen = false" class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center space-x-2 transition">
+                            <i class="fas fa-sign-out-alt"></i>
+                            <span>Keluar (Logout)</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </header>
@@ -3084,6 +3102,225 @@
                 </div>
             </div>
 
+            <!-- Admin: Laporan Penerimaan / Stok Masuk (APBD & JKN) -->
+            <div x-show="currentPage === 'admin-laporan-penerimaan'" x-cloak
+                class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
+                <div class="max-w-7xl mx-auto space-y-4">
+                    
+                    <!-- Header Control Card -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-150 dark:border-slate-700/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full md:w-auto">
+                            <!-- Tabs APBD / JKN / SEMUA -->
+                            <div class="flex items-center p-1 bg-slate-100 dark:bg-slate-700/60 rounded-xl w-full sm:w-auto shrink-0 border border-slate-200/60 dark:border-slate-600/50">
+                                <button @click="activeTabPenerimaan = 'APBD'"
+                                    :class="activeTabPenerimaan === 'APBD' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                                    class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-all duration-200 flex items-center justify-center space-x-1.5">
+                                    <i class="fas fa-coins text-xs"></i>
+                                    <span>Penerimaan APBD</span>
+                                </button>
+                                <button @click="activeTabPenerimaan = 'JKN'"
+                                    :class="activeTabPenerimaan === 'JKN' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                                    class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-all duration-200 flex items-center justify-center space-x-1.5">
+                                    <i class="fas fa-hand-holding-medical text-xs"></i>
+                                    <span>Penerimaan JKN</span>
+                                </button>
+                                <button @click="activeTabPenerimaan = 'SEMUA'"
+                                    :class="activeTabPenerimaan === 'SEMUA' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                                    class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-all duration-200 flex items-center justify-center space-x-1.5">
+                                    <i class="fas fa-layer-group text-xs"></i>
+                                    <span>Semua</span>
+                                </button>
+                            </div>
+
+                            <!-- Filter Periode Bulan (Awal s/d Akhir) -->
+                            <div class="flex items-center space-x-1.5 bg-slate-50 dark:bg-slate-700/60 p-1 rounded-xl border border-slate-200/60 dark:border-slate-600/50 w-full sm:w-auto shrink-0">
+                                <div class="flex items-center space-x-1 px-1 text-slate-500 dark:text-slate-400 text-xs font-semibold">
+                                    <i class="fas fa-calendar-alt text-xs"></i>
+                                    <span class="hidden sm:inline">Periode:</span>
+                                </div>
+                                <input type="month" x-model="filterBulanAwalPenerimaan" title="Bulan Awal"
+                                    class="border-gray-300 dark:border-slate-600 rounded-lg text-xs border focus:ring-2 focus:ring-blue-500 px-2 py-1.5 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-700 shadow-sm outline-none transition">
+                                <span class="text-xs font-bold text-gray-400">s/d</span>
+                                <input type="month" x-model="filterBulanAkhirPenerimaan" title="Bulan Akhir"
+                                    class="border-gray-300 dark:border-slate-600 rounded-lg text-xs border focus:ring-2 focus:ring-blue-500 px-2 py-1.5 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-700 shadow-sm outline-none transition">
+                                <button x-show="filterBulanAwalPenerimaan || filterBulanAkhirPenerimaan"
+                                    @click="filterBulanAwalPenerimaan = ''; filterBulanAkhirPenerimaan = ''"
+                                    class="p-1 text-gray-400 hover:text-red-500 transition" title="Reset Periode">
+                                    <i class="fas fa-times text-xs"></i>
+                                </button>
+                            </div>
+
+                            <!-- Search Input -->
+                            <div class="relative flex items-center w-full sm:w-64">
+                                <input type="text" x-model.debounce.300ms="searchLaporanPenerimaan" placeholder="Cari obat, batch, penyedia..."
+                                    class="border-gray-300 dark:border-slate-600 rounded-xl text-xs border focus:ring-2 focus:ring-blue-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-700 shadow-sm hover:border-blue-400 outline-none w-full transition">
+                                <button x-show="searchLaporanPenerimaan" @click="searchLaporanPenerimaan = ''"
+                                    class="absolute right-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 focus:outline-none leading-none">
+                                    <i class="fas fa-times text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons: Print & Excel -->
+                        <div class="flex items-center space-x-2 w-full md:w-auto justify-end shrink-0">
+                            <button @click="exportLaporanPenerimaanExcel()"
+                                class="btn-ripple px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-sm active:scale-95">
+                                <i class="fas fa-file-excel text-sm"></i>
+                                <span>Export Excel</span>
+                            </button>
+                            <button @click="printLaporanPenerimaan()"
+                                class="btn-ripple px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-md shadow-blue-500/20 active:scale-95">
+                                <i class="fas fa-print text-sm"></i>
+                                <span>Cetak Laporan</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Summary KPI Stat Cards -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+                        <!-- Total Nominal (Rp) -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-gray-150 dark:border-slate-700/80 flex items-center justify-between">
+                            <div>
+                                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Total Nominal Rp</p>
+                                <h4 class="text-base sm:text-lg font-black text-gray-800 dark:text-white mt-1"
+                                    x-text="'Rp ' + (statsLaporanPenerimaan.totalNominal || 0).toLocaleString('id-ID')"></h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg font-bold shrink-0">
+                                <i class="fas fa-wallet"></i>
+                            </div>
+                        </div>
+
+                        <!-- Total Volume (Pcs) -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-gray-150 dark:border-slate-700/80 flex items-center justify-between">
+                            <div>
+                                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Total Unit Masuk</p>
+                                <h4 class="text-base sm:text-lg font-black text-gray-800 dark:text-white mt-1"
+                                    x-text="(statsLaporanPenerimaan.totalJumlah || 0).toLocaleString('id-ID') + ' Pcs'"></h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg font-bold shrink-0">
+                                <i class="fas fa-boxes"></i>
+                            </div>
+                        </div>
+
+                        <!-- Total Item Transaksi -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-gray-150 dark:border-slate-700/80 flex items-center justify-between">
+                            <div>
+                                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Jumlah Transaksi</p>
+                                <h4 class="text-base sm:text-lg font-black text-gray-800 dark:text-white mt-1"
+                                    x-text="(statsLaporanPenerimaan.totalItem || 0) + ' Baris'"></h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center text-lg font-bold shrink-0">
+                                <i class="fas fa-list-ol"></i>
+                            </div>
+                        </div>
+
+                        <!-- Total Jenis Obat Unik -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-gray-150 dark:border-slate-700/80 flex items-center justify-between">
+                            <div>
+                                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Jenis Obat Unik</p>
+                                <h4 class="text-base sm:text-lg font-black text-gray-800 dark:text-white mt-1"
+                                    x-text="(statsLaporanPenerimaan.totalObatUnik || 0) + ' Macam'"></h4>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg font-bold shrink-0">
+                                <i class="fas fa-pills"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Data Table Container -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-150 dark:border-slate-700/80 overflow-hidden">
+                        <div class="hidden md:block overflow-x-auto">
+                            <table class="w-full text-left text-sm text-gray-600 dark:text-slate-300">
+                                <thead class="bg-slate-100 dark:bg-slate-700/80 text-gray-700 dark:text-slate-200 uppercase text-[11px] font-extrabold tracking-wider border-b border-gray-200 dark:border-slate-600">
+                                    <tr>
+                                        <th class="px-4 py-3.5 text-center w-12">No</th>
+                                        <th class="px-4 py-3.5">Nama Obat</th>
+                                        <th class="px-4 py-3.5 text-center">Masuk</th>
+                                        <th class="px-4 py-3.5 text-right">Harga (Rp)</th>
+                                        <th class="px-4 py-3.5 text-right">Total (Rp)</th>
+                                        <th class="px-4 py-3.5 text-center">No. Batch</th>
+                                        <th class="px-4 py-3.5 text-center">ED</th>
+                                        <th class="px-4 py-3.5 text-center">Tanggal Masuk</th>
+                                        <th class="px-4 py-3.5">Penyedia / Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100 dark:divide-slate-700/60">
+                                    <template x-for="item in filteredLaporanPenerimaan" :key="item.id + '_' + item.no">
+                                        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-700/40 transition">
+                                            <td class="px-4 py-3 text-center font-bold text-gray-400 dark:text-slate-500 text-xs" x-text="item.no"></td>
+                                            <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-100" x-text="item.namaObat"></td>
+                                            <td class="px-4 py-3 text-center font-black text-blue-600 dark:text-blue-400" x-text="item.jumlah.toLocaleString('id-ID')"></td>
+                                            <td class="px-4 py-3 text-right font-medium text-gray-600 dark:text-slate-300" x-text="'Rp ' + item.harga.toLocaleString('id-ID')"></td>
+                                            <td class="px-4 py-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400" x-text="'Rp ' + item.total.toLocaleString('id-ID')"></td>
+                                            <td class="px-4 py-3 text-center font-mono text-xs font-semibold text-gray-700 dark:text-slate-300" x-text="item.noBatch"></td>
+                                            <td class="px-4 py-3 text-center text-xs font-medium text-amber-600 dark:text-amber-400" x-text="item.ed"></td>
+                                            <td class="px-4 py-3 text-center text-xs text-gray-500 dark:text-slate-400" x-text="item.tanggal"></td>
+                                            <td class="px-4 py-3 text-xs text-gray-600 dark:text-slate-300 font-medium" x-text="item.penyedia"></td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="filteredLaporanPenerimaan.length === 0">
+                                        <td colspan="9" class="px-4 py-12 text-center text-gray-400 dark:text-slate-500">
+                                            <i class="fas fa-inbox text-3xl mb-2 block"></i>
+                                            Belum ada data penerimaan obat untuk filter ini.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tfoot x-show="filteredLaporanPenerimaan.length > 0" class="bg-slate-50 dark:bg-slate-700/80 font-bold border-t border-gray-200 dark:border-slate-600">
+                                    <tr>
+                                        <td colspan="2" class="px-4 py-3 text-right uppercase text-xs text-gray-500 dark:text-slate-400">Total Keseluruhan:</td>
+                                        <td class="px-4 py-3 text-center text-blue-600 dark:text-blue-400 font-black" x-text="statsLaporanPenerimaan.totalJumlah.toLocaleString('id-ID')"></td>
+                                        <td class="px-4 py-3"></td>
+                                        <td class="px-4 py-3 text-right text-emerald-600 dark:text-emerald-400 font-black" x-text="'Rp ' + statsLaporanPenerimaan.totalNominal.toLocaleString('id-ID')"></td>
+                                        <td colspan="4" class="px-4 py-3"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <!-- Mobile Card Layout -->
+                        <div class="block md:hidden p-4 space-y-3 bg-gray-50/50 dark:bg-slate-900/30">
+                            <template x-for="item in filteredLaporanPenerimaan" :key="item.id + '_' + item.no">
+                                <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-150 dark:border-slate-700/80 shadow-sm flex flex-col gap-2.5">
+                                    <div class="flex justify-between items-start">
+                                        <div class="flex items-center space-x-2">
+                                            <span class="w-6 h-6 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold text-xs flex items-center justify-center shrink-0" x-text="item.no"></span>
+                                            <h4 class="font-extrabold text-sm text-gray-800 dark:text-white" x-text="item.namaObat"></h4>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+                                            :class="item.sumberDana === 'APBD' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'"
+                                            x-text="item.sumberDana"></span>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-700/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                                        <div>
+                                            <p class="text-[10px] text-gray-400 dark:text-slate-400 uppercase font-bold">Jumlah Masuk</p>
+                                            <p class="font-black text-blue-600 dark:text-blue-400" x-text="item.jumlah.toLocaleString('id-ID') + ' Pcs'"></p>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] text-gray-400 dark:text-slate-400 uppercase font-bold">Total Nominal</p>
+                                            <p class="font-black text-emerald-600 dark:text-emerald-400" x-text="'Rp ' + item.total.toLocaleString('id-ID')"></p>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] text-gray-400 dark:text-slate-400 uppercase font-bold">No. Batch & ED</p>
+                                            <p class="font-semibold text-gray-700 dark:text-slate-200" x-text="item.noBatch + ' (' + item.ed + ')'"></p>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] text-gray-400 dark:text-slate-400 uppercase font-bold">Tanggal Masuk</p>
+                                            <p class="font-semibold text-gray-700 dark:text-slate-200" x-text="item.tanggal"></p>
+                                        </div>
+                                    </div>
+                                    <div x-show="item.penyedia && item.penyedia !== '-'" class="text-xs text-gray-500 dark:text-slate-400">
+                                        <span class="font-bold">Penyedia:</span> <span x-text="item.penyedia"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <div x-show="filteredLaporanPenerimaan.length === 0" class="text-center py-8 text-gray-400 dark:text-slate-500">
+                                Belum ada data penerimaan obat untuk filter ini.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
         <!-- Mobile Fast Scrollbar Sidebar (only visible on admin-inventori page on mobile) -->
@@ -4579,6 +4816,118 @@
                 </tr>
             </tbody>
         </table>
+        <table style="width: 100%; border: none !important; margin-top: 40px; font-size: 14px;">
+            <tr>
+                <td style="text-align: center; width: 50%; border: none !important;">
+                    Mengetahui,<br>Kepala Puskesmas<br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;">SUKIR, S.Kep, Ns,. M.M</span><br>
+                    NIP. 19730601 199503 1 004
+                </td>
+                <td style="text-align: center; width: 50%; border: none !important;">
+                    Petugas Gudang Farmasi,<br><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;">TEGUH BUDIONO</span>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Hidden Print Area for Laporan Penerimaan Obat -->
+    <div id="print-laporan-penerimaan"
+        style="display: none; padding: 40px; background: white !important; color: black !important; font-family: 'Times New Roman', serif;">
+        <style>
+            #print-laporan-penerimaan,
+            #print-laporan-penerimaan * {
+                background: white !important;
+                background-color: white !important;
+                color: black !important;
+            }
+
+            #print-laporan-penerimaan table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+                margin-bottom: 30px;
+                font-size: 13px;
+            }
+
+            #print-laporan-penerimaan th,
+            #print-laporan-penerimaan td {
+                border: 1px solid black !important;
+                padding: 6px 8px;
+            }
+
+            #print-laporan-penerimaan thead th {
+                font-weight: bold !important;
+                text-align: center;
+                background-color: #f0f0f0 !important;
+            }
+        </style>
+
+        <!-- Kop Surat Resmi -->
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;">
+            </div>
+            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">PEMERINTAH KABUPATEN BOJONEGORO</h1>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">DINAS KESEHATAN</h2>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">PUSKESMAS SEKAR</h2>
+                <p style="margin: 0; font-size: 12px;">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+            </div>
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+            </div>
+        </div>
+
+        <!-- Judul Laporan -->
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h3 style="font-size: 16px; font-weight: bold; text-transform: uppercase; margin: 0;">
+                LAPORAN PENERIMAAN / STOK MASUK OBAT (<span x-text="activeTabPenerimaan"></span>)
+            </h3>
+            <p style="font-size: 13px; margin-top: 5px; font-weight: bold;" x-text="getPeriodeLaporanPenerimaanText()"></p>
+        </div>
+
+        <!-- Tabel Cetak -->
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 30px;">No</th>
+                    <th>Nama Obat</th>
+                    <th style="width: 70px;">Jumlah</th>
+                    <th style="width: 90px;">Harga (Rp)</th>
+                    <th style="width: 100px;">Total (Rp)</th>
+                    <th style="width: 90px;">No. Batch</th>
+                    <th style="width: 80px;">ED</th>
+                    <th style="width: 80px;">Tanggal</th>
+                    <th>Penyedia</th>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="item in filteredLaporanPenerimaan" :key="'print_' + item.id + '_' + item.no">
+                    <tr>
+                        <td style="text-align: center;" x-text="item.no"></td>
+                        <td x-text="item.namaObat"></td>
+                        <td style="text-align: center;" x-text="item.jumlah"></td>
+                        <td style="text-align: right;" x-text="item.harga.toLocaleString('id-ID')"></td>
+                        <td style="text-align: right;" x-text="item.total.toLocaleString('id-ID')"></td>
+                        <td style="text-align: center;" x-text="item.noBatch"></td>
+                        <td style="text-align: center;" x-text="item.ed"></td>
+                        <td style="text-align: center;" x-text="item.tanggal"></td>
+                        <td x-text="item.penyedia"></td>
+                    </tr>
+                </template>
+            </tbody>
+            <tfoot>
+                <tr style="font-weight: bold;">
+                    <td colspan="2" style="text-align: right;">TOTAL:</td>
+                    <td style="text-align: center;" x-text="statsLaporanPenerimaan.totalJumlah.toLocaleString('id-ID')"></td>
+                    <td></td>
+                    <td style="text-align: right;" x-text="statsLaporanPenerimaan.totalNominal.toLocaleString('id-ID')"></td>
+                    <td colspan="4"></td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <!-- Tanda Tangan Official -->
         <table style="width: 100%; border: none !important; margin-top: 40px; font-size: 14px;">
             <tr>
                 <td style="text-align: center; width: 50%; border: none !important;">

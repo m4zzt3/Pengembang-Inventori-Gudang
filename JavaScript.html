@@ -167,6 +167,14 @@
             filterAnalisaBulan: '1',
             filterAnalisaJenis: 'kekurangan',
 
+            // State Laporan Penerimaan / Stok Masuk (APBD & JKN)
+            activeTabPenerimaan: 'APBD', // 'APBD' | 'JKN' | 'SEMUA'
+            searchLaporanPenerimaan: '',
+            filterBulanAwalPenerimaan: '',
+            filterBulanAkhirPenerimaan: '',
+            _cachedFilteredLaporanPenerimaanDep: null,
+            _cachedFilteredLaporanPenerimaan: null,
+
             // Keranjang public
             publicCart: [],
             publicCartUnitName: '',
@@ -900,7 +908,8 @@
                     'admin-stok-keluar': 'Riwayat Stok Keluar',
                     'admin-menus': 'Pengaturan Menu Eksternal',
                     'admin-users': 'Manajemen Akun User',
-                    'admin-analisa-stok': 'Laporan Analisa Stok'
+                    'admin-analisa-stok': 'Laporan Analisa Stok',
+                    'admin-laporan-penerimaan': 'Laporan Penerimaan Obat'
                 };
                 if (this.currentPage.startsWith('custom-')) {
                     return this.activeCustomMenu ? this.activeCustomMenu.nama : 'Menu Custom';
@@ -2563,6 +2572,284 @@
                 if (!this.searchObat) return data;
                 const q = this.searchObat.toLowerCase();
                 return data.filter(item => item.nama.toLowerCase().includes(q));
+            },
+
+            get filteredLaporanPenerimaan() {
+                if (this.currentPage !== 'admin-laporan-penerimaan') return [];
+
+                const depKey = `${this.activeTabPenerimaan}_${this.filterBulanAwalPenerimaan}_${this.filterBulanAkhirPenerimaan}_${this.searchLaporanPenerimaan}_${this._dataUpdateToken}`;
+                if (this._cachedFilteredLaporanPenerimaanDep === depKey && this._cachedFilteredLaporanPenerimaan) {
+                    return this._cachedFilteredLaporanPenerimaan;
+                }
+
+                // Map urutan master inventori obat
+                const orderMap = {};
+                if (Array.isArray(this.inventoriObat)) {
+                    this.inventoriObat.forEach((ob, idx) => {
+                        if (ob && ob['Nama Obat']) {
+                            orderMap[String(ob['Nama Obat']).trim().toUpperCase()] = idx;
+                        }
+                    });
+                }
+
+                const list = [];
+                const search = (this.searchLaporanPenerimaan || '').toLowerCase().trim();
+                const tab = this.activeTabPenerimaan;
+
+                let startYM = null;
+                if (this.filterBulanAwalPenerimaan) {
+                    const parts = this.filterBulanAwalPenerimaan.split('-');
+                    if (parts.length === 2) {
+                        startYM = parseInt(parts[0]) * 100 + parseInt(parts[1]);
+                    }
+                }
+
+                let endYM = null;
+                if (this.filterBulanAkhirPenerimaan) {
+                    const parts = this.filterBulanAkhirPenerimaan.split('-');
+                    if (parts.length === 2) {
+                        endYM = parseInt(parts[0]) * 100 + parseInt(parts[1]);
+                    }
+                }
+
+                // Jika user memilih bulan awal > bulan akhir, balik batasnya
+                if (startYM && endYM && startYM > endYM) {
+                    const temp = startYM;
+                    startYM = endYM;
+                    endYM = temp;
+                }
+
+                if (Array.isArray(this.stokMasukList)) {
+                    this.stokMasukList.forEach((sm, smIdx) => {
+                        const sDana = (sm['Sumber Dana'] || 'APBD').trim().toUpperCase();
+
+                        // Filter Tab APBD / JKN / SEMUA
+                        if (tab === 'APBD' && sDana !== 'APBD') return;
+                        if (tab === 'JKN' && sDana !== 'JKN') return;
+
+                        // Filter Range Bulan (Awal s/d Akhir)
+                        if ((startYM || endYM) && sm['Tanggal']) {
+                            const dateParts = String(sm['Tanggal']).split(' ')[0].split('/');
+                            if (dateParts.length === 3) {
+                                const dYear = parseInt(dateParts[2]);
+                                const dMonth = parseInt(dateParts[1]);
+                                const ymValue = dYear * 100 + dMonth;
+
+                                if (startYM && ymValue < startYM) return;
+                                if (endYM && ymValue > endYM) return;
+                            }
+                        }
+
+                        const namaObat = String(sm['Nama Obat'] || '').trim();
+                        const noBatch = String(sm['No. Batch'] || '').trim();
+                        const penyedia = String(sm['Keterangan'] || '').trim();
+
+                        // Filter Search text
+                        if (search) {
+                            const matchNama = namaObat.toLowerCase().includes(search);
+                            const matchBatch = noBatch.toLowerCase().includes(search);
+                            const matchPenyedia = penyedia.toLowerCase().includes(search);
+                            if (!matchNama && !matchBatch && !matchPenyedia) return;
+                        }
+
+                        const jumlah = parseInt(sm['Jumlah']) || 0;
+                        const harga = this.parseNumberSafe(sm['Harga']) || 0;
+                        let total = this.parseNumberSafe(sm['Total']);
+                        if (!total || total <= 0) {
+                            total = jumlah * harga;
+                        }
+
+                        const upperNama = namaObat.toUpperCase();
+                        const orderIndex = orderMap[upperNama] !== undefined ? orderMap[upperNama] : 999999;
+
+                        list.push({
+                            id: sm['ID Masuk'] || ('SM-' + smIdx),
+                            namaObat: namaObat,
+                            jumlah: jumlah,
+                            harga: harga,
+                            total: total,
+                            noBatch: noBatch || '-',
+                            ed: sm['ED'] || '-',
+                            tanggal: sm['Tanggal'] || '-',
+                            penyedia: penyedia || '-',
+                            sumberDana: sDana,
+                            orderIndex: orderIndex,
+                            smIdx: smIdx
+                        });
+                    });
+                }
+
+                // Sort: Urut berdasarkan posisi di master inventori obat, lalu urutan transaksi
+                list.sort((a, b) => {
+                    if (a.orderIndex !== b.orderIndex) {
+                        return a.orderIndex - b.orderIndex;
+                    }
+                    return a.smIdx - b.smIdx;
+                });
+
+                // Assign nomor urut 1, 2, 3...
+                list.forEach((item, index) => {
+                    item.no = index + 1;
+                });
+
+                this._cachedFilteredLaporanPenerimaanDep = depKey;
+                this._cachedFilteredLaporanPenerimaan = list;
+                return list;
+            },
+
+            get statsLaporanPenerimaan() {
+                const list = this.filteredLaporanPenerimaan;
+                const totalItem = list.length;
+                let totalJumlah = 0;
+                let totalNominal = 0;
+                const uniqueObat = new Set();
+
+                list.forEach(item => {
+                    totalJumlah += item.jumlah;
+                    totalNominal += item.total;
+                    if (item.namaObat) uniqueObat.add(item.namaObat);
+                });
+
+                return {
+                    totalItem,
+                    totalJumlah,
+                    totalNominal,
+                    totalObatUnik: uniqueObat.size
+                };
+            },
+
+            getPeriodeLaporanPenerimaanText() {
+                if (this.filterBulanAwalPenerimaan && this.filterBulanAkhirPenerimaan) {
+                    if (this.filterBulanAwalPenerimaan === this.filterBulanAkhirPenerimaan) {
+                        return 'Bulan ' + this.getMonthName(this.filterBulanAwalPenerimaan);
+                    }
+                    return `Periode ${this.getMonthName(this.filterBulanAwalPenerimaan)} s/d ${this.getMonthName(this.filterBulanAkhirPenerimaan)}`;
+                }
+                if (this.filterBulanAwalPenerimaan) {
+                    return `Mulai ${this.getMonthName(this.filterBulanAwalPenerimaan)}`;
+                }
+                if (this.filterBulanAkhirPenerimaan) {
+                    return `Sampai ${this.getMonthName(this.filterBulanAkhirPenerimaan)}`;
+                }
+                return 'Semua Periode';
+            },
+
+            exportLaporanPenerimaanExcel() {
+                const list = this.filteredLaporanPenerimaan;
+                if (!list || list.length === 0) {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({ icon: 'warning', title: 'Data Kosong', text: 'Tidak ada data penerimaan obat untuk diexport.' });
+                    } else {
+                        alert('Tidak ada data penerimaan obat untuk diexport.');
+                    }
+                    return;
+                }
+
+                let tabName = this.activeTabPenerimaan || 'APBD';
+                let periodeStr = this.getPeriodeLaporanPenerimaanText();
+
+                let tableHtml = `
+                    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+                    <head>
+                        <meta charset="utf-8">
+                        <!--[if gte mso 9]>
+                        <xml>
+                            <x:ExcelWorkbook>
+                                <x:ExcelWorksheets>
+                                    <x:ExcelWorksheet>
+                                        <x:Name>Laporan Penerimaan ${tabName}</x:Name>
+                                        <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+                                    </x:ExcelWorksheet>
+                                </x:ExcelWorksheets>
+                            </x:ExcelWorkbook>
+                        </xml>
+                        <![endif]-->
+                        <style>
+                            table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 11pt; }
+                            th, td { border: 1px solid #cccccc; padding: 6px 10px; text-align: left; }
+                            th { background-color: #2563eb; color: #ffffff; font-weight: bold; text-align: center; }
+                            .text-center { text-align: center; }
+                            .text-right { text-align: right; }
+                            .num-fmt { mso-number-format:"\\#\\,\\#\\#0"; }
+                            .header-title { font-size: 14pt; font-weight: bold; text-align: center; margin-bottom: 4px; }
+                            .header-sub { font-size: 11pt; text-align: center; margin-bottom: 15px; color: #475569; }
+                            .tfoot-total { font-weight: bold; background-color: #f1f5f9; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="header-title">LAPORAN PENERIMAAN / STOK MASUK OBAT (${tabName})</div>
+                        <div class="header-sub">PUSKESMAS SEKAR - ${periodeStr}</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px;">No</th>
+                                    <th style="width: 250px;">Nama Obat</th>
+                                    <th style="width: 90px;">Jumlah Masuk</th>
+                                    <th style="width: 120px;">Harga Satuan (Rp)</th>
+                                    <th style="width: 130px;">Total Nominal (Rp)</th>
+                                    <th style="width: 100px;">No. Batch</th>
+                                    <th style="width: 90px;">ED</th>
+                                    <th style="width: 100px;">Tanggal Masuk</th>
+                                    <th style="width: 180px;">Penyedia / Keterangan</th>
+                                    <th style="width: 90px;">Sumber Dana</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                list.forEach(item => {
+                    tableHtml += `
+                        <tr>
+                            <td class="text-center">${item.no}</td>
+                            <td>${item.namaObat || ''}</td>
+                            <td class="text-center num-fmt">${item.jumlah || 0}</td>
+                            <td class="text-right num-fmt">${item.harga || 0}</td>
+                            <td class="text-right num-fmt">${item.total || 0}</td>
+                            <td class="text-center">${item.noBatch || '-'}</td>
+                            <td class="text-center">${item.ed || '-'}</td>
+                            <td class="text-center">${item.tanggal || '-'}</td>
+                            <td>${item.penyedia || '-'}</td>
+                            <td class="text-center">${item.sumberDana || 'APBD'}</td>
+                        </tr>
+                    `;
+                });
+
+                const stats = this.statsLaporanPenerimaan;
+                tableHtml += `
+                            </tbody>
+                            <tfoot>
+                                <tr class="tfoot-total">
+                                    <td colspan="2" class="text-right">TOTAL KESELURUHAN:</td>
+                                    <td class="text-center num-fmt">${stats.totalJumlah || 0}</td>
+                                    <td></td>
+                                    <td class="text-right num-fmt">${stats.totalNominal || 0}</td>
+                                    <td colspan="5"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </body>
+                    </html>
+                `;
+
+                const blob = new Blob(['\ufeff' + tableHtml], { type: 'application/vnd.ms-excel' });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                let fileName = `Laporan_Penerimaan_${tabName}_${this.filterBulanLaporanPenerimaan || 'Semua'}_${new Date().toISOString().slice(0,10)}.xls`;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            },
+
+            printLaporanPenerimaan() {
+                setTimeout(() => {
+                    const printElem = document.getElementById('print-laporan-penerimaan');
+                    if (printElem) {
+                        printElem.style.display = 'block';
+                        window.print();
+                        printElem.style.display = 'none';
+                    }
+                }, 200);
             },
 
             getPublicTotalStok(obat) {
