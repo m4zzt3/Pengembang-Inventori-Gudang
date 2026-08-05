@@ -1581,7 +1581,8 @@
                 let rincian = [];
                 try {
                     if (obat['Rincian Stok']) {
-                        rincian = JSON.parse(obat['Rincian Stok']);
+                        let parsed = typeof obat['Rincian Stok'] === 'string' ? JSON.parse(obat['Rincian Stok']) : obat['Rincian Stok'];
+                        if (Array.isArray(parsed)) rincian = parsed;
                     }
                 } catch (e) { }
 
@@ -1614,6 +1615,14 @@
                     }
                 }
 
+                // Normalisasi semua ED pada rincianStok ke format YYYY-MM-DD untuk input date
+                const normalizedRincian = rincian.map(item => ({
+                    jumlah: parseInt(item.jumlah || item.Jumlah) || 0,
+                    sumber: item.sumber || item.Sumber || item.sumberDana || 'APBD',
+                    batch: item.batch || item.Batch || item.noBatch || item['No. Batch'] || '',
+                    ed: this.formatDateForInput(item.ed || item.ED || item['ED'] || item.expired || '')
+                }));
+
                 this.modalObat.data = {
                     id: obat['ID'],
                     nama: obat['Nama Obat'],
@@ -1621,7 +1630,7 @@
                     stokAPBD: currentStokAPBD,
                     stokJKN: currentStokJKN,
                     keterangan: obat['Keterangan Obat'],
-                    rincianStok: rincian
+                    rincianStok: normalizedRincian
                 };
                 if (fullObatData) {
                     this.modalObat.data.sisaStok = fullObatData.totalAkhir;
@@ -2192,7 +2201,13 @@
                     if (rincian && rincian.length > 0) {
                         const validRincian = rincian.filter(r => r.ed && r.ed !== '-');
                         if (validRincian.length > 0) {
-                            validRincian.sort((a, b) => new Date(a.ed) - new Date(b.ed));
+                            validRincian.sort((a, b) => {
+                                const parseTime = (val) => {
+                                    const norm = this.formatDateForInput(val);
+                                    return norm ? new Date(norm).getTime() : Infinity;
+                                };
+                                return parseTime(a.ed) - parseTime(b.ed);
+                            });
                             calcMap[nama].nearestBatch = validRincian[0].batch || '-';
                             calcMap[nama].nearestED = validRincian[0].ed || '-';
                             calcMap[nama].nearestSumber = validRincian[0].sumber || '-';
@@ -2233,7 +2248,13 @@
 
                 Object.keys(batchEdMap).forEach(nama => {
                     if (batchEdMap[nama].length > 0 && calcMap[nama].nearestED === '-') {
-                        batchEdMap[nama].sort((a, b) => new Date(a.ed) - new Date(b.ed));
+                        batchEdMap[nama].sort((a, b) => {
+                            const parseTime = (val) => {
+                                const norm = this.formatDateForInput(val);
+                                return norm ? new Date(norm).getTime() : Infinity;
+                            };
+                            return parseTime(a.ed) - parseTime(b.ed);
+                        });
                         calcMap[nama].nearestBatch = batchEdMap[nama][0].batch || '-';
                         calcMap[nama].nearestED = batchEdMap[nama][0].ed || '-';
                         calcMap[nama].nearestSumber = batchEdMap[nama][0].sumber || '-';
@@ -3763,30 +3784,47 @@
             },
 
             formatDateForInput(dateStr) {
-                if (!dateStr || dateStr === '-') return '';
+                if (!dateStr || dateStr === '-' || dateStr === 'null' || dateStr === 'undefined') return '';
                 const str = String(dateStr).trim();
-                if (!str) return '';
+                if (!str || str === '-') return '';
 
-                // If already YYYY-MM-DD
+                // Handle ISO / standard with dash: YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss or DD-MM-YYYY
                 if (str.includes('-')) {
-                    const parts = str.split('T')[0].split('-');
-                    if (parts.length === 3 && parts[0].length === 4) {
-                        const yyyy = parts[0];
-                        const mm = parts[1].padStart(2, '0');
-                        const dd = parts[2].padStart(2, '0');
-                        return `${yyyy}-${mm}-${dd}`;
-                    }
-                }
-
-                // If slash formatted: DD/MM/YYYY or MM/DD/YYYY or YYYY/MM/DD
-                if (str.includes('/')) {
-                    const parts = str.split(' ')[0].split('/');
+                    const clean = str.split('T')[0].split(' ')[0];
+                    const parts = clean.split('-');
                     if (parts.length === 3) {
                         let p0 = parseInt(parts[0], 10);
                         let p1 = parseInt(parts[1], 10);
                         let p2 = parseInt(parts[2], 10);
                         if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
-                            if (p0 > 1000) {
+                            if (p0 > 1000) { // YYYY-MM-DD
+                                return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
+                            } else if (p2 > 1000) { // DD-MM-YYYY or MM-DD-YYYY
+                                const yyyy = p2;
+                                let dd, mm;
+                                if (p0 > 12) {
+                                    dd = p0; mm = p1;
+                                } else if (p1 > 12) {
+                                    mm = p0; dd = p1;
+                                } else {
+                                    dd = p0; mm = p1;
+                                }
+                                return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                            }
+                        }
+                    }
+                }
+
+                // Handle slash formatted: DD/MM/YYYY, MM/DD/YYYY, YYYY/MM/DD, DD/MM/YY
+                if (str.includes('/')) {
+                    const clean = str.split('T')[0].split(' ')[0];
+                    const parts = clean.split('/');
+                    if (parts.length === 3) {
+                        let p0 = parseInt(parts[0], 10);
+                        let p1 = parseInt(parts[1], 10);
+                        let p2 = parseInt(parts[2], 10);
+                        if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
+                            if (p0 > 1000) { // YYYY/MM/DD
                                 return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
                             }
                             const yyyy = p2 < 100 ? (2000 + p2) : p2;
@@ -3800,6 +3838,32 @@
                             }
                             return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
                         }
+                    }
+                }
+
+                // Handle Text Date format e.g. "30 Nov 2029", "30 November 2029", "15 Agustus 2028"
+                const monthMap = {
+                    'jan': 1, 'januari': 1, 'january': 1,
+                    'feb': 2, 'februari': 2, 'february': 2,
+                    'mar': 3, 'maret': 3, 'march': 3,
+                    'apr': 4, 'april': 4,
+                    'mei': 5, 'may': 5,
+                    'jun': 6, 'juni': 6, 'june': 6,
+                    'jul': 7, 'juli': 7, 'july': 7,
+                    'agu': 8, 'ags': 8, 'agustus': 8, 'aug': 8, 'august': 8,
+                    'sep': 9, 'september': 9,
+                    'okt': 10, 'oktober': 10, 'oct': 10, 'october': 10,
+                    'nov': 11, 'november': 11,
+                    'des': 12, 'desember': 12, 'dec': 12, 'december': 12
+                };
+                const textParts = str.replace(/,/g, '').split(/\s+/);
+                if (textParts.length === 3) {
+                    const day = parseInt(textParts[0], 10);
+                    const monthStr = textParts[1].toLowerCase();
+                    const year = parseInt(textParts[2], 10);
+                    if (!isNaN(day) && monthMap[monthStr] && !isNaN(year)) {
+                        const yyyy = year < 100 ? (2000 + year) : year;
+                        return `${yyyy}-${String(monthMap[monthStr]).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                     }
                 }
 
@@ -4135,10 +4199,7 @@
                 this.modalStok.sumberUmum = group.keterangan;
 
                 if (group.tanggal) {
-                    const parts = group.tanggal.split(' ')[0].split('/');
-                    if (parts.length === 3) {
-                        this.modalStok.tanggal = `${parts[2]}-${parts[1]}-${parts[0]}`;
-                    }
+                    this.modalStok.tanggal = this.formatDateForInput(group.tanggal);
                 }
 
                 this.modalStok.items = group.obatList.map((item, idx) => {
@@ -4152,7 +4213,7 @@
                         harga: this.parseNumberSafe(item['Harga']),
                         sumberDana: item['Sumber Dana'] || 'APBD',
                         noBatch: item['No. Batch'] || '',
-                        ed: item['ED'] || ''
+                        ed: this.formatDateForInput(item['ED'] || item.ed || '')
                     };
                 });
                 this.modalStok.show = true;
@@ -4256,10 +4317,7 @@
 
                 // Fix 1: Isi tanggal dari data group (sama seperti editStokMasuk)
                 if (group.tanggal) {
-                    const parts = group.tanggal.split(' ')[0].split('/');
-                    if (parts.length === 3) {
-                        this.modalStokKeluar.tanggal = `${parts[2]}-${parts[1]}-${parts[0]}`;
-                    }
+                    this.modalStokKeluar.tanggal = this.formatDateForInput(group.tanggal);
                 }
 
                 this.modalStokKeluar.items = group.obatList.map((item, idx) => {
@@ -4272,7 +4330,7 @@
                         jumlah: parseInt(item['Jumlah']) || 1,
                         sumberDana: item['Sumber Dana'] || 'APBD',
                         noBatch: '', // Will be set in $nextTick
-                        ed: String(item['ED'] || '').trim(),
+                        ed: this.formatDateForInput(item['ED'] || item.ed || ''),
                         _batches: ob ? this.getBatchesForObat(ob['Nama Obat']) : [] // Precompute batches list!
                     };
                 });

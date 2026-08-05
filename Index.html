@@ -4086,7 +4086,7 @@
                         <p class="text-[10px] text-blue-600 font-bold uppercase tracking-wider mb-1">ED Terdekat</p>
                         <div class="flex items-center gap-1.5 mt-0.5">
                             <span class="text-sm font-bold"
-                                :class="(modalObat.data.nearestED && new Date(modalObat.data.nearestED) < new Date()) ? 'text-red-600' : 'text-blue-600'"
+                                :class="isExpired(modalObat.data.nearestED) ? 'text-red-600' : 'text-blue-600'"
                                 x-text="modalObat.data.nearestED && modalObat.data.nearestED !== '-' ? modalObat.data.nearestED : '-'"></span>
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
                                 x-show="modalObat.data.nearestSumber && modalObat.data.nearestSumber !== '-'"
