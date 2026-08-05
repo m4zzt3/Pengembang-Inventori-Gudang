@@ -36,7 +36,7 @@ function setupDatabase() {
 
     const sheets = ['Inventori Obat', 'Permintaan Obat', 'Stok Masuk', 'Stok Keluar', 'Informasi', 'Settings', 'CustomMenus', 'Users', 'Jejaring'];
     const headers = [
-        ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok'],
+        ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok', 'Kategori'],
         ['ID Permintaan', 'Tanggal', 'Unit/Jejaring', 'Detail Obat (JSON)', 'Status', 'Catatan'],
         ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'],
         ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'],
@@ -733,7 +733,14 @@ function getAllData(isAdmin) {
         let headers = data[0].map(h => String(h || '').trim());
         if (sheetName === 'Stok Masuk') headers = ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'];
         else if (sheetName === 'Stok Keluar') headers = ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'];
-        else if (sheetName === 'Inventori Obat') headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok'];
+        else if (sheetName === 'Inventori Obat') {
+            headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok', 'Kategori'];
+            if (data[0] && data[0].length > 9) {
+                for (let i = 9; i < data[0].length; i++) {
+                    headers.push(String(data[0][i] || '').trim() || ('Col_' + (i + 1)));
+                }
+            }
+        }
         const tz = Session.getScriptTimeZone();
         const rows = data.slice(1);
         return rows.map(row => {
@@ -928,6 +935,8 @@ function saveObat(data) {
     const namaObat = (data.nama || '').trim().toUpperCase();
     const satuanObat = (data.satuan || '').trim().toUpperCase();
 
+    const kategoriVal = (data.kategori || '').trim();
+
     if (data.id) {
         // Edit
         const rows = sheet.getDataRange().getValues();
@@ -935,7 +944,7 @@ function saveObat(data) {
             if (rows[i][0] == data.id) {
                 const oldNamaObat = String(rows[i][1] || '').trim();
                 const rincianJson = JSON.stringify(data.rincianStok || []);
-                sheet.getRange(i + 1, 2, 1, 7).setValues([[namaObat, satuanObat, stokAPBD, stokJKN, totalStok, data.keterangan, rincianJson]]);
+                sheet.getRange(i + 1, 2, 1, 8).setValues([[namaObat, satuanObat, stokAPBD, stokJKN, totalStok, data.keterangan, rincianJson, kategoriVal]]);
 
                 if (oldNamaObat && oldNamaObat.toUpperCase() !== namaObat.toUpperCase()) {
                     updateStockHistoryProductName(oldNamaObat, namaObat);
@@ -950,7 +959,7 @@ function saveObat(data) {
         // Tambah Baru
         const newId = 'OBT-' + new Date().getTime();
         const rincianJson = JSON.stringify(data.rincianStok || []);
-        sheet.appendRow([newId, namaObat, satuanObat, stokAPBD, stokJKN, totalStok, data.keterangan || '', rincianJson]);
+        sheet.appendRow([newId, namaObat, satuanObat, stokAPBD, stokJKN, totalStok, data.keterangan || '', rincianJson, kategoriVal]);
         clearDataCache();
         syncDrugsToJejaring(); // Sync to all jejaring when drug added
         return { success: true, message: 'Obat berhasil ditambahkan!' };

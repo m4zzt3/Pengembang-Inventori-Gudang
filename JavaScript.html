@@ -133,6 +133,7 @@
 
             searchObat: '',
             filterStokObat: 'semua',
+            filterKategoriObat: 'semua',
             searchPublicObat: '',
             filterPublicStatus: 'semua',
             searchPermintaan: '',
@@ -672,13 +673,13 @@
                     // Load cached menu so it appears immediately
                     const cachedMenus = localStorage.getItem('GUDANG_MENUS');
                     if (cachedMenus) {
-                        try { this.customMenus = JSON.parse(cachedMenus); } catch (e) {}
+                        try { this.customMenus = JSON.parse(cachedMenus); } catch (e) { }
                     }
 
                     // Load cached info for dashboard so it appears immediately
                     const cachedInfo = localStorage.getItem('GUDANG_INFO');
                     if (cachedInfo) {
-                        try { this.informasiList = JSON.parse(cachedInfo); } catch (e) {}
+                        try { this.informasiList = JSON.parse(cachedInfo); } catch (e) { }
                     }
 
                     // Fast First Paint: Load cached data instantly so opening app is instant
@@ -701,7 +702,7 @@
                             this.jejaringStokMasukList = Array.isArray(jData.jejaringStokMasukList) ? jData.jejaringStokMasukList : [];
                             this.jejaringOpnameList = Array.isArray(jData.jejaringOpnameList) ? jData.jejaringOpnameList : [];
                             this.updateListOpname();
-                        } catch (e) {}
+                        } catch (e) { }
                     }
 
                     // Gunakan data yang di-inject dari server jika ada
@@ -799,7 +800,7 @@
                 // Cari scroll container aktif (halaman admin-inventori)
                 const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
                 if (mainWrapper) {
-                    const activeScroller = Array.from(mainWrapper.children).find(el => 
+                    const activeScroller = Array.from(mainWrapper.children).find(el =>
                         el.style.display !== 'none' && el.classList.contains('overflow-y-auto')
                     );
                     if (activeScroller) {
@@ -812,7 +813,7 @@
                 // Cari scroll container aktif (halaman admin-inventori)
                 const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
                 if (mainWrapper) {
-                    const activeScroller = Array.from(mainWrapper.children).find(el => 
+                    const activeScroller = Array.from(mainWrapper.children).find(el =>
                         el.style.display !== 'none' && el.classList.contains('overflow-y-auto')
                     );
                     if (activeScroller) {
@@ -847,10 +848,10 @@
                 if (!track) return;
                 const rect = track.getBoundingClientRect();
                 const percentage = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-                
+
                 const mainWrapper = document.querySelector('.flex-1.overflow-hidden.relative');
                 if (mainWrapper) {
-                    const activeScroller = Array.from(mainWrapper.children).find(el => 
+                    const activeScroller = Array.from(mainWrapper.children).find(el =>
                         el.style.display !== 'none' && el.classList.contains('overflow-y-auto')
                     );
                     if (activeScroller) {
@@ -865,7 +866,7 @@
                 const track = document.getElementById('mobile-fast-scrollbar');
                 const container = document.getElementById('mobile-fast-scrollbar-container');
                 if (!thumb || !track || !container) return;
-                
+
                 const maxScroll = scroller.scrollHeight - scroller.clientHeight;
                 if (maxScroll <= 0) {
                     container.style.display = 'none';
@@ -873,11 +874,11 @@
                 } else {
                     container.style.display = '';
                 }
-                
+
                 const percentage = scroller.scrollTop / maxScroll;
                 const trackHeight = track.clientHeight;
                 const thumbHeight = thumb.clientHeight;
-                
+
                 const topPos = percentage * (trackHeight - thumbHeight);
                 thumb.style.top = `${topPos}px`;
             },
@@ -1022,7 +1023,7 @@
                                 jejaringStokMasukList: this.jejaringStokMasukList,
                                 jejaringOpnameList: this.jejaringOpnameList
                             }));
-                        } catch (e) {}
+                        } catch (e) { }
 
                         // Re-initialize listOpname with jejaring inventory merged with master list
                         this.updateListOpname();
@@ -1220,7 +1221,7 @@
                             console.warn('localStorage is blocked:', e);
                         }
                         Swal.fire({ icon: 'success', title: 'Login Berhasil', text: `Selamat datang, ${res.nama || res.username}`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-                        
+
                         if (this.loginData.role === 'jejaring') {
                             this.currentPage = 'jejaring-dashboard';
                             this.loadingMessage = 'Menyiapkan data obat, sebentar...';
@@ -1245,14 +1246,14 @@
                                     this.jejaringStokMasukList = Array.isArray(jejRes[1]) ? jejRes[1] : [];
                                     this.jejaringOpnameList = Array.isArray(jejRes[2]) ? jejRes[2] : [];
                                     this._dataUpdateToken++;
-                                    
+
                                     try {
                                         localStorage.setItem('GUDANG_JEJARING_CACHE', JSON.stringify({
                                             jejaringInventori: this.jejaringInventori,
                                             jejaringStokMasukList: this.jejaringStokMasukList,
                                             jejaringOpnameList: this.jejaringOpnameList
                                         }));
-                                    } catch (e) {}
+                                    } catch (e) { }
 
                                     this.updateListOpname();
                                 } else {
@@ -1280,7 +1281,7 @@
                 this.jejaringStokMasukList = [];
                 this.jejaringOpnameList = [];
                 this._dataUpdateToken++; // Force reactivity update
-                
+
                 try {
                     localStorage.removeItem('GUDANG_TOKEN');
                     localStorage.removeItem('GUDANG_ROLE');
@@ -1573,7 +1574,7 @@
 
             openModalObat(isEdit = false) {
                 if (!isEdit) {
-                    this.modalObat.data = { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', rincianStok: [] };
+                    this.modalObat.data = { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', kategori: '', rincianStok: [] };
                 }
                 this.modalObat.show = true;
             },
@@ -1630,6 +1631,7 @@
                     stokAPBD: currentStokAPBD,
                     stokJKN: currentStokJKN,
                     keterangan: obat['Keterangan Obat'],
+                    kategori: (obat['Kategori'] || obat['kategori'] || obat[''] || '').trim(),
                     rincianStok: normalizedRincian
                 };
                 if (fullObatData) {
@@ -1698,6 +1700,15 @@
             },
 
             exportInventori() {
+                let katSuffix = '';
+                if (this.filterKategoriObat && this.filterKategoriObat !== 'semua') {
+                    if (this.filterKategoriObat === 'tanpa_kategori') {
+                        katSuffix = 'Tanpa_Kategori_';
+                    } else {
+                        katSuffix = this.filterKategoriObat.trim().replace(/[^a-zA-Z0-9_-]/g, '_') + '_';
+                    }
+                }
+
                 let tableHtml = `
                     <table border="1">
                         <thead>
@@ -1722,22 +1733,29 @@
                         <tbody>
                 `;
 
-                this.laporanInventori.forEach(obat => {
+                this.groupedLaporanInventori.forEach(group => {
                     tableHtml += `
-                        <tr>
-                            <td>${obat.nama}</td>
-                            <td>${obat.satuan}</td>
-                            <td>${obat.awalAPBD}</td>
-                            <td>${obat.masukAPBD}</td>
-                            <td>${obat.keluarAPBD}</td>
-                            <td>${obat.akhirAPBD}</td>
-                            <td>${obat.awalJKN}</td>
-                            <td>${obat.masukJKN}</td>
-                            <td>${obat.keluarJKN}</td>
-                            <td>${obat.akhirJKN}</td>
-                            <td>${obat.totalAkhir}</td>
+                        <tr style="background-color: #e5e7eb; font-weight: bold;">
+                            <td colspan="11" style="background-color: #e5e7eb; font-weight: bold;">${group.kategori} (${group.items.length} obat)</td>
                         </tr>
                     `;
+                    group.items.forEach(obat => {
+                        tableHtml += `
+                            <tr>
+                                <td>${obat.nama}</td>
+                                <td>${obat.satuan}</td>
+                                <td>${obat.awalAPBD}</td>
+                                <td>${obat.masukAPBD}</td>
+                                <td>${obat.keluarAPBD}</td>
+                                <td>${obat.akhirAPBD}</td>
+                                <td>${obat.awalJKN}</td>
+                                <td>${obat.masukJKN}</td>
+                                <td>${obat.keluarJKN}</td>
+                                <td>${obat.akhirJKN}</td>
+                                <td>${obat.totalAkhir}</td>
+                            </tr>
+                        `;
+                    });
                 });
 
                 tableHtml += `</tbody></table>`;
@@ -1745,10 +1763,9 @@
                 const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
                 const link = document.createElement("a");
                 link.href = URL.createObjectURL(blob);
-                let fileName = `Laporan_Inventori_${this.filterBulanInventori || 'Semua'}${this.filterSatuTahun ? '_1Tahun' : ''}.xls`;
+                let fileName = `Laporan_Inventori_${katSuffix}${this.filterBulanInventori || 'Semua'}${this.filterSatuTahun ? '_1Tahun' : ''}.xls`;
                 link.download = fileName;
                 link.click();
-                document.body.removeChild(link);
             },
 
             exportLaporanStokJejaring() {
@@ -1905,14 +1922,32 @@
             },
 
             printInventori() {
+                let namaBulan = 'Semua Bulan';
+                if (this.filterBulanInventori) {
+                    const [y, m] = this.filterBulanInventori.split('-');
+                    const bulanIndo = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    namaBulan = `Bulan ${bulanIndo[parseInt(m, 10)]} ${y}`;
+                }
+
+                let namaKategoriText = 'Semua Kategori';
+                if (this.filterKategoriObat && this.filterKategoriObat !== 'semua') {
+                    if (this.filterKategoriObat === 'tanpa_kategori') {
+                        namaKategoriText = 'Tanpa Kategori';
+                    } else {
+                        namaKategoriText = this.filterKategoriObat;
+                    }
+                }
+
                 let tableHtml = `
                     <html><head><title>Cetak Laporan Inventori Obat</title>
                     <style>
                         body { font-family: sans-serif; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                        h2 { text-align: center; text-transform: uppercase; margin-bottom: 20px; font-size: 16px; }
+                        h2 { text-align: center; text-transform: uppercase; margin-bottom: 4px; font-size: 16px; }
+                        h3 { text-align: center; text-transform: uppercase; margin-top: 0; margin-bottom: 20px; font-size: 13px; color: #374151; }
                         table { width: 100%; border-collapse: collapse; font-size: 11px; }
                         th, td { border: 1px solid #333; padding: 4px 2px; text-align: left; }
                         th { background-color: #f3f4f6; text-align: center; }
+                        .cat-row { background-color: #f3f4f6; font-weight: bold; }
                         .apbd-akhir { color: #16a34a; font-weight: bold; text-align: center; }
                         .jkn-akhir { color: #9333ea; font-weight: bold; text-align: center; }
                         @media print {
@@ -1936,13 +1971,9 @@
                     </div>
                 `;
 
-                let namaBulan = 'Semua Bulan';
-                if (this.filterBulanInventori) {
-                    const [y, m] = this.filterBulanInventori.split('-');
-                    const bulanIndo = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-                    namaBulan = `Bulan ${bulanIndo[parseInt(m, 10)]} ${y}`;
-                }
-                tableHtml += `<h2>Laporan Inventori Obat ${namaBulan}${this.filterSatuTahun ? ' (1 Tahun)' : ''}</h2>
+                tableHtml += `
+                    <h2>Laporan Inventori Obat ${namaBulan}${this.filterSatuTahun ? ' (1 Tahun)' : ''}</h2>
+                    <h3>${namaKategoriText}</h3>
                     <table>
                         <thead>
                             <tr>
@@ -1967,23 +1998,30 @@
                         <tbody>
                 `;
 
-                this.laporanInventori.forEach(obat => {
+                this.groupedLaporanInventori.forEach(group => {
                     tableHtml += `
-                        <tr>
-                            <td>${obat.nama}</td>
-                            <td>${obat.satuan}</td>
-                            <td style="text-align: center;">${obat.awalAPBD}</td>
-                            <td style="text-align: center;">${obat.masukAPBD}</td>
-                            <td style="text-align: center;">${obat.keluarAPBD}</td>
-                            <td class="apbd-akhir">${obat.akhirAPBD}</td>
-                            <td style="text-align: center;">${obat.awalJKN}</td>
-                            <td style="text-align: center;">${obat.masukJKN}</td>
-                            <td style="text-align: center;">${obat.keluarJKN}</td>
-                            <td class="jkn-akhir">${obat.akhirJKN}</td>
-                            <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
-                            <td style="text-align: center; white-space: nowrap;">${obat.nearestED}</td>
+                        <tr class="cat-row">
+                            <td colspan="12">${group.kategori} (${group.items.length} obat)</td>
                         </tr>
                     `;
+                    group.items.forEach(obat => {
+                        tableHtml += `
+                            <tr>
+                                <td>${obat.nama}</td>
+                                <td>${obat.satuan}</td>
+                                <td style="text-align: center;">${obat.awalAPBD}</td>
+                                <td style="text-align: center;">${obat.masukAPBD}</td>
+                                <td style="text-align: center;">${obat.keluarAPBD}</td>
+                                <td class="apbd-akhir">${obat.akhirAPBD}</td>
+                                <td style="text-align: center;">${obat.awalJKN}</td>
+                                <td style="text-align: center;">${obat.masukJKN}</td>
+                                <td style="text-align: center;">${obat.keluarJKN}</td>
+                                <td class="jkn-akhir">${obat.akhirJKN}</td>
+                                <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
+                                <td style="text-align: center; white-space: nowrap;">${obat.nearestED}</td>
+                            </tr>
+                        `;
+                    });
                 });
 
                 tableHtml += `</tbody></table></body></html>`;
@@ -2011,10 +2049,12 @@
                     <html><head><title>Cetak Laporan Inventori Obat Jejaring</title>
                     <style>
                         body { font-family: sans-serif; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                        h2 { text-align: center; text-transform: uppercase; margin-bottom: 20px; font-size: 16px; }
+                        h2 { text-align: center; text-transform: uppercase; margin-bottom: 4px; font-size: 16px; }
+                        h3 { text-align: center; text-transform: uppercase; margin-top: 0; margin-bottom: 20px; font-size: 13px; color: #374151; }
                         table { width: 100%; border-collapse: collapse; font-size: 11px; }
                         th, td { border: 1px solid #333; padding: 4px 2px; text-align: left; }
                         th { background-color: #f3f4f6; text-align: center; }
+                        .cat-row { background-color: #f3f4f6; font-weight: bold; }
                         .apbd-akhir { color: #16a34a; font-weight: bold; text-align: center; }
                         .jkn-akhir { color: #9333ea; font-weight: bold; text-align: center; }
                         @media print {
@@ -2045,7 +2085,19 @@
                     namaBulan = `Bulan ${bulanIndo[parseInt(m, 10)]} ${y}`;
                 }
                 const namaUnit = this.loginData.currentNama ? ` (${this.loginData.currentNama})` : '';
-                tableHtml += `<h2>Laporan Inventori Obat Jejaring${namaUnit} ${namaBulan}${this.filterSatuTahun ? ' (1 Tahun)' : ''}</h2>
+
+                let namaKategoriText = 'Semua Kategori';
+                if (this.filterKategoriObat && this.filterKategoriObat !== 'semua') {
+                    if (this.filterKategoriObat === 'tanpa_kategori') {
+                        namaKategoriText = 'Tanpa Kategori';
+                    } else {
+                        namaKategoriText = this.filterKategoriObat;
+                    }
+                }
+
+                tableHtml += `
+                    <h2>Laporan Inventori Obat Jejaring${namaUnit} ${namaBulan}${this.filterSatuTahun ? ' (1 Tahun)' : ''}</h2>
+                    <h3>${namaKategoriText}</h3>
                     <table>
                         <thead>
                             <tr>
@@ -2069,22 +2121,29 @@
                         <tbody>
                 `;
 
-                this.laporanInventoriJejaring.forEach(obat => {
+                this.groupedLaporanInventoriJejaring.forEach(group => {
                     tableHtml += `
-                        <tr>
-                            <td>${obat.nama}</td>
-                            <td>${obat.satuan}</td>
-                            <td style="text-align: center;">${obat.awalAPBD}</td>
-                            <td style="text-align: center;">${obat.masukAPBD}</td>
-                            <td style="text-align: center;">${obat.keluarAPBD}</td>
-                            <td class="apbd-akhir">${obat.akhirAPBD}</td>
-                            <td style="text-align: center;">${obat.awalJKN}</td>
-                            <td style="text-align: center;">${obat.masukJKN}</td>
-                            <td style="text-align: center;">${obat.keluarJKN}</td>
-                            <td class="jkn-akhir">${obat.akhirJKN}</td>
-                            <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
+                        <tr class="cat-row">
+                            <td colspan="11">${group.kategori} (${group.items.length} obat)</td>
                         </tr>
                     `;
+                    group.items.forEach(obat => {
+                        tableHtml += `
+                            <tr>
+                                <td>${obat.nama}</td>
+                                <td>${obat.satuan}</td>
+                                <td style="text-align: center;">${obat.awalAPBD}</td>
+                                <td style="text-align: center;">${obat.masukAPBD}</td>
+                                <td style="text-align: center;">${obat.keluarAPBD}</td>
+                                <td class="apbd-akhir">${obat.akhirAPBD}</td>
+                                <td style="text-align: center;">${obat.awalJKN}</td>
+                                <td style="text-align: center;">${obat.masukJKN}</td>
+                                <td style="text-align: center;">${obat.keluarJKN}</td>
+                                <td class="jkn-akhir">${obat.akhirJKN}</td>
+                                <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
+                            </tr>
+                        `;
+                    });
                 });
 
                 tableHtml += `</tbody></table></body></html>`;
@@ -2108,6 +2167,15 @@
             },
 
             exportInventoriJejaring() {
+                let katSuffix = '';
+                if (this.filterKategoriObat && this.filterKategoriObat !== 'semua') {
+                    if (this.filterKategoriObat === 'tanpa_kategori') {
+                        katSuffix = 'Tanpa_Kategori_';
+                    } else {
+                        katSuffix = this.filterKategoriObat.trim().replace(/[^a-zA-Z0-9_-]/g, '_') + '_';
+                    }
+                }
+
                 let tableHtml = `
                     <table border="1">
                         <thead>
@@ -2132,22 +2200,29 @@
                         <tbody>
                 `;
 
-                this.laporanInventoriJejaring.forEach(obat => {
+                this.groupedLaporanInventoriJejaring.forEach(group => {
                     tableHtml += `
-                        <tr>
-                            <td>${obat.nama}</td>
-                            <td>${obat.satuan}</td>
-                            <td>${obat.awalAPBD}</td>
-                            <td>${obat.masukAPBD}</td>
-                            <td>${obat.keluarAPBD}</td>
-                            <td>${obat.akhirAPBD}</td>
-                            <td>${obat.awalJKN}</td>
-                            <td>${obat.masukJKN}</td>
-                            <td>${obat.keluarJKN}</td>
-                            <td>${obat.akhirJKN}</td>
-                            <td>${obat.totalAkhir}</td>
+                        <tr style="background-color: #e5e7eb; font-weight: bold;">
+                            <td colspan="11" style="background-color: #e5e7eb; font-weight: bold;">${group.kategori} (${group.items.length} obat)</td>
                         </tr>
                     `;
+                    group.items.forEach(obat => {
+                        tableHtml += `
+                            <tr>
+                                <td>${obat.nama}</td>
+                                <td>${obat.satuan}</td>
+                                <td>${obat.awalAPBD}</td>
+                                <td>${obat.masukAPBD}</td>
+                                <td>${obat.keluarAPBD}</td>
+                                <td>${obat.akhirAPBD}</td>
+                                <td>${obat.awalJKN}</td>
+                                <td>${obat.masukJKN}</td>
+                                <td>${obat.keluarJKN}</td>
+                                <td>${obat.akhirJKN}</td>
+                                <td>${obat.totalAkhir}</td>
+                            </tr>
+                        `;
+                    });
                 });
 
                 tableHtml += `</tbody></table>`;
@@ -2156,7 +2231,7 @@
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `Laporan_Inventori_Jejaring_${this.loginData.currentNama || 'Jejaring'}_${this.filterBulanInventori}.xls`;
+                a.download = `Laporan_Inventori_Jejaring_${this.loginData.currentNama || 'Jejaring'}_${katSuffix}${this.filterBulanInventori}.xls`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
@@ -2166,7 +2241,7 @@
             get laporanInventori() {
                 if (this.currentPage !== 'admin-inventori') return this._cachedLaporanInventori || [];
                 if (!this.filterBulanInventori) return [];
-                const depKey = `${this.currentPage}_${this.filterBulanInventori}_${this.filterSatuTahun}_${this.searchObat}_${this.filterStokObat}_${this._dataUpdateToken}`;
+                const depKey = `${this.currentPage}_${this.filterBulanInventori}_${this.filterSatuTahun}_${this.searchObat}_${this.filterStokObat}_${this.filterKategoriObat}_${this._dataUpdateToken}`;
                 if (this._laporanCacheKey === depKey && this._cachedLaporanInventori) {
                     return this._cachedLaporanInventori;
                 }
@@ -2193,6 +2268,7 @@
                         masukAfterAPBD: 0, keluarAfterAPBD: 0,
                         masukAfterJKN: 0, keluarAfterJKN: 0,
                         keterangan: o['Keterangan Obat'],
+                        kategori: (o['Kategori'] || o['kategori'] || o[''] || '').trim(),
                         nearestBatch: '-',
                         nearestED: '-',
                         nearestSumber: '-'
@@ -2329,11 +2405,85 @@
                         }
                     }
 
-                    return isMatchSearch && isMatchStok;
+                    let isMatchKategori = true;
+                    if (this.filterKategoriObat && this.filterKategoriObat !== 'semua') {
+                        if (this.filterKategoriObat === 'tanpa_kategori') {
+                            isMatchKategori = !item.kategori;
+                        } else {
+                            isMatchKategori = (item.kategori || '').toLowerCase() === this.filterKategoriObat.toLowerCase();
+                        }
+                    }
+
+                    return isMatchSearch && isMatchStok && isMatchKategori;
                 });
                 this._laporanCacheKey = depKey;
                 this._cachedLaporanInventori = result;
                 return result;
+            },
+
+            get kategoriList() {
+                if (!Array.isArray(this.inventoriObat)) return [];
+                const setKat = new Set();
+                const categoriesInOrder = [];
+                this.inventoriObat.forEach(o => {
+                    if (!o) return;
+                    const k = (o['Kategori'] || o['kategori'] || o[''] || '').trim();
+                    if (k && !setKat.has(k)) {
+                        setKat.add(k);
+                        categoriesInOrder.push(k);
+                    }
+                });
+                return categoriesInOrder;
+            },
+
+            get groupedLaporanInventori() {
+                const list = this.laporanInventori;
+                if (!Array.isArray(list) || list.length === 0) return [];
+
+                const groupsMap = {};
+                const categoryOrder = [];
+
+                list.forEach(item => {
+                    const kat = (item.kategori || '').trim() || 'Lainnya / Tanpa Kategori';
+                    if (!groupsMap[kat]) {
+                        groupsMap[kat] = [];
+                        categoryOrder.push(kat);
+                    }
+                    groupsMap[kat].push(item);
+                });
+
+                // Urutan kategori mengikuti urutan kemunculan di spreadsheet (tanpa sort abjad)
+                const tanpaKatIdx = categoryOrder.indexOf('Lainnya / Tanpa Kategori');
+                if (tanpaKatIdx !== -1 && tanpaKatIdx !== categoryOrder.length - 1) {
+                    categoryOrder.splice(tanpaKatIdx, 1);
+                    categoryOrder.push('Lainnya / Tanpa Kategori');
+                }
+
+                return categoryOrder.map(kat => ({
+                    kategori: kat,
+                    items: groupsMap[kat]
+                }));
+            },
+
+            get flatGroupedLaporanInventori() {
+                const groups = this.groupedLaporanInventori;
+                if (!Array.isArray(groups) || groups.length === 0) return [];
+
+                const flat = [];
+                groups.forEach(g => {
+                    flat.push({
+                        _isGroupHeader: true,
+                        kategori: g.kategori,
+                        count: g.items.length
+                    });
+                    g.items.forEach(item => {
+                        flat.push({
+                            _isGroupHeader: false,
+                            ...item
+                        });
+                    });
+                });
+                return flat;
             },
 
             // Tampilan Inventori Jejaring — Akumulasi Maju (Forward) per Obat
@@ -2344,7 +2494,7 @@
             get laporanInventoriJejaring() {
                 if (this.currentPage !== 'jejaring-inventori') return this._cachedLaporanJejaring || [];
                 if (!this.filterBulanInventori) return [];
-                const depKey = `jejaring_${this.filterBulanInventori}_${this.filterSatuTahun}_${this.searchObat}_${this.filterStokObat}_${this._dataUpdateToken}`;
+                const depKey = `jejaring_${this.filterBulanInventori}_${this.filterSatuTahun}_${this.searchObat}_${this.filterStokObat}_${this.filterKategoriObat}_${this._dataUpdateToken}`;
                 if (this._laporanJejaringKey === depKey && this._cachedLaporanJejaring) {
                     return this._cachedLaporanJejaring;
                 }
@@ -2425,6 +2575,7 @@
                     if (!nama) return;
                     const masterObat = j.master || {};
                     const drugTx = (txByDrug[nama.trim().toUpperCase()] || []).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+                    const kat = ((masterObat['Kategori'] || masterObat['kategori'] || masterObat['KATEGORI'] || masterObat[8] || '').toString().trim()) || 'Lainnya / Tanpa Kategori';
 
                     let runAPBD = 0, runJKN = 0;
                     let totalMasukAPBD = 0, totalMasukJKN = 0;
@@ -2462,6 +2613,7 @@
                                 result.push({
                                     original: masterObat,
                                     nama,
+                                    kategori: kat,
                                     satuan: j['Satuan'] || masterObat['Satuan'] || '-',
                                     awalAPBD, awalJKN,
                                     masukAPBD: tx.masukAPBD, masukJKN: tx.masukJKN,
@@ -2483,6 +2635,7 @@
                         result.push({
                             original: masterObat,
                             nama,
+                            kategori: kat,
                             satuan: j['Satuan'] || masterObat['Satuan'] || '-',
                             awalAPBD: Math.max(0, awalAPBD), awalJKN: Math.max(0, awalJKN),
                             masukAPBD: totalMasukAPBD, masukJKN: totalMasukJKN,
@@ -2498,6 +2651,7 @@
                         result.push({
                             original: masterObat,
                             nama,
+                            kategori: kat,
                             satuan: j['Satuan'] || masterObat['Satuan'] || '-',
                             awalAPBD: runAPBD, awalJKN: runJKN,
                             masukAPBD: 0, masukJKN: 0,
@@ -2518,12 +2672,76 @@
                     if (this.filterStokObat === 'tersedia') isMatchStok = item.totalAkhir > 0;
                     else if (this.filterStokObat === 'kosong') isMatchStok = item.totalAkhir <= 0;
                     else if (this.filterStokObat === 'ada_masuk') isMatchStok = (item.masukAPBD + item.masukJKN) > 0;
-                    return isMatchSearch && isMatchStok;
+
+                    let isMatchKategori = true;
+                    if (this.filterKategoriObat && this.filterKategoriObat !== 'semua') {
+                        if (this.filterKategoriObat === 'tanpa_kategori') {
+                            isMatchKategori = !item.kategori || item.kategori === 'Lainnya / Tanpa Kategori';
+                        } else {
+                            isMatchKategori = (item.kategori || '').toLowerCase() === this.filterKategoriObat.toLowerCase();
+                        }
+                    }
+                    return isMatchSearch && isMatchStok && isMatchKategori;
                 });
 
                 this._laporanJejaringKey = depKey;
                 this._cachedLaporanJejaring = finalResult;
                 return finalResult;
+            },
+
+            get groupedLaporanInventoriJejaring() {
+                const list = this.laporanInventoriJejaring;
+                if (!Array.isArray(list) || list.length === 0) return [];
+
+                const groupsMap = {};
+                const categoryOrder = [];
+
+                list.forEach(item => {
+                    const kat = (item.kategori || '').trim() || 'Lainnya / Tanpa Kategori';
+                    if (!groupsMap[kat]) {
+                        groupsMap[kat] = [];
+                        categoryOrder.push(kat);
+                    }
+                    groupsMap[kat].push(item);
+                });
+
+                const getKatIndex = (k) => {
+                    const idx = (this.kategoriList || []).indexOf(k);
+                    return idx === -1 ? 999999 : idx;
+                };
+                categoryOrder.sort((a, b) => getKatIndex(a) - getKatIndex(b));
+
+                const tanpaKatIdx = categoryOrder.indexOf('Lainnya / Tanpa Kategori');
+                if (tanpaKatIdx !== -1 && tanpaKatIdx !== categoryOrder.length - 1) {
+                    categoryOrder.splice(tanpaKatIdx, 1);
+                    categoryOrder.push('Lainnya / Tanpa Kategori');
+                }
+
+                return categoryOrder.map(kat => ({
+                    kategori: kat,
+                    items: groupsMap[kat]
+                }));
+            },
+
+            get flatGroupedLaporanInventoriJejaring() {
+                const groups = this.groupedLaporanInventoriJejaring;
+                if (!Array.isArray(groups) || groups.length === 0) return [];
+
+                const flat = [];
+                groups.forEach(g => {
+                    flat.push({
+                        _isGroupHeader: true,
+                        kategori: g.kategori,
+                        count: g.items.length
+                    });
+                    g.items.forEach(item => {
+                        flat.push({
+                            _isGroupHeader: false,
+                            ...item
+                        });
+                    });
+                });
+                return flat;
             },
 
             // Analisa Stok: hitung total keluar dalam N bulan ke belakang vs stok terkini
@@ -2855,7 +3073,7 @@
                 const blob = new Blob(['\ufeff' + tableHtml], { type: 'application/vnd.ms-excel' });
                 const link = document.createElement("a");
                 link.href = URL.createObjectURL(blob);
-                let fileName = `Laporan_Penerimaan_${tabName}_${this.filterBulanLaporanPenerimaan || 'Semua'}_${new Date().toISOString().slice(0,10)}.xls`;
+                let fileName = `Laporan_Penerimaan_${tabName}_${this.filterBulanLaporanPenerimaan || 'Semua'}_${new Date().toISOString().slice(0, 10)}.xls`;
                 link.download = fileName;
                 document.body.appendChild(link);
                 link.click();
@@ -3234,7 +3452,7 @@
                     const id = String(item['ID'] || item.id || '');
                     const nama = String(item['Nama Obat'] || item.nama || '');
                     const satuan = String(item['Satuan'] || item.satuan || '');
-                    
+
                     let stokAPBD = parseInt(item['Stok APBD']) || 0;
                     let stokJKN = parseInt(item['Stok JKN']) || 0;
 
@@ -3266,7 +3484,7 @@
                                 const idB = String(b['ID Opname'] || b.id || '');
                                 return idA.localeCompare(idB);
                             });
-                            
+
                             sortedOpname.forEach(op => {
                                 const opName = String(op['Nama Obat'] || op.nama || '').trim().toUpperCase();
                                 if (opName === nama.trim().toUpperCase()) {
@@ -3303,7 +3521,7 @@
                     return this._cachedFilteredListOpname || [];
                 }
                 let list = (this.listOpname || []).filter(Boolean);
-                
+
                 // Filter ketersediaan stok & status opname
                 if (this.filterStokOpname === 'tersedia') {
                     list = list.filter(item => ((parseInt(item.stokAPBD) || 0) + (parseInt(item.stokJKN) || 0)) > 0);
@@ -3373,7 +3591,7 @@
             get jejaringSubHeaders() {
                 const list = Array.isArray(this.jejaringList) ? this.jejaringList : [];
                 const cols = [];
-                
+
                 // 1. Gudang Farmasi (Gudang Utama)
                 cols.push({ desa: 'Gudang Farmasi', isGudang: true, type: 'APBD', label: 'APBD' });
                 cols.push({ desa: 'Gudang Farmasi', isGudang: true, type: 'JKN', label: 'JKN' });
@@ -3544,7 +3762,7 @@
                         opnameItemCount: 0
                     }));
                 }
-                
+
                 this.isLoadingOpnameStatus = true;
                 const m = monthStr || this.filterBulanMonitoringOpname;
                 try {
@@ -3875,7 +4093,7 @@
                         const dd = String(d.getDate()).padStart(2, '0');
                         return `${yyyy}-${mm}-${dd}`;
                     }
-                } catch (e) {}
+                } catch (e) { }
 
                 return str;
             },
@@ -4110,11 +4328,89 @@
                 this.fetchData();
             },
 
+            buildGroupedDetailObat(rawList) {
+                if (typeof rawList === 'string') {
+                    try {
+                        rawList = JSON.parse(rawList);
+                    } catch (e) {
+                        rawList = [];
+                    }
+                }
+                if (!Array.isArray(rawList) || rawList.length === 0) return [];
+                
+                const groups = {};
+                const categoryOrder = [];
+
+                rawList.forEach(item => {
+                    if (!item) return;
+                    const name = (item.namaObat || item['Nama Obat'] || item.nama || item['nama'] || '').toString().trim();
+                    if (!name) return;
+
+                    // Match with inventoriObat
+                    const nameUpper = name.toUpperCase();
+                    const ob = (this.inventoriObat || []).find(o => {
+                        if (!o) return false;
+                        const oName = (o['Nama Obat'] || o['nama'] || o['namaObat'] || '').toString().trim().toUpperCase();
+                        return oName === nameUpper;
+                    });
+
+                    // Get Kategori name
+                    let kat = (item.kategori || item.Kategori || '').toString().trim();
+                    if (!kat && ob) {
+                        kat = (ob['Kategori'] || ob['kategori'] || ob['KATEGORI'] || ob[8] || '').toString().trim();
+                    }
+                    if (!kat) {
+                        kat = 'Lainnya / Tanpa Kategori';
+                    }
+                    
+                    if (!groups[kat]) {
+                        groups[kat] = [];
+                        categoryOrder.push(kat);
+                    }
+                    groups[kat].push({
+                        namaObat: name,
+                        kategori: kat,
+                        satuan: (item.satuan || item['Satuan'] || (ob ? ob['Satuan'] : '-')).toString(),
+                        jumlah: item['Jumlah'] !== undefined ? item['Jumlah'] : (item.jumlah !== undefined ? item.jumlah : ''),
+                        pemberian: item['Pemberian'] !== undefined ? item['Pemberian'] : (item.pemberian !== undefined ? item.pemberian : (item['Jumlah'] !== undefined ? item['Jumlah'] : (item.jumlah !== undefined ? item.jumlah : ''))),
+                        sumberDana: item['Sumber Dana'] || item.sumberDana || (ob ? ob['Sumber Dana'] : '-'),
+                        noBatch: item['No. Batch'] || item.noBatch || '-',
+                        ed: item['ED'] || item.ed || '-'
+                    });
+                });
+
+                // Order categories according to this.kategoriList (spreadsheet order)
+                const getKatIndex = (k) => {
+                    const idx = (this.kategoriList || []).indexOf(k);
+                    return idx === -1 ? 999999 : idx;
+                };
+                categoryOrder.sort((a, b) => getKatIndex(a) - getKatIndex(b));
+
+                const flat = [];
+                let itemNo = 1;
+                categoryOrder.forEach(kat => {
+                    groups[kat].sort((a, b) => String(a.namaObat).localeCompare(String(b.namaObat)));
+                    flat.push({
+                        _isCategoryHeader: true,
+                        kategori: kat,
+                        count: groups[kat].length
+                    });
+                    groups[kat].forEach(item => {
+                        flat.push({
+                            _isCategoryHeader: false,
+                            no: itemNo++,
+                            ...item
+                        });
+                    });
+                });
+
+                return flat;
+            },
+
             printSBBK(reqData) {
                 let dataToPrint = JSON.parse(JSON.stringify(reqData));
-                if (dataToPrint && dataToPrint['Detail Obat (JSON)']) {
-                    dataToPrint['Detail Obat (JSON)'].sort((a, b) => String(a.namaObat).localeCompare(String(b.namaObat)));
-                }
+                const rawList = dataToPrint['Detail Obat (JSON)'] || [];
+                dataToPrint['Detail Obat (JSON)'] = this.buildGroupedDetailObat(rawList);
                 this.printData = dataToPrint;
 
                 // Show print section, hide others via CSS print media query handle it but we need to ensure the dom updates first
@@ -4142,24 +4438,12 @@
             },
 
             printStokKeluar(group) {
-                // Map Stok Keluar group object to match printData structure
-                let sortedObatList = [...group.obatList].sort((a, b) => String(a['Nama Obat']).localeCompare(String(b['Nama Obat'])));
+                const rawList = group.obatList || [];
                 this.printData = {
                     'ID Permintaan': (group.allIds && group.allIds.length > 0) ? group.allIds[0].split('-').join('') : '-',
                     'Tanggal': group.tanggal || '',
                     'Unit/Jejaring': group.unitTujuan || '-',
-                    'Detail Obat (JSON)': sortedObatList.map(item => {
-                        const obatInfo = this.inventoriObat.find(o => o['Nama Obat'] === item['Nama Obat']);
-                        return {
-                            namaObat: item['Nama Obat'],
-                            satuan: obatInfo ? obatInfo['Satuan'] : '-',
-                            jumlah: item['Jumlah'],
-                            pemberian: item['Jumlah'],
-                            sumberDana: item['Sumber Dana'],
-                            noBatch: item['No. Batch'],
-                            ed: item['ED']
-                        };
-                    })
+                    'Detail Obat (JSON)': this.buildGroupedDetailObat(rawList)
                 };
 
                 // Wait for x-data update then print
