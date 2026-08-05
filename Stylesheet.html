@@ -1105,35 +1105,47 @@
         background: rgba(30, 58, 138, 0.15) !important;
     }
 
-    /* Fix SweetAlert backdrop for regular modals only (exclude toasts) */
-    body.swal2-shown {
-        overflow: auto !important;
-        height: 100% !important;
-    }
-
-    .swal2-container:not(.swal2-top-end):not(.swal2-top-start):not(.swal2-bottom-end):not(.swal2-bottom-start) {
+    /* Fix SweetAlert backdrop ONLY for regular dialog modals (never for toast notifications) */
+    body.swal2-shown:not(.swal2-toast-shown) .swal2-container:not(.swal2-no-backdrop) {
         backdrop-filter: blur(4px) !important;
+        -webkit-backdrop-filter: blur(4px) !important;
         background-color: rgba(15, 23, 42, 0.4) !important;
     }
 
-    /* Make Toast container background transparent without page backdrop */
+    /* All toast containers must strictly be transparent with no dark shadow or backdrop overlay */
+    body.swal2-toast-shown,
+    body.swal2-toast-shown .swal2-container,
+    .swal2-container.swal2-toast-shown,
+    .swal2-container.swal2-no-backdrop,
+    .swal2-container[class*="swal2-top"],
+    .swal2-container[class*="swal2-bottom"],
+    .swal2-container[class*="swal2-center-start"],
+    .swal2-container[class*="swal2-center-end"],
     .swal2-container.swal2-top-end,
     .swal2-container.swal2-top-start,
     .swal2-container.swal2-bottom-end,
     .swal2-container.swal2-bottom-start,
     .swal2-container.swal2-top,
     .swal2-container.swal2-bottom {
+        background: transparent !important;
         background-color: transparent !important;
         backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        box-shadow: none !important;
         pointer-events: none !important;
         padding: 0.75rem !important;
+    }
+
+    body.swal2-toast-shown .swal2-backdrop-show {
+        background: transparent !important;
+        background-color: transparent !important;
     }
 
     .swal2-toast {
         pointer-events: auto !important;
         border-radius: 1.25rem !important;
         padding: 0.85rem 1.25rem !important;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05) !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.04) !important;
         background: #ffffff !important;
         color: #1e293b !important;
         font-family: inherit !important;
@@ -1147,7 +1159,7 @@
         background: #0f172a !important;
         color: #f8fafc !important;
         border-color: rgba(51, 65, 85, 0.8) !important;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
     }
 
     .swal2-toast .swal2-title {
