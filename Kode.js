@@ -107,7 +107,7 @@ function createJejaringSheets(desaName) {
         { name: 'JEJ_' + cleanName + '_StokOpname', headers: ['ID Opname', 'Tanggal', 'Nama Obat', 'Stok Sistem APBD', 'Stok Sistem JKN', 'Stok Nyata APBD', 'Stok Nyata JKN', 'Keterangan'] },
         { name: 'JEJ_' + cleanName + '_StokMasuk', headers: ['ID Masuk', 'No SBBK', 'Tanggal', 'Pengirim', 'Tujuan Jejaring', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'No. Batch', 'ED', 'Status', 'ID Keluar'] }
     ];
-    sheetsToCreate.forEach(function(c) {
+    sheetsToCreate.forEach(function (c) {
         if (!ss.getSheetByName(c.name)) {
             var s = ss.insertSheet(c.name);
             s.appendRow(c.headers);
@@ -299,93 +299,56 @@ function getAllJejaringInventori() {
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var allSheets = ss.getSheets();
-    
+
     var jejaringList = getJejaringList();
-    var desaMap = {}; 
+    var desaMap = {};
     var result = {};
-    
-    jejaringList.forEach(function(j) {
+
+    jejaringList.forEach(function (j) {
         if (j && j.namaDesa) {
             var cleanName = String(j.namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
-            desaMap['JEJ_' + cleanName + '_Inventori'] = { type: 'inv', name: j.namaDesa };
-            desaMap['JEJ_' + cleanName + '_StokMasuk'] = { type: 'masuk', name: j.namaDesa };
-            desaMap['JEJ_' + cleanName + '_StokOpname'] = { type: 'opname', name: j.namaDesa };
+            desaMap['JEJ_' + cleanName + '_Inventori'] = j.namaDesa;
+            desaMap[cleanName + '_Inventori'] = j.namaDesa;
+            if (j.username) {
+                var cleanUser = String(j.username).trim().toUpperCase().replace(/\s+/g, '_');
+                desaMap['JEJ_' + cleanUser + '_Inventori'] = j.namaDesa;
+                desaMap[cleanUser + '_Inventori'] = j.namaDesa;
+            }
             result[j.namaDesa] = {};
         }
     });
 
-    // First pass: extract catalog from Inventori sheets
-    allSheets.forEach(function(sheet) {
+    allSheets.forEach(function (sheet) {
         var sheetName = sheet.getName();
-        var mapping = desaMap[sheetName];
-        if (mapping && mapping.type === 'inv') {
-            var data = sheet.getDataRange().getDisplayValues();
-            if (data.length > 1) {
-                var desaName = mapping.name;
-                for (var i = 1; i < data.length; i++) {
-                    var row = data[i];
-                    var namaObat = String(row[1] || '').trim().toUpperCase();
-                    if (namaObat) {
-                        result[desaName][namaObat] = {
-                            'ID': row[0] || '',
-                            'Nama Obat': row[1] || '',
-                            'Satuan': row[2] || '',
-                            'Stok APBD': 0, // Start at 0, dynamically compute
-                            'Stok JKN': 0,
-                            'Terakhir Opname': row[5] || '-'
-                        };
-                    }
-                }
-            }
-        }
-    });
+        var desaName = desaMap[sheetName];
+        if (!desaName) return;
 
-    // Second pass: aggregate Masuk
-    allSheets.forEach(function(sheet) {
-        var sheetName = sheet.getName();
-        var mapping = desaMap[sheetName];
-        if (mapping && mapping.type === 'masuk') {
-            var data = sheet.getDataRange().getDisplayValues();
-            if (data.length > 1) {
-                var desaName = mapping.name;
-                for (var i = 1; i < data.length; i++) {
-                    var row = data[i];
-                    var namaObat = String(row[5] || '').trim().toUpperCase(); // Col F
-                    if (namaObat && result[desaName][namaObat]) {
-                        var qty = parseInt(row[6]) || 0; // Col G
-                        var sumber = String(row[7] || '').trim().toUpperCase(); // Col H
-                        if (sumber === 'JKN') {
-                            result[desaName][namaObat]['Stok JKN'] += qty;
-                        } else {
-                            result[desaName][namaObat]['Stok APBD'] += qty;
-                        }
-                    }
-                }
-            }
-        }
-    });
+        var data = sheet.getDataRange().getDisplayValues();
+        if (data.length <= 1) return;
 
-    // Third pass: aggregate Opname differences
-    allSheets.forEach(function(sheet) {
-        var sheetName = sheet.getName();
-        var mapping = desaMap[sheetName];
-        if (mapping && mapping.type === 'opname') {
-            var data = sheet.getDataRange().getDisplayValues();
-            if (data.length > 1) {
-                var desaName = mapping.name;
-                for (var i = 1; i < data.length; i++) {
-                    var row = data[i];
-                    var namaObat = String(row[2] || '').trim().toUpperCase(); // Col C
-                    if (namaObat && result[desaName][namaObat]) {
-                        var sysAPBD = parseInt(row[3]) || 0; // Col D
-                        var sysJKN = parseInt(row[4]) || 0; // Col E
-                        var realAPBD = parseInt(row[5]) || 0; // Col F
-                        var realJKN = parseInt(row[6]) || 0; // Col G
-                        
-                        // Opname mathematically resets the baseline up to that point
-                        result[desaName][namaObat]['Stok APBD'] += (realAPBD - sysAPBD);
-                        result[desaName][namaObat]['Stok JKN'] += (realJKN - sysJKN);
-                    }
+        for (var i = 1; i < data.length; i++) {
+            var row = data[i];
+            var namaObat = String(row[1] || '').trim().toUpperCase();
+            if (namaObat) {
+                var id = String(row[0] || '').trim();
+                var satuan = String(row[2] || '').trim();
+                var apbd = parseInt(row[3]) || 0;
+                var jkn = parseInt(row[4]) || 0;
+                var opnameDate = row[5] || '-';
+
+                // If drug is already present, aggregate stock
+                if (!result[desaName][namaObat]) {
+                    result[desaName][namaObat] = {
+                        'ID': id,
+                        'Nama Obat': row[1] || '',
+                        'Satuan': satuan,
+                        'Stok APBD': apbd,
+                        'Stok JKN': jkn,
+                        'Terakhir Opname': opnameDate
+                    };
+                } else {
+                    result[desaName][namaObat]['Stok APBD'] += apbd;
+                    result[desaName][namaObat]['Stok JKN'] += jkn;
                 }
             }
         }
@@ -393,7 +356,7 @@ function getAllJejaringInventori() {
 
     // Finalize result format (convert map back to array)
     var finalResult = {};
-    jejaringList.forEach(function(j) {
+    jejaringList.forEach(function (j) {
         var desaName = j.namaDesa;
         if (desaName && result[desaName]) {
             finalResult[desaName] = Object.values(result[desaName]);
@@ -402,7 +365,7 @@ function getAllJejaringInventori() {
         }
     });
 
-    try { cache.put(cacheKey, JSON.stringify(finalResult), 45); } catch (e) { }
+    try { cache.put(cacheKey, JSON.stringify(finalResult), 600); } catch (e) { }
     return finalResult;
 }
 
@@ -433,14 +396,14 @@ function getAllJejaringOpnameStatus(targetMonth) {
 
     // Map clean desa name to real name
     var cleanDesaMap = {};
-    list.forEach(function(j) {
+    list.forEach(function (j) {
         if (j && j.namaDesa) {
             var cleanName = String(j.namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
             cleanDesaMap[cleanName] = j.namaDesa;
         }
     });
 
-    allSheets.forEach(function(sheet) {
+    allSheets.forEach(function (sheet) {
         var name = sheet.getName();
         if (name.indexOf('JEJ_') === 0) {
             var sParts = name.split('_');
@@ -458,17 +421,17 @@ function getAllJejaringOpnameStatus(targetMonth) {
                 var rows = data.slice(1);
                 if (suffix === 'Inventori') {
                     var headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
-                    parsed = rows.map(function(row) {
+                    parsed = rows.map(function (row) {
                         var obj = {};
-                        headers.forEach(function(h, i) { obj[h] = row[i] || ''; });
+                        headers.forEach(function (h, i) { obj[h] = row[i] || ''; });
                         return obj;
                     });
                     invSheetsMap[actualDesa] = parsed;
                 } else if (suffix === 'StokOpname') {
                     var opnameHeaders = ['ID Opname', 'Tanggal', 'Nama Obat', 'Stok Sistem APBD', 'Stok Sistem JKN', 'Stok Nyata APBD', 'Stok Nyata JKN', 'Keterangan'];
-                    parsed = rows.map(function(row) {
+                    parsed = rows.map(function (row) {
                         var obj = {};
-                        opnameHeaders.forEach(function(h, i) { obj[h] = row[i] || ''; });
+                        opnameHeaders.forEach(function (h, i) { obj[h] = row[i] || ''; });
                         return obj;
                     });
                     opnameSheetsMap[actualDesa] = parsed;
@@ -477,7 +440,7 @@ function getAllJejaringOpnameStatus(targetMonth) {
         }
     });
 
-    var result = list.map(function(j) {
+    var result = list.map(function (j) {
         const namaDesa = j.namaDesa || '';
         const inv = invSheetsMap[namaDesa] || [];
         const riwayat = opnameSheetsMap[namaDesa] || [];
@@ -486,7 +449,7 @@ function getAllJejaringOpnameStatus(targetMonth) {
         let latestTimestamp = 0;
         let isDoneTargetMonth = false;
 
-        inv.forEach(function(item) {
+        inv.forEach(function (item) {
             const dateVal = item['Terakhir Opname'];
             if (dateVal) {
                 const p = String(dateVal).trim().split('/');
@@ -506,7 +469,7 @@ function getAllJejaringOpnameStatus(targetMonth) {
             }
         });
 
-        riwayat.forEach(function(r) {
+        riwayat.forEach(function (r) {
             const dateVal = r['Tanggal'];
             if (dateVal) {
                 const p = String(dateVal).trim().split('/');
@@ -528,9 +491,9 @@ function getAllJejaringOpnameStatus(targetMonth) {
 
         let opnameItemCount = 0;
         if (latestDateStr) {
-            opnameItemCount = inv.filter(function(item) { return String(item['Terakhir Opname']).trim() === latestDateStr; }).length;
+            opnameItemCount = inv.filter(function (item) { return String(item['Terakhir Opname']).trim() === latestDateStr; }).length;
             if (opnameItemCount === 0 && riwayat.length > 0) {
-                opnameItemCount = riwayat.filter(function(r) { return String(r['Tanggal']).trim() === latestDateStr; }).length;
+                opnameItemCount = riwayat.filter(function (r) { return String(r['Tanggal']).trim() === latestDateStr; }).length;
             }
         }
 
@@ -570,7 +533,7 @@ function deleteJejaring(id) {
                 'JEJ_' + cleanName + '_StokMasuk',
                 'JEJ_' + cleanName + '_StokOpname'
             ];
-            sheetNames.forEach(function(sn) {
+            sheetNames.forEach(function (sn) {
                 var s = ss.getSheetByName(sn);
                 if (s) ss.deleteSheet(s);
             });
@@ -587,20 +550,20 @@ function deleteJejaring(id) {
                 }
             }
 
-                var extSheetId = String(rows[i][7] || '').trim();
-                if (extSheetId) {
-                    try {
-                        DriveApp.getFileById(extSheetId).setTrashed(true);
-                    } catch (e) {
-                        console.error('Failed to trash external spreadsheet: ' + e.toString());
-                    }
+            var extSheetId = String(rows[i][7] || '').trim();
+            if (extSheetId) {
+                try {
+                    DriveApp.getFileById(extSheetId).setTrashed(true);
+                } catch (e) {
+                    console.error('Failed to trash external spreadsheet: ' + e.toString());
                 }
+            }
 
-                // Delete row from Jejaring sheet
-                sheet.deleteRow(i + 1);
-                clearDataCache();
-                clearJejaringCache(namaDesa);
-                return { success: true, message: 'Jejaring dan seluruh datanya berhasil dihapus!' };
+            // Delete row from Jejaring sheet
+            sheet.deleteRow(i + 1);
+            clearDataCache();
+            clearJejaringCache(namaDesa);
+            return { success: true, message: 'Jejaring dan seluruh datanya berhasil dihapus!' };
         }
     }
     return { success: false, message: 'Jejaring tidak ditemukan!' };
@@ -721,7 +684,7 @@ function getAllData(isAdmin) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheetsMap = {};
     try {
-        ss.getSheets().forEach(function(s) { sheetsMap[s.getName()] = s; });
+        ss.getSheets().forEach(function (s) { sheetsMap[s.getName()] = s; });
     } catch (e) { }
 
     function fetchSheetData(sheetName) {
@@ -1085,7 +1048,7 @@ function saveStokOpnameJejaring(namaDesa, dataList) {
     var invRows = invSheet.getDataRange().getValues();
     var updated = 0;
 
-    dataList.forEach(function(item) {
+    dataList.forEach(function (item) {
         for (var i = 1; i < invRows.length; i++) {
             if (String(invRows[i][1]).trim().toUpperCase() === String(item.namaObat).trim().toUpperCase()) {
                 var realAPBD = parseInt(item.realAPBD) || 0;
@@ -1439,7 +1402,7 @@ function syncStockToJejaring(items) {
     const jejaringMap = {};
 
     // Normalization helper for loose matching
-    const cleanStr = function(str) {
+    const cleanStr = function (str) {
         return String(str || '')
             .trim()
             .toUpperCase()

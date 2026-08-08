@@ -142,14 +142,16 @@
             searchUser: '', // Search filter user
             searchOpname: '',
             filterStokOpname: 'semua',
+            pageOpname: 1,
+            perPageOpname: 50,
+            isMobile: typeof window !== 'undefined' ? window.innerWidth < 768 : false,
             searchLaporanSeluruhJejaring: '',
             filterStokLaporanJejaring: 'semua',
-            currentPageLaporanJejaring: 1,
-            itemsPerPageLaporanJejaring: 10,
+            filterKategoriLaporanJejaring: 'semua',
             allJejaringInventoriMap: {},
             isLoadingLaporanJejaring: false,
             _cachedLaporanRekapStokJejaring: null,
-            _cachedFilteredListOpname: null,
+            _laporanRekapJejaringKey: null,
 
             // Sub-Tab & Monitoring Opname Jejaring State
             subTabLaporanJejaring: 'rekap-stok', // 'rekap-stok' | 'monitoring-opname'
@@ -554,6 +556,7 @@
                 });
                 this.searchOpname = '';
                 this.filterStokOpname = 'semua';
+                this.pageOpname = 1;
                 Swal.fire({ icon: 'info', title: 'Reset Berhasil', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
             },
 
@@ -579,7 +582,8 @@
                 }));
 
                 this.isLoading = true;
-                runApi('saveStokOpnameJejaring', this.loginData.currentNama, payload).then(res => {
+                var targetNama = this.loginData.currentNama || this.loginData.currentUsername || '';
+                runApi('saveStokOpnameJejaring', targetNama, payload).then(res => {
                     this.isLoading = false;
                     if (res && res.success) {
                         // Update local inventory
@@ -759,12 +763,7 @@
                     this.fetchAdminLaporanJejaring();
                 }
 
-                // Watcher for Stok Opname list to calculate selisih
-                this.$watch('listOpname', (newList) => {
-                    newList.forEach(item => {
-                        // No auto-calc needed, selisih shown inline in table
-                    });
-                }, { deep: true });
+
 
                 // Watch jejaring page changes
                 this.$watch('currentPage', (page) => {
@@ -794,6 +793,14 @@
                         this.fetchAdminOpnameStatus(month);
                     }
                 });
+
+                this.$watch('searchOpname', () => { this.pageOpname = 1; });
+                this.$watch('filterStokOpname', () => { this.pageOpname = 1; });
+                if (typeof window !== 'undefined') {
+                    window.addEventListener('resize', () => {
+                        this.isMobile = window.innerWidth < 768;
+                    });
+                }
             },
 
             scrollToTopInventori() {
@@ -1058,6 +1065,8 @@
                 this._laporanCacheKey = null;
                 this._cachedLaporanJejaring = null;
                 this._laporanJejaringKey = null;
+                this._cachedLaporanRekapStokJejaring = null;
+                this._laporanRekapJejaringKey = null;
                 this._cachedFilteredPublicObat = null;
                 this._publicObatCacheKey = null;
                 this._cachedGroupedStokMasuk = null;
@@ -1819,14 +1828,20 @@
                 }
 
                 // Export Matrix Rekap Stok Seluruh Jejaring
+                const flatRows = this.flatGroupedLaporanRekapStokJejaring || [];
                 const rows = this.laporanRekapStokJejaring || [];
-                if (rows.length === 0) {
+                if (rows.length === 0 || flatRows.length === 0) {
                     return Swal.fire({ icon: 'warning', title: 'Data Kosong', text: 'Tidak ada data rekap stok jejaring untuk diexport.' });
                 }
                 const subHeaders = this.jejaringSubHeaders || [];
                 const jejaringList = Array.isArray(this.jejaringList) ? this.jejaringList : [];
 
                 let tableHtml = `
+                    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+                    <head>
+                        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+                    </head>
+                    <body>
                     <table border="1">
                         <thead>
                             <tr>
@@ -1868,23 +1883,34 @@
                         <tbody>
                 `;
 
-                rows.forEach(row => {
-                    tableHtml += `
-                        <tr>
-                            <td><b>${row.nama}</b></td>
-                            <td style="text-align: center;">${row.satuan}</td>
-                    `;
-                    subHeaders.forEach(col => {
-                        const data = row.perJejaring[col.desa] || { apbd: 0, jkn: 0 };
-                        const val = col.type === 'APBD' ? data.apbd : data.jkn;
-                        tableHtml += `<td style="text-align: center; ${val > 0 ? 'font-weight: bold;' : 'color: #94a3b8;'}">${val}</td>`;
-                    });
-                    tableHtml += `
-                            <td style="text-align: center; font-weight: bold; color: #166534; background-color: #f0fdf4;">${row.totalAPBD || 0}</td>
-                            <td style="text-align: center; font-weight: bold; color: #6b21a8; background-color: #faf5ff;">${row.totalJKN || 0}</td>
-                            <td style="text-align: center; font-weight: bold; color: #047857; background-color: #d1fae5;">${row.totalAkhir || 0}</td>
-                        </tr>
-                    `;
+                flatRows.forEach(row => {
+                    if (row._isGroupHeader) {
+                        const katTitle = String(row._groupKategori || 'Lainnya / Tanpa Kategori').toUpperCase();
+                        tableHtml += `
+                            <tr style="background-color: #fef3c7;">
+                                <td colspan="${subHeaders.length + 5}" style="background-color: #fef3c7; color: #92400e; font-weight: bold; text-align: left; padding: 6px 12px; font-size: 11px;">
+                                    KATEGORI: ${katTitle} (${row._groupCount || 0} OBAT)
+                                </td>
+                            </tr>
+                        `;
+                    } else {
+                        tableHtml += `
+                            <tr>
+                                <td><b>${row.nama}</b></td>
+                                <td style="text-align: center;">${row.satuan}</td>
+                        `;
+                        subHeaders.forEach(col => {
+                            const data = (row.perJejaring && row.perJejaring[col.desa]) || { apbd: 0, jkn: 0 };
+                            const val = col.type === 'APBD' ? data.apbd : data.jkn;
+                            tableHtml += `<td style="text-align: center; ${val > 0 ? 'font-weight: bold;' : 'color: #94a3b8;'}">${val}</td>`;
+                        });
+                        tableHtml += `
+                                <td style="text-align: center; font-weight: bold; color: #166534; background-color: #f0fdf4;">${row.totalAPBD || 0}</td>
+                                <td style="text-align: center; font-weight: bold; color: #6b21a8; background-color: #faf5ff;">${row.totalJKN || 0}</td>
+                                <td style="text-align: center; font-weight: bold; color: #047857; background-color: #d1fae5;">${row.totalAkhir || 0}</td>
+                            </tr>
+                        `;
+                    }
                 });
 
                 // Summary Footer
@@ -1895,7 +1921,7 @@
 
                 subHeaders.forEach(col => {
                     const totalVal = rows.reduce((acc, r) => {
-                        const data = r.perJejaring[col.desa] || { apbd: 0, jkn: 0 };
+                        const data = (r.perJejaring && r.perJejaring[col.desa]) || { apbd: 0, jkn: 0 };
                         return acc + (col.type === 'APBD' ? (data.apbd || 0) : (data.jkn || 0));
                     }, 0);
                     tableHtml += `<td style="text-align: center;">${totalVal}</td>`;
@@ -1912,6 +1938,8 @@
                         </tr>
                     </tbody>
                 </table>
+                </body>
+                </html>
                 `;
 
                 const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
@@ -3433,18 +3461,53 @@
                 const existingMap = new Map();
                 (this.listOpname || []).forEach(o => {
                     if (o && (o.id || o.nama)) {
-                        existingMap.set(String(o.id || o.nama), o);
+                        existingMap.set(String(o.id || o.nama).trim().toUpperCase(), o);
                     }
                 });
 
-                // Pre-build O(1) Map for jejaringInventori lookup to eliminate lag
                 const jejMap = new Map();
-                if (this.loginData.role === 'jejaring' && Array.isArray(this.jejaringInventori)) {
+                if (Array.isArray(this.jejaringInventori)) {
                     this.jejaringInventori.forEach(j => {
                         if (j) {
-                            if (j['ID']) jejMap.set(String(j['ID']).trim(), j);
-                            if (j['Nama Obat']) jejMap.set(String(j['Nama Obat']).trim().toUpperCase(), j);
+                            const jId = String(j['ID'] || j.id || '').trim();
+                            const jName = String(j['Nama Obat'] || j.namaObat || j.nama || '').trim().toUpperCase();
+                            if (jId) jejMap.set(jId, j);
+                            if (jName) jejMap.set(jName, j);
                         }
+                    });
+                }
+
+                // Precompute dynamic stocks for Jejaring from StokMasuk (SBBK) + StokOpname history
+                const jejDynamicStockMap = new Map();
+                if (this.loginData.role === 'jejaring') {
+                    (this.jejaringStokMasukList || []).forEach(sm => {
+                        if (!sm) return;
+                        const nameKey = String(sm['Nama Obat'] || sm.namaObat || '').trim().toUpperCase();
+                        if (!nameKey) return;
+                        const qty = parseInt(sm['Jumlah']) || 0;
+                        const isAPBD = String(sm['Sumber Dana'] || 'APBD').trim().toUpperCase() === 'APBD';
+
+                        if (!jejDynamicStockMap.has(nameKey)) {
+                            jejDynamicStockMap.set(nameKey, { apbd: 0, jkn: 0 });
+                        }
+                        const s = jejDynamicStockMap.get(nameKey);
+                        if (isAPBD) s.apbd += qty;
+                        else s.jkn += qty;
+                    });
+
+                    (this.jejaringOpnameList || []).forEach(op => {
+                        if (!op) return;
+                        const nameKey = String(op['Nama Obat'] || op.namaObat || '').trim().toUpperCase();
+                        if (!nameKey) return;
+                        const diffAPBD = (parseInt(op['Stok Nyata APBD']) || 0) - (parseInt(op['Stok Sistem APBD']) || 0);
+                        const diffJKN = (parseInt(op['Stok Nyata JKN']) || 0) - (parseInt(op['Stok Sistem JKN']) || 0);
+
+                        if (!jejDynamicStockMap.has(nameKey)) {
+                            jejDynamicStockMap.set(nameKey, { apbd: 0, jkn: 0 });
+                        }
+                        const s = jejDynamicStockMap.get(nameKey);
+                        s.apbd = Math.max(0, s.apbd + diffAPBD);
+                        s.jkn = Math.max(0, s.jkn + diffJKN);
                     });
                 }
 
@@ -3452,56 +3515,26 @@
                     const id = String(item['ID'] || item.id || '');
                     const nama = String(item['Nama Obat'] || item.nama || '');
                     const satuan = String(item['Satuan'] || item.satuan || '');
+                    const keyUpper = nama.trim().toUpperCase();
+                    const idTrimmed = id.trim();
 
-                    let stokAPBD = parseInt(item['Stok APBD']) || 0;
-                    let stokJKN = parseInt(item['Stok JKN']) || 0;
+                    let stokAPBD = parseInt(item['Stok APBD'] ?? item.stokAPBD ?? item['Stok'] ?? item.stok ?? 0) || 0;
+                    let stokJKN = parseInt(item['Stok JKN'] ?? item.stokJKN ?? 0) || 0;
 
                     if (this.loginData.role === 'jejaring') {
-                        // Calculate REAL-TIME system stock based on transactions (Masuk) and adjustments (Opname)
-                        // to prevent desync issues with static sheet values.
-                        let runAPBD = 0;
-                        let runJKN = 0;
+                        const jItem = (idTrimmed && jejMap.get(idTrimmed)) || jejMap.get(keyUpper);
+                        const staticAPBD = jItem ? (parseInt(jItem['Stok APBD'] ?? jItem.stokAPBD ?? 0) || 0) : 0;
+                        const staticJKN = jItem ? (parseInt(jItem['Stok JKN'] ?? jItem.stokJKN ?? 0) || 0) : 0;
 
-                        // Add all incoming stock
-                        if (Array.isArray(this.jejaringStokMasukList)) {
-                            this.jejaringStokMasukList.forEach(trx => {
-                                const trxName = String(trx['Nama Obat'] || trx.namaObat || '').trim().toUpperCase();
-                                if (trxName === nama.trim().toUpperCase()) {
-                                    const qty = parseInt(trx['Jumlah'] || trx.jumlah || 0) || 0;
-                                    const isJKN = String(trx['Sumber Dana'] || trx.sumberDana || '').trim().toUpperCase() === 'JKN';
-                                    if (isJKN) runJKN += qty; else runAPBD += qty;
-                                }
-                            });
-                        }
+                        const dyn = jejDynamicStockMap.get(keyUpper);
+                        const dynAPBD = dyn ? dyn.apbd : 0;
+                        const dynJKN = dyn ? dyn.jkn : 0;
 
-                        // Apply the latest opname adjustments to reset the baseline
-                        // (Only taking the latest opname for this drug, or iterating chronologically)
-                        // Actually, simpler: just iterate chronologically and let opname override current running total
-                        if (Array.isArray(this.jejaringOpnameList)) {
-                            // Sort chronologically (assuming they are appended in order, or we can sort by ID which contains timestamp)
-                            const sortedOpname = [...this.jejaringOpnameList].sort((a, b) => {
-                                const idA = String(a['ID Opname'] || a.id || '');
-                                const idB = String(b['ID Opname'] || b.id || '');
-                                return idA.localeCompare(idB);
-                            });
-
-                            sortedOpname.forEach(op => {
-                                const opName = String(op['Nama Obat'] || op.nama || '').trim().toUpperCase();
-                                if (opName === nama.trim().toUpperCase()) {
-                                    const realAPBD = parseInt(op['Stok Nyata APBD']) || 0;
-                                    const realJKN = parseInt(op['Stok Nyata JKN']) || 0;
-                                    // Opname sets a new baseline, overwriting past transactions up to this point
-                                    runAPBD = realAPBD;
-                                    runJKN = realJKN;
-                                }
-                            });
-                        }
-
-                        stokAPBD = runAPBD;
-                        stokJKN = runJKN;
+                        stokAPBD = Math.max(staticAPBD, dynAPBD);
+                        stokJKN = Math.max(staticJKN, dynJKN);
                     }
 
-                    const existing = existingMap.get(id) || existingMap.get(nama);
+                    const existing = existingMap.get(idTrimmed.toUpperCase()) || existingMap.get(keyUpper);
 
                     return {
                         id: id,
@@ -3513,13 +3546,10 @@
                         realJKN: (existing && existing.realJKN !== null && existing.realJKN !== undefined) ? existing.realJKN : null,
                         keterangan: existing ? (existing.keterangan || '') : ''
                     };
-                }).filter(Boolean);
+                }).filter(item => item.nama);
             },
 
             get filteredListOpname() {
-                if (this.currentPage !== 'stok-opname') {
-                    return this._cachedFilteredListOpname || [];
-                }
                 let list = (this.listOpname || []).filter(Boolean);
 
                 // Filter ketersediaan stok & status opname
@@ -3540,7 +3570,6 @@
                         item && (item.nama || '').toLowerCase().includes(search)
                     );
                 }
-                this._cachedFilteredListOpname = list;
                 return list;
             },
 
@@ -3610,7 +3639,10 @@
                 if (this.currentPage !== 'admin-laporan-jejaring') {
                     return this._cachedLaporanRekapStokJejaring || [];
                 }
-                const token = this._dataUpdateToken; // Dependency trigger for Alpine.js reactivity
+                const depKey = `${this._dataUpdateToken}_${this.filterStokLaporanJejaring}_${this.filterKategoriLaporanJejaring}_${this.searchLaporanSeluruhJejaring}|${(this.jejaringList || []).length}|${(this.inventoriObat || []).length}|${Object.keys(this.allJejaringInventoriMap || {}).length}`;
+                if (this._laporanRekapJejaringKey === depKey && this._cachedLaporanRekapStokJejaring) {
+                    return this._cachedLaporanRekapStokJejaring;
+                }
                 const masterList = Array.isArray(this.inventoriObat) ? this.inventoriObat : [];
                 const jejaringList = Array.isArray(this.jejaringList) ? this.jejaringList : [];
                 const invMap = this.allJejaringInventoriMap || {};
@@ -3627,7 +3659,8 @@
                             nama: nama,
                             satuan: String(m['Satuan'] || m.satuan || ''),
                             gudangAPBD: parseInt(m['Stok APBD']) || 0,
-                            gudangJKN: parseInt(m['Stok JKN']) || 0
+                            gudangJKN: parseInt(m['Stok JKN']) || 0,
+                            kategori: (m['Kategori'] || m['kategori'] || m['KATEGORI'] || m[8] || '').toString().trim()
                         });
                     }
                 });
@@ -3644,7 +3677,8 @@
                                     nama: nama,
                                     satuan: String(m['Satuan'] || m.satuan || ''),
                                     gudangAPBD: 0,
-                                    gudangJKN: 0
+                                    gudangJKN: 0,
+                                    kategori: (m['Kategori'] || m['kategori'] || m['KATEGORI'] || '').toString().trim()
                                 });
                             }
                         });
@@ -3716,6 +3750,7 @@
                         id,
                         nama,
                         satuan,
+                        kategori: obat.kategori || '',
                         perJejaring,
                         columns,
                         totalAPBD: grandAPBD,
@@ -3725,6 +3760,15 @@
                 });
 
                 let result = rows;
+                if (this.filterKategoriLaporanJejaring && this.filterKategoriLaporanJejaring !== 'semua') {
+                    if (this.filterKategoriLaporanJejaring === 'Tanpa Kategori') {
+                        result = result.filter(r => !r.kategori || r.kategori.trim() === '' || r.kategori === 'Lainnya / Tanpa Kategori');
+                    } else {
+                        const targetKat = this.filterKategoriLaporanJejaring.trim().toLowerCase();
+                        result = result.filter(r => (r.kategori || '').trim().toLowerCase() === targetKat);
+                    }
+                }
+
                 if (this.filterStokLaporanJejaring === 'tersedia') {
                     result = result.filter(r => r.totalAkhir > 0);
                 } else if (this.filterStokLaporanJejaring === 'kosong') {
@@ -3737,19 +3781,49 @@
                 }
 
                 this._cachedLaporanRekapStokJejaring = result;
+                this._laporanRekapJejaringKey = depKey;
                 return result;
             },
 
-            get paginatedLaporanRekapStokJejaring() {
+            // Flat grouped rows for the rekap table: category header rows interleaved with
+            // medicine rows. Mirrors flatGroupedLaporanInventori so the table shows ALL drugs,
+            // grouped per kategori, without pagination.
+            get flatGroupedLaporanRekapStokJejaring() {
                 const list = this.laporanRekapStokJejaring;
-                const start = (this.currentPageLaporanJejaring - 1) * this.itemsPerPageLaporanJejaring;
-                const end = start + this.itemsPerPageLaporanJejaring;
-                return list.slice(start, end);
-            },
+                if (!Array.isArray(list) || list.length === 0) return [];
 
-            get totalPagesLaporanJejaring() {
-                const list = this.laporanRekapStokJejaring;
-                return Math.ceil(list.length / this.itemsPerPageLaporanJejaring) || 1;
+                const groupsMap = {};
+                const categoryOrder = [];
+
+                list.forEach(item => {
+                    const kat = (item.kategori || '').trim() || 'Lainnya / Tanpa Kategori';
+                    if (kat && !groupsMap[kat]) {
+                        groupsMap[kat] = [];
+                        categoryOrder.push(kat);
+                    }
+                    groupsMap[kat].push(item);
+                });
+
+                // Urutan kategori mengikuti urutan kemunculan di spreadsheet;
+                // kategori kosong ('Lainnya / Tanpa Kategori') selalu diletakkan di akhir.
+                const tanpaIdx = categoryOrder.indexOf('Lainnya / Tanpa Kategori');
+                if (tanpaIdx !== -1 && tanpaIdx !== categoryOrder.length - 1) {
+                    categoryOrder.splice(tanpaIdx, 1);
+                    categoryOrder.push('Lainnya / Tanpa Kategori');
+                }
+
+                const flat = [];
+                categoryOrder.forEach(kat => {
+                    flat.push({
+                        _isGroupHeader: true,
+                        _groupKategori: kat,
+                        _groupCount: groupsMap[kat].length,
+                        id: 'g_' + kat,
+                        columns: []
+                    });
+                    groupsMap[kat].forEach(item => flat.push(item));
+                });
+                return flat;
             },
 
             async fetchAdminOpnameStatus(monthStr) {
