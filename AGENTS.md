@@ -9,7 +9,7 @@
   - **Jejaring demo** (`demo-jejaring.html` → `dist/demo-jejaring.html`) — Self-contained Alpine.js prototype with its own `demoApp()` (does not use `appData()`).
 - Shared CSS: `Stylesheet.html`. Shared JS: `JavaScript.html` (Gudang only; Apotek has its own inline JS).
 - Runtime: `google.script.run` inside Apps Script, or `runApi()` via `fetchFromAppsScript()` on Vercel/localhost, which POSTs `{ action, args }` to the Web App URL.
-- `doGet()` in `Kode.js:4` serves `Index` or `Index Apotek` based on `?p=` parameter. `doPost()` in `Kode.js:2175` is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` (lines 2176-2225) are permitted.
+- `doGet()` in `Kode.js:4` serves `Index` or `Index Apotek` based on `?p=` parameter. `doPost()` in `Kode.js:2179` is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` (lines 2180-2231) are permitted.
 
 ## Commands
 
@@ -41,7 +41,7 @@ Two git remotes: `origin` → production (`m4zzt3/Gudang-Farmasi-Puskesmas-Sekar
 
 ## Frontend–backend sync rules
 
-- Every `Kode.js` function called via `runApi('name')` must be in `ALLOWED_ACTIONS` inside `doPost()` (lines 2176-2225), or Vercel will reject it.
+- Every `Kode.js` function called via `runApi('name')` must be in `ALLOWED_ACTIONS` inside `doPost()` (lines 2180-2231), or Vercel will reject it.
 - Backend signature changes must also update the frontend caller and — for local preview — the inline fallback logic (scattered mock behavior, not a single mock object).
 - Sheet schema changes require coordinated updates: `setupDatabase()` headers, data parsing in `Kode.js`, and frontend state in `JavaScript.html`.
 
