@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gudang-farmasi-v7';
+const CACHE_NAME = 'gudang-farmasi-v9';
 const ASSETS = [
   '/',
   '/index.html',
@@ -38,6 +38,20 @@ self.addEventListener('fetch', (e) => {
 
   // Bypass cache for Apps Script API URL
   if (e.request.url.includes('script.google.com') || e.request.url.includes('script.googleusercontent.com')) {
+    return;
+  }
+
+  // Network-first for HTML / navigation requests so updates appear immediately on refresh
+  if (e.request.mode === 'navigate' || e.request.destination === 'document') {
+    e.respondWith(
+      fetch(e.request).then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+        }
+        return networkResponse;
+      }).catch(() => caches.match(e.request))
+    );
     return;
   }
 

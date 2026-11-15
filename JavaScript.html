@@ -893,11 +893,16 @@
                         <title>Cetak Blangko Stok Opname - ${namaUnit}</title>
                         <style>
                             @page { size: A4 portrait; margin: 8mm; }
-                            body { font-family: Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 8px; }
-                            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 8px; }
-                            .header h2 { margin: 0; font-size: 11.5pt; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; }
-                            .header h3 { margin: 2px 0 0 0; font-size: 10.5pt; text-transform: uppercase; color: #0f172a; }
-                            .header p { margin: 2px 0 0 0; font-size: 8.5pt; color: #64748b; }
+                            body { font-family: Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                            .kop-surat { display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double #000; padding-bottom: 8px; margin-bottom: 10px; }
+                            .kop-logo { width: 65px; flex-shrink: 0; }
+                            .kop-logo img { width: 100%; height: auto; }
+                            .kop-text { flex-grow: 1; text-align: center; padding: 0 12px; color: #000; }
+                            .kop-text h1 { font-size: 13.5pt; font-weight: bold; margin: 0; line-height: 1.2; text-transform: uppercase; }
+                            .kop-text h2 { font-size: 12pt; font-weight: bold; margin: 2px 0; line-height: 1.2; text-transform: uppercase; }
+                            .kop-text p { margin: 2px 0 0 0; font-size: 8.5pt; color: #000; }
+                            .judul-laporan { text-align: center; margin-bottom: 8px; }
+                            .judul-laporan p { margin: 0; font-size: 10pt; font-weight: bold; text-decoration: underline; color: #0f172a; }
                             .info-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; font-size: 9pt; display: flex; justify-content: space-between; }
                             .info-box strong { color: #0f172a; }
                             table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
@@ -910,11 +915,23 @@
                         </style>
                     </head>
                     <body>
-                        <div class="header">
-                            <h2>${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h2>
-                            <h2>${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
-                            <h3>${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h3>
-                            <p style="margin-top: 2px;"><strong>BLANGKO STOK OPNAME (PERHITUNGAN STOK FISIK)</strong></p>
+                        <div class="kop-surat">
+                            <div class="kop-logo">
+                                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab">
+                            </div>
+                            <div class="kop-text">
+                                <h1>${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                                <h2>${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                                <h2>${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h2>
+                                <p>${this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
+                            </div>
+                            <div class="kop-logo">
+                                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada">
+                            </div>
+                        </div>
+
+                        <div class="judul-laporan">
+                            <p>BLANGKO STOK OPNAME (PERHITUNGAN STOK FISIK)</p>
                         </div>
 
                         <div class="info-box">
@@ -940,9 +957,24 @@
                             </tbody>
                         </table>
 
-                        <p style="font-size: 8.5pt; color: #64748b; margin-top: -8px; margin-bottom: 4px;">
+                        <p style="font-size: 8.5pt; color: #64748b; margin-top: -8px; margin-bottom: 10px;">
                             * Isi kolom <strong>Stok Fisik</strong> dengan hasil perhitungan nyata di gudang, lalu masukkan kembali ke aplikasi &amp; klik <strong>Simpan Opname</strong>.
                         </p>
+
+                        <table style="width: 100%; border: none !important; margin-top: 16px; font-size: 9pt; page-break-inside: avoid; break-inside: avoid;">
+                            <tr>
+                                <td style="border: none !important; padding: 0; text-align: center; width: 50%; vertical-align: top;">
+                                    Mengetahui,<br><span>${(this.appSettings && this.appSettings.jabatanKepalaPuskesmas) || 'Kepala Puskesmas'}</span><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${(this.appSettings && this.appSettings.namaKepalaPuskesmas) || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                    <span>NIP. ${(this.appSettings && this.appSettings.nipKepalaPuskesmas) || '19730601 199503 1 004'}</span>
+                                </td>
+                                <td style="border: none !important; padding: 0; text-align: center; width: 50%; vertical-align: top;">
+                                    <span>${(this.appSettings && this.appSettings.jabatanPetugas) || 'Petugas Gudang Farmasi'}</span>,<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${(this.appSettings && this.appSettings.namaPetugas) || 'TEGUH BUDIONO'}</span>
+                                    ${(this.appSettings && this.appSettings.nipPetugas) ? ('<br><span>NIP. ' + this.appSettings.nipPetugas + '</span>') : ''}
+                                </td>
+                            </tr>
+                        </table>
 
                         <script>
                             window.onload = function() {
@@ -2494,28 +2526,46 @@
                     <head>
                         <title>Cetak Pemantauan Status Stok Opname Jejaring</title>
                         <style>
-                            @page { size: A4 portrait; margin: 12mm; }
-                            body { font-family: Arial, sans-serif; font-size: 10pt; color: #0f172a; margin: 0; padding: 15px; }
-                            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 15px; }
-                            .header h2 { margin: 0; font-size: 13pt; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; }
-                            .header h3 { margin: 4px 0 0 0; font-size: 11pt; text-transform: uppercase; color: #059669; }
-                            .header p { margin: 4px 0 0 0; font-size: 9pt; color: #64748b; }
-                            .summary-box { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 15px; font-size: 9.5pt; text-align: center; }
+                            @page { size: A4 portrait; margin: 10mm; }
+                            body { font-family: Arial, sans-serif; font-size: 9.5pt; color: #0f172a; margin: 0; padding: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                            .kop-surat { display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double #000; padding-bottom: 8px; margin-bottom: 10px; }
+                            .kop-logo { width: 65px; flex-shrink: 0; }
+                            .kop-logo img { width: 100%; height: auto; }
+                            .kop-text { flex-grow: 1; text-align: center; padding: 0 12px; color: #000; }
+                            .kop-text h1 { font-size: 14pt; font-weight: bold; margin: 0; line-height: 1.2; text-transform: uppercase; }
+                            .kop-text h2 { font-size: 12.5pt; font-weight: bold; margin: 2px 0; line-height: 1.2; text-transform: uppercase; }
+                            .kop-text p { margin: 2px 0 0 0; font-size: 9pt; color: #000; }
+                            .judul-laporan { text-align: center; margin-bottom: 10px; }
+                            .judul-laporan h3 { margin: 0; font-size: 11.5pt; font-weight: bold; text-transform: uppercase; text-decoration: underline; color: #0f172a; }
+                            .judul-laporan p { margin: 3px 0 0 0; font-size: 9pt; color: #334155; }
+                            .summary-box { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; margin-bottom: 12px; font-size: 9pt; text-align: center; }
                             .summary-item { font-weight: bold; }
-                            .summary-item span { display: block; font-size: 12pt; margin-top: 2px; }
-                            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 9.5pt; }
-                            th, td { border: 1px solid #94a3b8; padding: 6px 10px; }
-                            th { background-color: #f1f5f9; text-transform: uppercase; font-size: 8.5pt; text-align: center; font-weight: bold; }
-                            .ttd-table { width: 100%; border: none !important; margin-top: 40px; font-size: 9.5pt; }
-                            .ttd-table td { border: none !important; padding: 0; text-align: center; width: 50%; }
+                            .summary-item span { display: block; font-size: 11pt; margin-top: 2px; }
+                            table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 9pt; }
+                            table.data-table th, table.data-table td { border: 1px solid #94a3b8; padding: 5px 8px; }
+                            table.data-table th { background-color: #f1f5f9; text-transform: uppercase; font-size: 8pt; text-align: center; font-weight: bold; }
+                            .ttd-table { width: 100%; border: none !important; margin-top: 24px; font-size: 9.5pt; page-break-inside: avoid; break-inside: avoid; color: #000; }
+                            .ttd-table td { border: none !important; padding: 0; text-align: center; width: 50%; vertical-align: top; }
                         </style>
                     </head>
                     <body>
-                        <div class="header">
-                            <h2>${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h2>
-                            <h2>${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
-                            <h3>${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h3>
-                            <p style="margin-top: 2px;"><strong>PEMANTAUAN STATUS STOK OPNAME JEJARING</strong></p>
+                        <div class="kop-surat">
+                            <div class="kop-logo">
+                                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab">
+                            </div>
+                            <div class="kop-text">
+                                <h1>${(this.appSettings && this.appSettings.pemerintahKabupaten) || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                                <h2>${(this.appSettings && this.appSettings.dinasKesehatan) || 'DINAS KESEHATAN'}</h2>
+                                <h2>${(this.appSettings && this.appSettings.namaPuskesmas) || 'PUSKESMAS SEKAR'}</h2>
+                                <p>${(this.appSettings && this.appSettings.alamatPuskesmas) || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
+                            </div>
+                            <div class="kop-logo">
+                                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada">
+                            </div>
+                        </div>
+
+                        <div class="judul-laporan">
+                            <h3>PEMANTAUAN STATUS STOK OPNAME JEJARING</h3>
                             <p>Periode: <strong>${blnText}</strong> | Dicetak pada: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                         </div>
 
@@ -2526,7 +2576,7 @@
                             <div class="summary-item">Capaian Opname <span style="color:#059669;">${persen}%</span></div>
                         </div>
 
-                        <table>
+                        <table class="data-table">
                             <thead>
                                 <tr>
                                     <th style="width: 35px;">No</th>
@@ -2544,14 +2594,14 @@
                         <table class="ttd-table">
                             <tr>
                                 <td>
-                                    Mengetahui,<br><span>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}</span><br><br><br><br>
-                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
-                                    <span>${this.appSettings.nipKepalaPuskesmas ? ('NIP. ' + this.appSettings.nipKepalaPuskesmas) : ''}</span>
+                                    Mengetahui,<br><span>${(this.appSettings && this.appSettings.jabatanKepalaPuskesmas) || 'Kepala Puskesmas'}</span><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${(this.appSettings && this.appSettings.namaKepalaPuskesmas) || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                    <span>NIP. ${(this.appSettings && this.appSettings.nipKepalaPuskesmas) || '19730601 199503 1 004'}</span>
                                 </td>
                                 <td>
-                                    <span>${this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'}</span>,<br><br><br><br><br>
-                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaPetugas || 'TEGUH BUDIONO'}</span>
-                                    ${this.appSettings.nipPetugas ? ('<br><span>NIP. ' + this.appSettings.nipPetugas + '</span>') : ''}
+                                    <span>${(this.appSettings && this.appSettings.jabatanPetugas) || 'Petugas Gudang Farmasi'}</span>,<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${(this.appSettings && this.appSettings.namaPetugas) || 'TEGUH BUDIONO'}</span>
+                                    ${(this.appSettings && this.appSettings.nipPetugas) ? ('<br><span>NIP. ' + this.appSettings.nipPetugas + '</span>') : ''}
                                 </td>
                             </tr>
                         </table>
