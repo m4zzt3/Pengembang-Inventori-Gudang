@@ -1,5 +1,32 @@
 <!-- Application Logic -->
 <script>
+    // Global SweetAlert2 patch to prevent all layout shifts, body padding-right, and height glitch
+    (function () {
+        const patchSwal = function () {
+            if (window.Swal && !window.Swal._antiGlitchPatched) {
+                window.Swal._antiGlitchPatched = true;
+                const origFire = window.Swal.fire.bind(window.Swal);
+                window.Swal.fire = function (...args) {
+                    if (args.length === 1 && typeof args[0] === 'object' && args[0] !== null) {
+                        args[0].scrollbarPadding = false;
+                        args[0].heightAuto = false;
+                    }
+                    return origFire(...args);
+                };
+                if (window.Swal.mixin) {
+                    const origMixin = window.Swal.mixin.bind(window.Swal);
+                    window.Swal.mixin = function (options) {
+                        options = Object.assign({ scrollbarPadding: false, heightAuto: false }, options);
+                        return origMixin(options);
+                    };
+                }
+            }
+        };
+        patchSwal();
+        document.addEventListener('DOMContentLoaded', patchSwal);
+        window.addEventListener('load', patchSwal);
+    })();
+
     // Environment detection: use google.script.run in Apps Script, fetchFromAppsScript elsewhere (localhost, Vercel)
 
     // Helper untuk mendeteksi lingkungan Vercel/Lokal
@@ -16,14 +43,32 @@
     const PROD_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec';
 
     // Aktifkan PROD_WEB_APP_URL untuk Produksi, atau ubah ke DEV_WEB_APP_URL untuk Pengembang
+    // >>> SEMENTARA AKTIF KE PRODUKSI (untuk pengujian) <<<
     const WEB_APP_URLS = [
         PROD_WEB_APP_URL
     ];
 
+    // Aksi yang MENULIS ke database. Aksi ini TIDAK boleh di-retry otomatis,
+    // karena kalau response gagal di-parse (mis. CORS/redirect Apps Script) padahal
+    // backend sudah sukses menyimpan, retry akan menyimpan data BERULANG (double/triple save).
+    const WRITE_ACTIONS = [
+        'saveObat', 'deleteObat', 'saveStokMasuk', 'updateStokMasuk', 'updateSingleStokMasuk',
+        'deleteStokMasuk', 'saveStokKeluar', 'updateStokKeluar', 'updateSingleStokKeluar',
+        'deleteStokKeluar', 'submitPermintaan', 'validasiPermintaan', 'selesaikanPermintaan', 'tolakPermintaan',
+        'saveUser', 'deleteUser', 'changeOwnPassword', 'saveMenu', 'deleteMenu',
+        'saveInformasi', 'deleteInformasi', 'saveSettings', 'saveJejaring', 'deleteJejaring',
+        'saveStokOpnameJejaring', 'reverseJejaringStock', 'syncDrugsToJejaring',
+        'saveResepToSheet', 'saveStokMasukToSheet', 'setupDatabase',
+        'createPharmacySheets', 'createJejaringSheets', 'updateTanggalStokKeluar'
+    ];
+
     async function fetchFromAppsScript(funcName, args, retries = 3) {
+        // Operasi tulis: hanya 1 percobaan (tanpa retry) untuk mencegah double-save.
+        const isWrite = WRITE_ACTIONS.includes(funcName);
+        const maxAttempts = isWrite ? 1 : retries;
         let lastErr;
         for (const webAppUrl of WEB_APP_URLS) {
-            for (let attempt = 1; attempt <= retries; attempt++) {
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                 try {
                     const response = await fetch(webAppUrl, {
                         method: 'POST',
@@ -32,17 +77,26 @@
                         body: JSON.stringify({ action: funcName, args: args })
                     });
                     if (!response.ok) {
-                        throw new Error('Network response was not ok: ' + response.statusText);
+                        throw new Error('Network response was not ok: ' + response.status);
                     }
-                    const data = await response.json();
+                    // Baca sebagai teks dulu supaya pesan error asli (HTML/CORS) bisa dilog,
+                    // bukan sekadar "Unexpected token < in JSON".
+                    const raw = await response.text();
+                    let data;
+                    try {
+                        data = JSON.parse(raw);
+                    } catch (parseErr) {
+                        console.error(`[API ${funcName}] Respons backend bukan JSON. Kemungkinan deployment PROD memerlukan login/redirect (cek 'Who has access: Anyone'). Cuplikan respons:`, raw.slice(0, 200));
+                        throw new Error('Respons backend tidak valid (bukan JSON). Cek Console untuk detail.');
+                    }
                     if (data && data.success === false && data.message) {
                         throw new Error(data.message);
                     }
                     return data;
                 } catch (err) {
-                    console.warn(`Real backend API retry attempt ${attempt}/${retries} (${funcName}):`, err);
+                    console.warn(`API ${isWrite ? '(write, no-retry) ' : ''}attempt ${attempt}/${maxAttempts} (${funcName}):`, err);
                     lastErr = err;
-                    if (attempt < retries) {
+                    if (attempt < maxAttempts) {
                         await new Promise(r => setTimeout(r, attempt * 800));
                     }
                 }
@@ -75,7 +129,14 @@
             isDarkMode: false,
             isLoggedIn: false,
             isLoading: false,
+            isSyncing: false,
+            // True saat aksi stok masuk/keluar berjalan lewat startProgress() —
+            // membuat indikator "Memuat" navbar tersembunyi (digantikan notif mengambang).
+            actionInProgress: false,
+            loadedTabs: { stokMasuk: false, stokKeluar: false, permintaan: false, users: false, jejaring: false },
             loadingMessage: 'Memuat...',
+            // Notif proses mengambang di pojok kanan atas (selain indikator navbar)
+            progressNotif: { visible: false, message: '', subMessage: '', startedAt: 0, timerId: null, _tick: 0 },
             showLogin: false,
             currentPage: 'dashboard',
             sidebarOpen: false, // Ditambahkan untuk mobile
@@ -111,6 +172,52 @@
                 return false;
             },
 
+            // ---- Progress notif mengambang (pojok kanan) ----
+            // Mulai proses aksi (stok masuk/keluar): tampilkan notif mengambang dan kunci UI
+            // (isLoading=true agar tombol ter-disable), TAPI indikator "Memuat" di navbar tidak
+            // ditampilkan (lihat actionInProgress) — navbar hanya untuk status sinkron/fetch data.
+            startProgress(message, subMessage = '') {
+                this.isLoading = true;
+                this.actionInProgress = true;
+                this.progressNotif.message = message || 'Memproses...';
+                this.progressNotif.subMessage = subMessage;
+                this.progressNotif.startedAt = Date.now();
+                this.progressNotif.visible = true;
+                if (this.progressNotif.timerId) {
+                    clearInterval(this.progressNotif.timerId);
+                    this.progressNotif.timerId = null;
+                }
+                // Tick tiap detik agar teks durasi (progressElapsedText) ikut diperbarui
+                this.progressNotif.timerId = setInterval(() => {
+                    // Memaksa Alpine re-evaluasi getter durasi
+                    this.progressNotif._tick = Date.now();
+                }, 1000);
+            },
+            // Perbarui pesan saat proses berjalan tanpa menutup notif.
+            updateProgress(message, subMessage) {
+                if (message) this.progressNotif.message = message;
+                if (subMessage !== undefined) this.progressNotif.subMessage = subMessage;
+            },
+            // Selesai/gagal: sembunyikan notif mengambang & lepas kunci UI.
+            stopProgress() {
+                this.isLoading = false;
+                this.actionInProgress = false;
+                this.progressNotif.visible = false;
+                if (this.progressNotif.timerId) {
+                    clearInterval(this.progressNotif.timerId);
+                }
+                this.progressNotif.timerId = null;
+                this.progressNotif.startedAt = 0;
+            },
+            // Durasi proses berjalan (dalam detik), untuk teks "Sudah Xs".
+            progressElapsedText() {
+                // Baca _tick agar Alpine tahu fungsi ini perlu dihitung ulang tiap detik.
+                void this.progressNotif._tick;
+                if (!this.progressNotif.startedAt) return '';
+                const secs = Math.max(0, Math.floor((Date.now() - this.progressNotif.startedAt) / 1000));
+                return secs > 0 ? `Sudah berjalan ${secs}s...` : 'Memulai...';
+            },
+
             inventoriObat: [],
             permintaanList: [],
             stokMasukList: [],
@@ -137,11 +244,13 @@
             searchPublicObat: '',
             filterPublicStatus: 'semua',
             searchPermintaan: '',
+            statusPermintaan: 'semua', // Filter status permintaan: semua/menunggu/selesai
             searchStokMasuk: '',
             searchStokKeluar: '',
             searchUser: '', // Search filter user
             searchOpname: '',
-            filterStokOpname: 'semua',
+            filterStokOpname: 'tersedia',
+            filterKategoriOpname: 'semua',
             pageOpname: 1,
             perPageOpname: 50,
             isMobile: typeof window !== 'undefined' ? window.innerWidth < 768 : false,
@@ -177,6 +286,33 @@
             filterBulanAkhirPenerimaan: '',
             _cachedFilteredLaporanPenerimaanDep: null,
             _cachedFilteredLaporanPenerimaan: null,
+
+            // Pengaturan Cetak & Kop Surat
+            appSettings: {
+                namaKepalaPuskesmas: 'SUKIR, S.Kep, Ns,. M.M',
+                nipKepalaPuskesmas: '19730601 199503 1 004',
+                jabatanKepalaPuskesmas: 'Kepala Puskesmas',
+                namaPetugas: 'TEGUH BUDIONO',
+                nipPetugas: '',
+                jabatanPetugas: 'Petugas Gudang Farmasi',
+                namaPuskesmas: 'PUSKESMAS SEKAR',
+                alamatPuskesmas: 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro',
+                dinasKesehatan: 'DINAS KESEHATAN',
+                pemerintahKabupaten: 'PEMERINTAH KABUPATEN BOJONEGORO'
+            },
+            settingsForm: {
+                namaKepalaPuskesmas: 'SUKIR, S.Kep, Ns,. M.M',
+                nipKepalaPuskesmas: '19730601 199503 1 004',
+                jabatanKepalaPuskesmas: 'Kepala Puskesmas',
+                namaPetugas: 'TEGUH BUDIONO',
+                nipPetugas: '',
+                jabatanPetugas: 'Petugas Gudang Farmasi',
+                namaPuskesmas: 'PUSKESMAS SEKAR',
+                alamatPuskesmas: 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro',
+                dinasKesehatan: 'DINAS KESEHATAN',
+                pemerintahKabupaten: 'PEMERINTAH KABUPATEN BOJONEGORO'
+            },
+            isSavingSettings: false,
 
             // Keranjang public
             publicCart: [],
@@ -238,11 +374,57 @@
                 items: []
             },
 
-            // Modal
+            // Modal Stok Keluar
             modalStokKeluar: {
                 show: false,
+                isEdit: false,
+                oldIds: [],
+                oldItems: [],
                 unitTujuanUmum: '',
+                tanggal: '',
                 items: []
+            },
+
+            // Modal Edit Single Item Stok Keluar
+            modalEditItemKeluar: {
+                show: false,
+                idKeluar: '',
+                idObat: '',
+                namaObat: '',
+                jumlah: 1,
+                sumberDana: 'APBD',
+                noBatch: '',
+                ed: '',
+                selectedBatchKey: '',
+                unitTujuan: '',
+                tanggal: '',
+                _batches: [],
+                originalObat: null
+            },
+
+            // Modal Ubah Tanggal Transaksi Stok Keluar (grup)
+            modalUbahTanggalKeluar: {
+                show: false,
+                tanggalLama: '',
+                tanggalBaru: '',
+                unitTujuan: '',
+                allIds: []
+            },
+
+            // Modal Edit Single Item Stok Masuk
+            modalEditItemMasuk: {
+                show: false,
+                idMasuk: '',
+                idObat: '',
+                namaObat: '',
+                jumlah: 1,
+                sumberDana: 'APBD',
+                harga: 0,
+                noBatch: '',
+                ed: '',
+                keterangan: '',
+                tanggal: '',
+                originalObat: null
             },
 
             // Modal Informasi
@@ -292,16 +474,14 @@
                 const existingIndex = this.publicCart.findIndex(item => item.idObat === id || item.namaObat === nama);
                 const initialQty = existingIndex !== -1 ? this.publicCart[existingIndex].jumlah : '';
 
-                this.modalMintaObat = {
-                    show: true,
-                    obat: { id, nama, satuan },
-                    jumlah: initialQty,
-                    maxStok: maxStok
-                };
+                this.modalMintaObat.obat = { id, nama, satuan };
+                this.modalMintaObat.jumlah = initialQty;
+                this.modalMintaObat.maxStok = maxStok;
+                this.modalMintaObat.show = true;
 
-                this.$nextTick(() => {
+                requestAnimationFrame(() => {
                     if (this.$refs.inputMintaQty) {
-                        this.$refs.inputMintaQty.focus();
+                        this.$refs.inputMintaQty.focus({ preventScroll: true });
                         this.$refs.inputMintaQty.select();
                     }
                 });
@@ -320,6 +500,9 @@
                     return Swal.fire({ icon: 'warning', title: 'Stok Melebihi Batas', text: 'Maksimal tersedia: ' + maxStok + ' ' + (obat.satuan || '') });
                 }
 
+                // Tutup modal secara instan
+                this.modalMintaObat.show = false;
+
                 const existingIndex = this.publicCart.findIndex(item => item.idObat === obat.id || item.namaObat === obat.nama);
                 if (existingIndex !== -1) {
                     this.publicCart[existingIndex].jumlah = qty;
@@ -334,7 +517,6 @@
                     });
                 }
 
-                this.modalMintaObat.show = false;
                 Swal.fire({
                     icon: 'success',
                     title: 'Berhasil Dimasukkan',
@@ -342,14 +524,16 @@
                     toast: true,
                     position: 'top-end',
                     showConfirmButton: false,
-                    timer: 1500
+                    timer: 1500,
+                    heightAuto: false,
+                    scrollbarPadding: false
                 });
 
                 if (this.$refs.searchPublicInput) {
                     setTimeout(() => {
-                        this.$refs.searchPublicInput.focus();
+                        this.$refs.searchPublicInput.focus({ preventScroll: true });
                         this.$refs.searchPublicInput.select();
-                    }, 100);
+                    }, 50);
                 }
             },
 
@@ -489,6 +673,76 @@
                 this.isLoading = false;
             },
 
+            initSettingsForm() {
+                this.settingsForm = {
+                    namaKepalaPuskesmas: this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M',
+                    nipKepalaPuskesmas: this.appSettings.nipKepalaPuskesmas || '19730601 199503 1 004',
+                    jabatanKepalaPuskesmas: this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas',
+                    namaPetugas: this.appSettings.namaPetugas || 'TEGUH BUDIONO',
+                    nipPetugas: this.appSettings.nipPetugas || '',
+                    jabatanPetugas: this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi',
+                    namaPuskesmas: this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR',
+                    alamatPuskesmas: this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro',
+                    dinasKesehatan: this.appSettings.dinasKesehatan || 'DINAS KESEHATAN',
+                    pemerintahKabupaten: this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'
+                };
+            },
+
+            resetSettingsFormToDefault() {
+                this.settingsForm = {
+                    namaKepalaPuskesmas: 'SUKIR, S.Kep, Ns,. M.M',
+                    nipKepalaPuskesmas: '19730601 199503 1 004',
+                    jabatanKepalaPuskesmas: 'Kepala Puskesmas',
+                    namaPetugas: 'TEGUH BUDIONO',
+                    nipPetugas: '',
+                    jabatanPetugas: 'Petugas Gudang Farmasi',
+                    namaPuskesmas: 'PUSKESMAS SEKAR',
+                    alamatPuskesmas: 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro',
+                    dinasKesehatan: 'DINAS KESEHATAN',
+                    pemerintahKabupaten: 'PEMERINTAH KABUPATEN BOJONEGORO'
+                };
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Form Direset',
+                    text: 'Form pengaturan cetak telah diisi dengan nilai default. Klik "Simpan Pengaturan" untuk menerapkan.',
+                    timer: 2000,
+                    showConfirmButton: false,
+                    toast: true,
+                    position: 'top-end'
+                });
+            },
+
+            async saveSettingsAction() {
+                this.isSavingSettings = true;
+                try {
+                    const res = await runApi('saveSettings', this.settingsForm);
+                    if (res && res.success) {
+                        this.appSettings = JSON.parse(JSON.stringify(this.settingsForm));
+                        try {
+                            localStorage.setItem('GUDANG_SETTINGS', JSON.stringify(this.appSettings));
+                        } catch (e) { }
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Pengaturan Disimpan!',
+                            text: 'Informasi kepala puskesmas, petugas, dan kop surat berhasil diperbarui untuk semua hasil cetak.',
+                            confirmButtonColor: '#059669'
+                        });
+                    } else {
+                        throw new Error(res ? res.message : 'Gagal menyimpan');
+                    }
+                } catch (err) {
+                    console.error('Save settings error:', err);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Menyimpan',
+                        text: err.message || 'Terjadi kesalahan saat menyimpan pengaturan ke server.',
+                        confirmButtonColor: '#dc2626'
+                    });
+                } finally {
+                    this.isSavingSettings = false;
+                }
+            },
+
             removeFromCart(index) {
                 this.publicCart.splice(index, 1);
             },
@@ -548,6 +802,43 @@
                 });
             },
 
+            hasUnsavedOpname() {
+                if (this.currentPage !== 'stok-opname') return false;
+                if (!Array.isArray(this.listOpname) || this.listOpname.length === 0) return false;
+                return this.listOpname.some(item =>
+                    (item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined) ||
+                    (item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined)
+                );
+            },
+
+            navigateTo(page) {
+                if (page === this.currentPage) return;
+                if (this.hasUnsavedOpname()) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Opname Belum Disimpan!',
+                        html: `
+                            <div class="text-sm text-gray-600 dark:text-slate-300 space-y-2">
+                                <p>Anda belum melakukan <strong>Simpan Opname</strong>.</p>
+                                <p>Harap lakukan <strong>Simpan Opname</strong> sebelum melakukan hal lain, agar data stok fisik yang sudah Anda isi tidak hilang.</p>
+                            </div>
+                        `,
+                        confirmButtonText: '<i class="fas fa-save mr-1.5"></i>Simpan Opname',
+                        confirmButtonColor: '#059669',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        heightAuto: false
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.simpanOpname();
+                        }
+                    });
+                    return;
+                }
+                this.currentPage = page;
+                this.sidebarOpen = false;
+            },
+
             resetOpname() {
                 this.listOpname.forEach(item => {
                     item.realAPBD = null;
@@ -555,9 +846,114 @@
                     item.keterangan = '';
                 });
                 this.searchOpname = '';
-                this.filterStokOpname = 'semua';
+                this.filterStokOpname = 'tersedia';
+                this.filterKategoriOpname = 'semua';
                 this.pageOpname = 1;
                 Swal.fire({ icon: 'info', title: 'Reset Berhasil', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+            },
+
+            printBlangkoOpname() {
+                // Cetak blangko (form kosong) untuk menghitung stok fisik.
+                // Hanya obat yang TERSEDIA (memiliki stok) yang perlu dihitung fisiknya.
+                const dataList = (this.listOpname || []).filter(item =>
+                    ((parseInt(item.stokAPBD) || 0) + (parseInt(item.stokJKN) || 0)) > 0
+                );
+
+                if (dataList.length === 0) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        title: 'Tidak Ada Obat Tersedia',
+                        text: 'Tidak ada obat dengan stok untuk dibuat blangko opname.'
+                    });
+                }
+
+                const namaUnit = this.loginData.currentNama || this.loginData.currentUsername || 'Jejaring';
+                const tanggalCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+                let rowsHtml = '';
+                dataList.forEach((item, idx) => {
+                    rowsHtml += `
+                        <tr>
+                            <td style="text-align: center;">${idx + 1}</td>
+                            <td class="cell-nama">${item.nama || '-'}</td>
+                            <td style="text-align: center;">${(item.satuan || '-').toUpperCase()}</td>
+                            <td style="text-align: center; font-weight: bold;">${item.stokAPBD || 0}</td>
+                            <td></td>
+                            <td style="text-align: center; font-weight: bold;">${item.stokJKN || 0}</td>
+                            <td></td>
+                        </tr>
+                    `;
+                });
+
+                const printWindow = window.open('', '_blank', 'width=950,height=750');
+                printWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>Cetak Blangko Stok Opname - ${namaUnit}</title>
+                        <style>
+                            @page { size: A4 portrait; margin: 8mm; }
+                            body { font-family: Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 8px; }
+                            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 8px; }
+                            .header h2 { margin: 0; font-size: 11.5pt; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; }
+                            .header h3 { margin: 2px 0 0 0; font-size: 10.5pt; text-transform: uppercase; color: #0f172a; }
+                            .header p { margin: 2px 0 0 0; font-size: 8.5pt; color: #64748b; }
+                            .info-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; font-size: 9pt; display: flex; justify-content: space-between; }
+                            .info-box strong { color: #0f172a; }
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+                            th, td { border: 1px solid #475569; padding: 4px 6px; font-size: 8.5pt; vertical-align: middle; }
+                            th { background-color: #e2e8f0; text-transform: uppercase; font-size: 8pt; text-align: center; font-weight: bold; }
+                            .cell-nama {
+                                word-break: break-word;
+                                line-height: 1.25;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="header">
+                            <h2>${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h2>
+                            <h2>${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                            <h3>${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h3>
+                            <p style="margin-top: 2px;"><strong>BLANGKO STOK OPNAME (PERHITUNGAN STOK FISIK)</strong></p>
+                        </div>
+
+                        <div class="info-box">
+                            <div>Unit Jejaring: <strong>${namaUnit}</strong></div>
+                            <div>Petugas: <strong>${this.loginData.currentNama || '-'}</strong></div>
+                            <div>Tanggal Opname: <strong>...............................</strong></div>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 28px;">No</th>
+                                    <th>Nama Obat</th>
+                                    <th style="width: 58px;">Satuan</th>
+                                    <th style="width: 58px;">Sistem APBD</th>
+                                    <th style="width: 65px; background-color: #dcfce7;">Fisik APBD</th>
+                                    <th style="width: 58px;">Sistem JKN</th>
+                                    <th style="width: 65px; background-color: #ccfbf1;">Fisik JKN</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+
+                        <p style="font-size: 8.5pt; color: #64748b; margin-top: -8px; margin-bottom: 4px;">
+                            * Isi kolom <strong>Stok Fisik</strong> dengan hasil perhitungan nyata di gudang, lalu masukkan kembali ke aplikasi &amp; klik <strong>Simpan Opname</strong>.
+                        </p>
+
+                        <script>
+                            window.onload = function() {
+                                window.print();
+                                setTimeout(function() { window.close(); }, 500);
+                            };
+                        <\/script>
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
             },
 
             simpanOpname() {
@@ -566,7 +962,48 @@
                     (item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined)
                 );
                 if (filled.length === 0) {
-                    Swal.fire({ icon: 'warning', title: 'Data Kosong', text: 'Belum ada stok nyata yang diisi.' });
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Data Masih Kosong',
+                        text: 'Belum ada stok nyata (fisik) yang diisi untuk disimpan.',
+                        confirmButtonColor: '#059669'
+                    });
+                    return;
+                }
+
+                // VALIDASI: Semua obat tersedia wajib diisi lengkap
+                var unfilled = this.unfilledTersediaList;
+                if (unfilled.length > 0) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Obat Tersedia Belum Lengkap!',
+                        html: `
+                            <div class="text-left text-xs text-gray-600 dark:text-slate-300 space-y-2.5">
+                                <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200">
+                                    <p class="font-bold flex items-center gap-1.5">
+                                        <i class="fas fa-exclamation-triangle text-amber-600"></i>
+                                        Ada <span>${unfilled.length}</span> dari <span>${this.totalObatTersediaOpname}</span> obat tersedia yang belum diisi!
+                                    </p>
+                                </div>
+                                <p class="text-gray-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                                    Semua obat yang berstatus <b>tersedia (memiliki stok)</b> wajib diisi nilai fisiknya secara manual, meskipun jumlah stoknya masih sama / tidak ada perubahan.
+                                </p>
+                                <div class="max-h-36 overflow-y-auto p-2 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 text-[11px] space-y-1">
+                                    <p class="font-bold text-gray-700 dark:text-slate-200">Daftar obat yang belum diisi (${unfilled.length} item):</p>
+                                    <ul class="list-disc list-inside space-y-0.5 text-gray-600 dark:text-slate-400">
+                                        ${unfilled.slice(0, 5).map(o => `<li><b>${o.nama}</b> (APBD: ${o.stokAPBD || 0}, JKN: ${o.stokJKN || 0})</li>`).join('')}
+                                        ${unfilled.length > 5 ? `<li class="font-bold text-amber-600">...dan ${unfilled.length - 5} obat lainnya</li>` : ''}
+                                    </ul>
+                                </div>
+                            </div>
+                        `,
+                        confirmButtonText: '<i class="fas fa-edit mr-1"></i> Lengkapi Sekarang',
+                        confirmButtonColor: '#d97706',
+                        heightAuto: false
+                    }).then(() => {
+                        this.filterStokOpname = 'tersedia';
+                        this.pageOpname = 1;
+                    });
                     return;
                 }
 
@@ -581,33 +1018,122 @@
                     keterangan: item.keterangan || ''
                 }));
 
-                this.isLoading = true;
-                var targetNama = this.loginData.currentNama || this.loginData.currentUsername || '';
-                runApi('saveStokOpnameJejaring', targetNama, payload).then(res => {
-                    this.isLoading = false;
-                    if (res && res.success) {
-                        // Update local inventory
-                        payload.forEach(item => {
-                            var invItem = this.inventoriObat.find(o => o['Nama Obat'] === item.namaObat);
-                            if (invItem) {
-                                invItem['Stok APBD'] = item.realAPBD;
-                                invItem['Stok JKN'] = item.realJKN;
-                                invItem._totalStok = item.realAPBD + item.realJKN;
-                            }
-                        });
-                        this.fetchData(true);
+                // Konfirmasi sebelum simpan
+                Swal.fire({
+                    title: 'Simpan Stok Opname?',
+                    html: `
+                        <div class="text-left text-xs text-gray-600 bg-gray-50 dark:bg-slate-800 p-3 rounded-xl border border-gray-200 dark:border-slate-700 my-2">
+                            <p class="font-bold text-gray-800 dark:text-slate-200 mb-1">Ringkasan:</p>
+                            <p>Jumlah obat yang diopname: <strong class="text-emerald-600 font-bold">${payload.length} item</strong></p>
+                            <p class="text-[11px] text-gray-500 mt-1">Stok di sistem jejaring akan disesuaikan dengan nilai stok nyata yang Anda input.</p>
+                        </div>
+                    `,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-save mr-1.5"></i>Ya, Simpan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#059669',
+                    cancelButtonColor: '#64748b',
+                    heightAuto: false
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    // Tampilkan notifikasi proses tunggu
+                    Swal.fire({
+                        title: 'Menyimpan Stok Opname...',
+                        html: `
+                            <div class="py-2">
+                                <p class="text-xs text-gray-500">Sedang memperbarui data ke server spreadsheet...</p>
+                                <p class="text-[11px] text-amber-600 font-semibold mt-2">Mohon tunggu sampai proses selesai.</p>
+                            </div>
+                        `,
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        showConfirmButton: false,
+                        heightAuto: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+
+                    this.isLoading = true;
+                    this.loadingMessage = 'Menyimpan Stok Opname...';
+                    var targetNama = this.loginData.currentNama || this.loginData.currentUsername || '';
+
+                    runApi('saveStokOpnameJejaring', targetNama, payload).then(res => {
+                        this.isLoading = false;
+                        this.loadingMessage = 'Memuat...';
+
+                        if (res && res.success) {
+                            // Update local listOpname and clear input values
+                            this.listOpname.forEach(item => {
+                                const saved = payload.find(p => p.namaObat === item.nama);
+                                if (saved) {
+                                    item.stokAPBD = saved.realAPBD;
+                                    item.stokJKN = saved.realJKN;
+                                    item.realAPBD = null;
+                                    item.realJKN = null;
+                                    item.keterangan = '';
+                                }
+                            });
+
+                            // Update master inventoriObat
+                            payload.forEach(item => {
+                                var invItem = this.inventoriObat.find(o => o['Nama Obat'] === item.namaObat);
+                                if (invItem) {
+                                    invItem['Stok APBD'] = item.realAPBD;
+                                    invItem['Stok JKN'] = item.realJKN;
+                                    invItem._totalStok = item.realAPBD + item.realJKN;
+                                }
+                            });
+
+                            this._dataUpdateToken++;
+
+                            // Notifikasi berhasil disimpan
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Stok Opname Berhasil Disimpan!',
+                                html: `
+                                    <div class="py-2 text-center">
+                                        <p class="text-sm text-gray-600">Seluruh penyesuaian stok opname telah sukses tercatat di sistem.</p>
+                                        <div class="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold border border-emerald-200">
+                                            <i class="fas fa-check-circle text-emerald-600"></i>
+                                            <span><b>${payload.length}</b> obat berhasil diopname</span>
+                                        </div>
+                                    </div>
+                                `,
+                                confirmButtonText: '<i class="fas fa-check mr-1.5"></i> Selesai',
+                                confirmButtonColor: '#059669',
+                                heightAuto: false
+                            });
+
+                            // Background silent data sync without UI jump
+                            setTimeout(() => {
+                                this.fetchData(true);
+                            }, 300);
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal Menyimpan Opname',
+                                text: res ? res.message : 'Terjadi kesalahan saat menyimpan data.',
+                                confirmButtonText: 'Tutup',
+                                confirmButtonColor: '#dc2626',
+                                heightAuto: false
+                            });
+                        }
+                    }).catch(err => {
+                        this.isLoading = false;
+                        this.loadingMessage = 'Memuat...';
+                        console.error('Error simpan opname:', err);
                         Swal.fire({
-                            icon: 'success',
-                            title: 'Opname Tersimpan',
-                            html: '<p class="text-sm text-gray-600">Stok berhasil diupdate sesuai hasil opname.</p><p class="text-xs text-gray-400 mt-2"><b>' + payload.length + '</b> obat diopname.</p>',
-                            confirmButtonText: 'OK'
+                            icon: 'error',
+                            title: 'Koneksi Terputus',
+                            text: 'Gagal menyimpan stok opname ke server. Silakan periksa jaringan dan coba lagi.',
+                            confirmButtonText: 'Tutup',
+                            confirmButtonColor: '#dc2626',
+                            heightAuto: false
                         });
-                    } else {
-                        Swal.fire('Gagal', res ? res.message : 'Error', 'error');
-                    }
-                }).catch(err => {
-                    this.isLoading = false;
-                    Swal.fire('Error', 'Gagal menyimpan opname.', 'error');
+                    });
                 });
             },
 
@@ -633,12 +1159,15 @@
                         return;
                     }
 
-                    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    if (localStorage.theme === 'dark') {
                         this.isDarkMode = true;
                         document.documentElement.classList.add('dark');
                     } else {
                         this.isDarkMode = false;
                         document.documentElement.classList.remove('dark');
+                        if (!('theme' in localStorage)) {
+                            localStorage.setItem('theme', 'light');
+                        }
                     }
 
                     const token = localStorage.getItem('GUDANG_TOKEN');
@@ -684,6 +1213,15 @@
                     const cachedInfo = localStorage.getItem('GUDANG_INFO');
                     if (cachedInfo) {
                         try { this.informasiList = JSON.parse(cachedInfo); } catch (e) { }
+                    }
+
+                    // Load cached settings so print info appears immediately
+                    const cachedSettings = localStorage.getItem('GUDANG_SETTINGS');
+                    if (cachedSettings) {
+                        try {
+                            this.appSettings = Object.assign({}, this.appSettings, JSON.parse(cachedSettings));
+                            this.initSettingsForm();
+                        } catch (e) { }
                     }
 
                     // Fast First Paint: Load cached data instantly so opening app is instant
@@ -746,6 +1284,7 @@
                             }
                         });
                     }
+                    this.handlePageNavigation(value);
                 });
 
                 this.$watch('searchObat', () => {
@@ -763,23 +1302,6 @@
                     this.fetchAdminLaporanJejaring();
                 }
 
-
-
-                // Watch jejaring page changes
-                this.$watch('currentPage', (page) => {
-                    if (page === 'jejaring-dashboard' || page === 'jejaring-sbbk' || page === 'jejaring-inventori' || page === 'jejaring-permintaan' || page === 'stok-opname') {
-                        this.fetchData();
-                        this.updateListOpname();
-                    }
-                    if (page === 'admin-laporan-jejaring') {
-                        if (this.subTabLaporanJejaring === 'rekap-stok') {
-                            this.fetchAdminLaporanJejaring();
-                        } else {
-                            this.fetchAdminOpnameStatus();
-                        }
-                    }
-                });
-
                 this.$watch('subTabLaporanJejaring', (tab) => {
                     if (tab === 'monitoring-opname') {
                         this.fetchAdminOpnameStatus();
@@ -796,6 +1318,7 @@
 
                 this.$watch('searchOpname', () => { this.pageOpname = 1; });
                 this.$watch('filterStokOpname', () => { this.pageOpname = 1; });
+                this.$watch('filterKategoriOpname', () => { this.pageOpname = 1; });
                 if (typeof window !== 'undefined') {
                     window.addEventListener('resize', () => {
                         this.isMobile = window.innerWidth < 768;
@@ -917,7 +1440,8 @@
                     'admin-menus': 'Pengaturan Menu Eksternal',
                     'admin-users': 'Manajemen Akun User',
                     'admin-analisa-stok': 'Laporan Analisa Stok',
-                    'admin-laporan-penerimaan': 'Laporan Penerimaan Obat'
+                    'admin-laporan-penerimaan': 'Laporan Penerimaan Obat',
+                    'admin-pengaturan-cetak': 'Pengaturan Cetak & Tanda Tangan'
                 };
                 if (this.currentPage.startsWith('custom-')) {
                     return this.activeCustomMenu ? this.activeCustomMenu.nama : 'Menu Custom';
@@ -929,7 +1453,7 @@
                 if (this._permintaanStatsCache && this._permintaanStatsCacheLen === this.permintaanList.length) {
                     return this._permintaanStatsCache;
                 }
-                const stats = { total: 0, proses: 0, selesai: 0, pending: 0 };
+                const stats = { total: 0, proses: 0, selesai: 0, pending: 0, ditolak: 0 };
                 if (!Array.isArray(this.permintaanList) || this.permintaanList.length === 0) {
                     return stats;
                 }
@@ -942,6 +1466,8 @@
                         stats.pending += 1;
                     } else if (status === 'divalidasi') {
                         stats.selesai += 1;
+                    } else if (status === 'ditolak') {
+                        stats.ditolak += 1;
                     } else {
                         stats.proses += 1;
                     }
@@ -984,6 +1510,145 @@
                 }
             },
 
+            async handlePageNavigation(page) {
+                if (page === 'admin-stok-masuk' || page === 'admin-laporan-penerimaan') {
+                    if (!this.loadedTabs.stokMasuk || this.stokMasukList.length === 0) {
+                        await this.lazyLoadStokMasuk();
+                    }
+                } else if (page === 'admin-stok-keluar' || page === 'public-sbbk') {
+                    if (!this.loadedTabs.stokKeluar || this.stokKeluarList.length === 0) {
+                        await this.lazyLoadStokKeluar();
+                    }
+                } else if (page === 'admin-permintaan') {
+                    if (!this.loadedTabs.permintaan || this.permintaanList.length === 0) {
+                        await this.lazyLoadPermintaan();
+                    }
+                } else if (page === 'admin-users') {
+                    if (!this.loadedTabs.users || this.usersList.length === 0) {
+                        await this.lazyLoadUsers();
+                    }
+                } else if (page === 'admin-jejaring') {
+                    if (!this.loadedTabs.jejaring || this.jejaringList.length === 0) {
+                        await this.lazyLoadJejaring();
+                    }
+                } else if (page === 'admin-laporan-jejaring') {
+                    if (this.subTabLaporanJejaring === 'rekap-stok') {
+                        this.fetchAdminLaporanJejaring();
+                    } else {
+                        this.fetchAdminOpnameStatus();
+                    }
+                } else if (page === 'jejaring-dashboard' || page === 'jejaring-sbbk' || page === 'jejaring-inventori' || page === 'jejaring-permintaan' || page === 'stok-opname') {
+                    this.fetchData();
+                    this.updateListOpname();
+                }
+            },
+
+            async lazyLoadStokMasuk() {
+                this.isSyncing = true;
+                try {
+                    const data = await runApi('getStokMasukList');
+                    if (Array.isArray(data)) {
+                        this.stokMasukList = data.reverse();
+                        this.loadedTabs.stokMasuk = true;
+                        this._dataUpdateToken++;
+                    }
+                } catch (e) { console.warn('Lazy load Stok Masuk failed:', e); }
+                this.isSyncing = false;
+            },
+
+            async lazyLoadStokKeluar() {
+                this.isSyncing = true;
+                try {
+                    const data = await runApi('getStokKeluarList');
+                    if (Array.isArray(data)) {
+                        this.stokKeluarList = data.reverse();
+                        this.loadedTabs.stokKeluar = true;
+                        this._dataUpdateToken++;
+                    }
+                } catch (e) { console.warn('Lazy load Stok Keluar failed:', e); }
+                this.isSyncing = false;
+            },
+
+            async lazyLoadPermintaan() {
+                this.isSyncing = true;
+                try {
+                    const data = await runApi('getPermintaanList');
+                    if (Array.isArray(data)) {
+                        this.permintaanList = this.normalizePermintaanList(data);
+                        this.loadedTabs.permintaan = true;
+                        this._dataUpdateToken++;
+                    }
+                } catch (e) { console.warn('Lazy load Permintaan failed:', e); }
+                this.isSyncing = false;
+            },
+
+            // Pastikan setiap permintaan selalu punya 'Detail Obat (JSON)' berupa array
+            // agar x-for tidak gagal mengiterasi dan membuat tabel tampak kosong.
+            normalizePermintaanList(list) {
+                if (!Array.isArray(list)) return [];
+                return list.map(req => {
+                    if (req && typeof req === 'object') {
+                        // Alias keys just in case sheet headers were renamed
+                        req['ID Permintaan'] = req['ID Permintaan'] || req['ID'] || req['id permintaan'] || Object.values(req)[0];
+                        req['Tanggal'] = req['Tanggal'] || req['tanggal'] || Object.values(req)[1];
+                        req['Unit/Jejaring'] = req['Unit/Jejaring'] || req['Unit'] || req['Jejaring'] || req['unit/jejaring'] || Object.values(req)[2];
+                        req['Status'] = req['Status'] || req['status'] || Object.values(req)[4];
+
+                        let detail = req['Detail Obat (JSON)'] || req['Detail Obat'] || req['detail obat (json)'];
+                        if (typeof detail === 'string') {
+                            try {
+                                detail = JSON.parse(detail);
+                            } catch (e) {
+                                detail = [];
+                            }
+                        }
+                        if (!Array.isArray(detail)) {
+                            // Dukung format object { items: [...] } atau { 0: ... }
+                            if (detail && Array.isArray(detail.items)) {
+                                detail = detail.items;
+                            } else if (detail && typeof detail === 'object') {
+                                detail = Object.values(detail).filter(v => v && typeof v === 'object');
+                            } else {
+                                detail = [];
+                            }
+                        }
+                        req['Detail Obat (JSON)'] = detail;
+                    }
+                    return req;
+                });
+            },
+
+            async lazyLoadUsers() {
+                this.isSyncing = true;
+                try {
+                    const data = await runApi('getSheetData', 'Users');
+                    if (Array.isArray(data)) {
+                        this.usersList = data.map(u => ({
+                            username: u['Username'],
+                            nama: u['Nama Lengkap'],
+                            role: u['Role'],
+                            aksesMenu: u['Akses Menu']
+                        }));
+                        this.loadedTabs.users = true;
+                        this._dataUpdateToken++;
+                    }
+                } catch (e) { console.warn('Lazy load Users failed:', e); }
+                this.isSyncing = false;
+            },
+
+            async lazyLoadJejaring() {
+                this.isSyncing = true;
+                try {
+                    const data = await runApi('getJejaringList');
+                    if (Array.isArray(data)) {
+                        this.jejaringList = data;
+                        this.loadedTabs.jejaring = true;
+                        this._dataUpdateToken++;
+                    }
+                } catch (e) { console.warn('Lazy load Jejaring failed:', e); }
+                this.isSyncing = false;
+            },
+
             async fetchData(force = false) {
                 // Performance: skip re-fetch if data was loaded recently (15s cooldown)
                 // This prevents redundant API calls when user rapidly switches sidebar menus
@@ -994,6 +1659,8 @@
 
                 if (!this.initialDataLoaded) {
                     this.isLoading = true;
+                } else {
+                    this.isSyncing = true;
                 }
 
                 try {
@@ -1039,19 +1706,22 @@
                     this.lastFetchTime = Date.now();
                 } catch (e) {
                     console.error('Fetch error:', e);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Koneksi Gagal',
-                        text: 'Gagal mengambil data dari server. Silakan coba lagi.',
-                        confirmButtonText: '<i class="fas fa-sync-alt mr-2"></i>Coba Lagi',
-                        confirmButtonColor: '#2563eb'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            this.fetchData(true);
-                        }
-                    });
+                    if (!this.initialDataLoaded || this.inventoriObat.length === 0) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Koneksi Gagal',
+                            text: 'Gagal mengambil data dari server. Silakan coba lagi.',
+                            confirmButtonText: '<i class="fas fa-sync-alt mr-2"></i>Coba Lagi',
+                            confirmButtonColor: '#2563eb'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                this.fetchData(true);
+                            }
+                        });
+                    }
                 }
                 this.isLoading = false;
+                this.isSyncing = false;
                 this.loadingMessage = 'Memuat...';
             },
 
@@ -1141,7 +1811,16 @@
                 // 4. Data Stok Keluar & Permintaan untuk Publik
                 this.stokKeluarList = Array.isArray(resData.stokKeluarList) ? resData.stokKeluarList : [];
                 this.stokKeluarList.reverse();
-                this.permintaanList = Array.isArray(resData.permintaanList) ? resData.permintaanList : [];
+                this.permintaanList = this.normalizePermintaanList(resData.permintaanList);
+
+                // 4.5 Pengaturan Cetak & Kop Surat
+                if (resData.settings) {
+                    this.appSettings = Object.assign({}, this.appSettings, resData.settings);
+                    this.initSettingsForm();
+                    try {
+                        localStorage.setItem('GUDANG_SETTINGS', JSON.stringify(this.appSettings));
+                    } catch (e) { }
+                }
 
                 // 5. Data untuk Admin jika sudah login
                 if (this.isLoggedIn) {
@@ -1777,6 +2456,118 @@
                 link.click();
             },
 
+            printStatusOpnameJejaring() {
+                const dataList = this.filteredOpnameStatusList || [];
+                if (dataList.length === 0) {
+                    return Swal.fire({ icon: 'warning', title: 'Data Kosong', text: 'Tidak ada data pemantauan stok opname untuk dicetak.' });
+                }
+
+                const blnText = this.filterBulanMonitoringOpname ? 'Bulan ' + this.getMonthName(this.filterBulanMonitoringOpname) : 'Semua Bulan';
+                const totalUnit = this.statsMonitoringOpname.total || dataList.length;
+                const sudahOpname = this.statsMonitoringOpname.sudah || 0;
+                const belumOpname = this.statsMonitoringOpname.belum || 0;
+                const persen = totalUnit > 0 ? Math.round((sudahOpname / totalUnit) * 100) : 0;
+
+                let rowsHtml = '';
+                dataList.forEach((item, idx) => {
+                    const isDone = item.sudahOpnameBulanIni !== undefined ? item.sudahOpnameBulanIni : item.sudahOpname;
+                    const statusText = isDone ? 'Sudah Opname' : 'Belum Opname';
+                    const statusColor = isDone ? '#15803d' : '#b91c1c';
+                    const lastDate = item.terakhirOpname || item.tanggalTerakhir || '-';
+                    const itemCount = item.opnameItemCount !== undefined ? item.opnameItemCount : (item.totalItemDiopname || 0);
+
+                    rowsHtml += `
+                        <tr>
+                            <td style="text-align: center;">${idx + 1}</td>
+                            <td style="font-weight: bold; text-transform: uppercase;">${item.namaDesa || '-'}</td>
+                            <td style="text-align: center; font-weight: bold; color: ${statusColor};">${statusText}</td>
+                            <td style="text-align: center;">${lastDate}</td>
+                            <td style="text-align: center; font-weight: bold;">${itemCount} Item</td>
+                        </tr>
+                    `;
+                });
+
+                const printWindow = window.open('', '_blank', 'width=950,height=750');
+                printWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>Cetak Pemantauan Status Stok Opname Jejaring</title>
+                        <style>
+                            @page { size: A4 portrait; margin: 12mm; }
+                            body { font-family: Arial, sans-serif; font-size: 10pt; color: #0f172a; margin: 0; padding: 15px; }
+                            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 15px; }
+                            .header h2 { margin: 0; font-size: 13pt; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; }
+                            .header h3 { margin: 4px 0 0 0; font-size: 11pt; text-transform: uppercase; color: #059669; }
+                            .header p { margin: 4px 0 0 0; font-size: 9pt; color: #64748b; }
+                            .summary-box { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 15px; font-size: 9.5pt; text-align: center; }
+                            .summary-item { font-weight: bold; }
+                            .summary-item span { display: block; font-size: 12pt; margin-top: 2px; }
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 9.5pt; }
+                            th, td { border: 1px solid #94a3b8; padding: 6px 10px; }
+                            th { background-color: #f1f5f9; text-transform: uppercase; font-size: 8.5pt; text-align: center; font-weight: bold; }
+                            .ttd-table { width: 100%; border: none !important; margin-top: 40px; font-size: 9.5pt; }
+                            .ttd-table td { border: none !important; padding: 0; text-align: center; width: 50%; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="header">
+                            <h2>${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h2>
+                            <h2>${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                            <h3>${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h3>
+                            <p style="margin-top: 2px;"><strong>PEMANTAUAN STATUS STOK OPNAME JEJARING</strong></p>
+                            <p>Periode: <strong>${blnText}</strong> | Dicetak pada: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                        </div>
+
+                        <div class="summary-box">
+                            <div class="summary-item">Total Unit Jejaring <span style="color:#2563eb;">${totalUnit}</span></div>
+                            <div class="summary-item">Sudah Opname <span style="color:#15803d;">${sudahOpname} Unit</span></div>
+                            <div class="summary-item">Belum Opname <span style="color:#b91c1c;">${belumOpname} Unit</span></div>
+                            <div class="summary-item">Capaian Opname <span style="color:#059669;">${persen}%</span></div>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 35px;">No</th>
+                                    <th>Nama Jejaring</th>
+                                    <th style="width: 140px;">Status Stok Opname</th>
+                                    <th style="width: 150px;">Tanggal Opname</th>
+                                    <th style="width: 110px;">Jumlah Item</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+
+                        <table class="ttd-table">
+                            <tr>
+                                <td>
+                                    Mengetahui,<br><span>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}</span><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                    <span>${this.appSettings.nipKepalaPuskesmas ? ('NIP. ' + this.appSettings.nipKepalaPuskesmas) : ''}</span>
+                                </td>
+                                <td>
+                                    <span>${this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'}</span>,<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaPetugas || 'TEGUH BUDIONO'}</span>
+                                    ${this.appSettings.nipPetugas ? ('<br><span>NIP. ' + this.appSettings.nipPetugas + '</span>') : ''}
+                                </td>
+                            </tr>
+                        </table>
+
+                        <script>
+                            window.onload = function() {
+                                window.print();
+                                setTimeout(function() { window.close(); }, 500);
+                            };
+                        <\/script>
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+            },
+
             exportLaporanStokJejaring() {
                 if (this.subTabLaporanJejaring === 'monitoring-opname') {
                     // Export Monitoring Status Stok Opname
@@ -1988,10 +2779,10 @@
                             <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;">
                         </div>
                         <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
-                            <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">PEMERINTAH KABUPATEN BOJONEGORO</h1>
-                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">DINAS KESEHATAN</h2>
-                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">PUSKESMAS SEKAR</h2>
-                            <p style="margin: 0; font-size: 12px;">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+                            <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h2>
+                            <p style="margin: 0; font-size: 12px;">${this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
                         </div>
                         <div style="width: 80px; flex-shrink: 0;">
                             <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;">
@@ -2046,13 +2837,29 @@
                                 <td style="text-align: center;">${obat.keluarJKN}</td>
                                 <td class="jkn-akhir">${obat.akhirJKN}</td>
                                 <td style="text-align: center; font-weight: bold;">${obat.totalAkhir}</td>
-                                <td style="text-align: center; white-space: nowrap;">${obat.nearestED}</td>
+                                <td style="text-align: center; white-space: nowrap;">${this.formatDisplayED(obat.nearestED)}</td>
                             </tr>
                         `;
                     });
                 });
 
-                tableHtml += `</tbody></table></body></html>`;
+                tableHtml += `
+                    </tbody></table>
+                    <table style="width: 100%; border: none !important; margin-top: 40px; font-size: 12px;">
+                        <tr>
+                            <td style="text-align: center; width: 50%; border: none !important; padding: 0;">
+                                Mengetahui,<br><span>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}</span><br><br><br><br>
+                                <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                <span>${this.appSettings.nipKepalaPuskesmas ? ('NIP. ' + this.appSettings.nipKepalaPuskesmas) : ''}</span>
+                            </td>
+                            <td style="text-align: center; width: 50%; border: none !important; padding: 0;">
+                                <span>${this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'}</span>,<br><br><br><br><br>
+                                <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaPetugas || 'TEGUH BUDIONO'}</span>
+                                ${this.appSettings.nipPetugas ? ('<br><span>NIP. ' + this.appSettings.nipPetugas + '</span>') : ''}
+                            </td>
+                        </tr>
+                    </table>
+                </body></html>`;
 
                 let iframe = document.getElementById('printIframe');
                 if (!iframe) {
@@ -2095,10 +2902,10 @@
                             <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;">
                         </div>
                         <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
-                            <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">PEMERINTAH KABUPATEN BOJONEGORO</h1>
-                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">DINAS KESEHATAN</h2>
-                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">PUSKESMAS SEKAR</h2>
-                            <p style="margin: 0; font-size: 12px;">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+                            <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                            <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h2>
+                            <p style="margin: 0; font-size: 12px;">${this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
                         </div>
                         <div style="width: 80px; flex-shrink: 0;">
                             <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;">
@@ -2174,7 +2981,22 @@
                     });
                 });
 
-                tableHtml += `</tbody></table></body></html>`;
+                tableHtml += `
+                    </tbody></table>
+                    <table style="width: 100%; border: none !important; margin-top: 40px; font-size: 12px;">
+                        <tr>
+                            <td style="text-align: center; width: 50%; border: none !important; padding: 0;">
+                                Mengetahui,<br><span>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}</span><br><br><br><br>
+                                <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                <span>${this.appSettings.nipKepalaPuskesmas ? ('NIP. ' + this.appSettings.nipKepalaPuskesmas) : ''}</span>
+                            </td>
+                            <td style="text-align: center; width: 50%; border: none !important; padding: 0;">
+                                <span>PJ. ${this.loginData.currentNama || 'Jejaring'}</span>,<br><br><br><br><br>
+                                <span style="display: inline-block; min-width: 180px; border-bottom: 1px solid #000;">&nbsp;</span>
+                            </td>
+                        </tr>
+                    </table>
+                </body></html>`;
 
                 let iframe = document.getElementById('printIframe');
                 if (!iframe) {
@@ -2313,7 +3135,7 @@
                                 return parseTime(a.ed) - parseTime(b.ed);
                             });
                             calcMap[nama].nearestBatch = validRincian[0].batch || '-';
-                            calcMap[nama].nearestED = validRincian[0].ed || '-';
+                            calcMap[nama].nearestED = this.formatDisplayED(validRincian[0].ed);
                             calcMap[nama].nearestSumber = validRincian[0].sumber || '-';
                         }
                     }
@@ -2360,7 +3182,7 @@
                             return parseTime(a.ed) - parseTime(b.ed);
                         });
                         calcMap[nama].nearestBatch = batchEdMap[nama][0].batch || '-';
-                        calcMap[nama].nearestED = batchEdMap[nama][0].ed || '-';
+                        calcMap[nama].nearestED = this.formatDisplayED(batchEdMap[nama][0].ed);
                         calcMap[nama].nearestSumber = batchEdMap[nama][0].sumber || '-';
                     }
                 });
@@ -2936,7 +3758,7 @@
                             harga: harga,
                             total: total,
                             noBatch: noBatch || '-',
-                            ed: sm['ED'] || '-',
+                            ed: this.formatDisplayED(sm['ED']),
                             tanggal: sm['Tanggal'] || '-',
                             penyedia: penyedia || '-',
                             sumberDana: sDana,
@@ -3108,15 +3930,117 @@
                 document.body.removeChild(link);
             },
 
+            generateLaporanPenerimaanHtml() {
+                const tabName = this.activeTabPenerimaan || 'Umum';
+                const periodeText = this.getPeriodeLaporanPenerimaanText();
+                const list = this.filteredLaporanPenerimaan || [];
+                const stats = this.statsLaporanPenerimaan || { totalJumlah: 0, totalNominal: 0 };
+
+                let rowsHtml = '';
+                list.forEach(item => {
+                    rowsHtml += `
+                        <tr style="border: 1px solid black; page-break-inside: avoid; break-inside: avoid;">
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: center;">${item.no}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px;">${item.namaObat || ''}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: center;">${item.jumlah || 0}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: right;">${(item.harga || 0).toLocaleString('id-ID')}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: right;">${(item.total || 0).toLocaleString('id-ID')}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: center;">${item.noBatch || '-'}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: center;">${item.ed || '-'}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px; text-align: center;">${item.tanggal || ''}</td>
+                            <td style="border: 1px solid black; padding: 6px 8px;">${item.penyedia || ''}</td>
+                        </tr>
+                    `;
+                });
+
+                return `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>Laporan Penerimaan Obat - ${tabName}</title>
+                        <style>
+                            @page { size: portrait; margin: 10mm 12mm; }
+                            * { box-sizing: border-box; }
+                            body { font-family: 'Times New Roman', serif; background: #fff; color: #000; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px; }
+                            th, td { border: 1px solid black; padding: 6px 8px; }
+                            thead th { font-weight: bold; text-align: center; background-color: #f0f0f0; }
+                            thead { display: table-header-group; }
+                            tfoot { display: table-footer-group; }
+                            tr { page-break-inside: avoid; break-inside: avoid; }
+                            .signature-table { border: none !important; margin-top: 30px; font-size: 14px; page-break-inside: avoid; break-inside: avoid; }
+                            .signature-table td { border: none !important; text-align: center; vertical-align: top; width: 50%; }
+                        </style>
+                    </head>
+                    <body>
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+                            <div style="width: 80px; flex-shrink: 0;"><img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;"></div>
+                            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h2>
+                                <p style="margin: 0; font-size: 12px;">${this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
+                            </div>
+                            <div style="width: 80px; flex-shrink: 0;"><img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;"></div>
+                        </div>
+
+                        <div style="text-align: center; margin-bottom: 20px;">
+                            <h3 style="font-size: 16px; font-weight: bold; text-transform: uppercase; margin: 0;">
+                                LAPORAN PENERIMAAN / STOK MASUK OBAT (${tabName})
+                            </h3>
+                            <p style="font-size: 13px; margin-top: 5px; font-weight: bold;">${periodeText}</p>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 30px;">No</th>
+                                    <th>Nama Obat</th>
+                                    <th style="width: 70px;">Jumlah</th>
+                                    <th style="width: 90px;">Harga (Rp)</th>
+                                    <th style="width: 100px;">Total (Rp)</th>
+                                    <th style="width: 90px;">No. Batch</th>
+                                    <th style="width: 80px;">ED</th>
+                                    <th style="width: 80px;">Tanggal</th>
+                                    <th>Penyedia</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                            <tfoot>
+                                <tr style="font-weight: bold;">
+                                    <td colspan="2" style="text-align: right;">TOTAL:</td>
+                                    <td style="text-align: center;">${stats.totalJumlah.toLocaleString('id-ID')}</td>
+                                    <td></td>
+                                    <td style="text-align: right;">${stats.totalNominal.toLocaleString('id-ID')}</td>
+                                    <td colspan="4"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+
+                        <table class="signature-table">
+                            <tr>
+                                <td>
+                                    Mengetahui,<br>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}<br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                    ${this.appSettings.nipKepalaPuskesmas ? 'NIP. ' + this.appSettings.nipKepalaPuskesmas : ''}
+                                </td>
+                                <td>
+                                    ${this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'},<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaPetugas || 'TEGUH BUDIONO'}</span>
+                                    ${this.appSettings.nipPetugas ? '<br>NIP. ' + this.appSettings.nipPetugas : ''}
+                                </td>
+                            </tr>
+                        </table>
+                    </body>
+                    </html>
+                `;
+            },
+
             printLaporanPenerimaan() {
-                setTimeout(() => {
-                    const printElem = document.getElementById('print-laporan-penerimaan');
-                    if (printElem) {
-                        printElem.style.display = 'block';
-                        window.print();
-                        printElem.style.display = 'none';
-                    }
-                }, 200);
+                const html = this.generateLaporanPenerimaanHtml();
+                this.printHtmlViaIframe(html);
             },
 
             getPublicTotalStok(obat) {
@@ -3314,11 +4238,31 @@
             },
             get filteredPermintaan() {
                 if (this.currentPage !== 'admin-permintaan') return this._cachedFilteredPermintaan || [];
-                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this._dataUpdateToken}`;
+                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this.statusPermintaan}_${this._dataUpdateToken}`;
                 if (this._filteredPermintaanKey === depKey && this._cachedFilteredPermintaan) {
                     return this._cachedFilteredPermintaan;
                 }
-                let result = [...this.permintaanList].reverse();
+                let result = Array.isArray(this.permintaanList) ? [...this.permintaanList] : [];
+
+                // Urutkan data: Permintaan terbaru selalu berada paling atas
+                result.sort((a, b) => {
+                    const getTime = (item) => {
+                        if (!item) return 0;
+                        const tStr = String(item['Tanggal'] || '').trim();
+                        if (tStr) {
+                            const [dPart, tPart] = tStr.split(' ');
+                            const p = (dPart || '').split('/');
+                            if (p.length === 3) {
+                                const [h, min, sec] = (tPart || '0:0:0').split(':').map(Number);
+                                return new Date(parseInt(p[2]), parseInt(p[1]) - 1, parseInt(p[0]), h || 0, min || 0, sec || 0).getTime();
+                            }
+                        }
+                        const idStr = String(item['ID Permintaan'] || item['ID'] || '');
+                        const digits = idStr.match(/\d+/);
+                        return digits ? parseInt(digits[0]) : 0;
+                    };
+                    return getTime(b) - getTime(a);
+                });
 
                 if (this.filterBulanPermintaan) {
                     const [selYear, selMonth] = this.filterBulanPermintaan.split('-').map(Number);
@@ -3340,6 +4284,18 @@
                         (req['Unit/Jejaring'] || '').toLowerCase().includes(search) ||
                         (req['Tanggal'] || '').toLowerCase().includes(search)
                     );
+                }
+
+                if (this.statusPermintaan && this.statusPermintaan !== 'semua') {
+                    result = result.filter(req => {
+                        const status = String(req['Status'] || '').trim().toLowerCase();
+                        const isSelesai = status === 'selesai' || status === 'divalidasi';
+                        const isDitolak = status === 'ditolak';
+                        if (this.statusPermintaan === 'selesai') return isSelesai;
+                        if (this.statusPermintaan === 'ditolak') return isDitolak;
+                        // menunggu = bukan selesai & bukan ditolak
+                        return !isSelesai && !isDitolak;
+                    });
                 }
 
                 this._filteredPermintaanKey = depKey;
@@ -3376,13 +4332,34 @@
 
             get filteredJejaringPermintaan() {
                 if (this.currentPage !== 'jejaring-permintaan') return this._cachedFilteredJejaringPermintaan || [];
-                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this._dataUpdateToken}`;
+                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this.statusPermintaan}_${this._dataUpdateToken}`;
                 if (this._filteredPermintaanKey === depKey && this._cachedFilteredJejaringPermintaan) {
                     return this._cachedFilteredJejaringPermintaan;
                 }
-                let result = this.permintaanList.filter(req =>
+                const source = Array.isArray(this.permintaanList) ? this.permintaanList : [];
+                let result = source.filter(req =>
                     String(req['Unit/Jejaring'] || '').trim().toUpperCase() === String(this.loginData.currentNama || '').trim().toUpperCase()
-                ).reverse();
+                );
+
+                // Urutkan data: Permintaan terbaru selalu berada paling atas
+                result.sort((a, b) => {
+                    const getTime = (item) => {
+                        if (!item) return 0;
+                        const tStr = String(item['Tanggal'] || '').trim();
+                        if (tStr) {
+                            const [dPart, tPart] = tStr.split(' ');
+                            const p = (dPart || '').split('/');
+                            if (p.length === 3) {
+                                const [h, min, sec] = (tPart || '0:0:0').split(':').map(Number);
+                                return new Date(parseInt(p[2]), parseInt(p[1]) - 1, parseInt(p[0]), h || 0, min || 0, sec || 0).getTime();
+                            }
+                        }
+                        const idStr = String(item['ID Permintaan'] || item['ID'] || '');
+                        const digits = idStr.match(/\d+/);
+                        return digits ? parseInt(digits[0]) : 0;
+                    };
+                    return getTime(b) - getTime(a);
+                });
 
                 if (this.filterBulanPermintaan) {
                     const [selYear, selMonth] = this.filterBulanPermintaan.split('-').map(Number);
@@ -3404,6 +4381,18 @@
                         (req['Unit/Jejaring'] || '').toLowerCase().includes(search) ||
                         (req['Tanggal'] || '').toLowerCase().includes(search)
                     );
+                }
+
+                if (this.statusPermintaan && this.statusPermintaan !== 'semua') {
+                    result = result.filter(req => {
+                        const status = String(req['Status'] || '').trim().toLowerCase();
+                        const isSelesai = status === 'selesai' || status === 'divalidasi';
+                        const isDitolak = status === 'ditolak';
+                        if (this.statusPermintaan === 'selesai') return isSelesai;
+                        if (this.statusPermintaan === 'ditolak') return isDitolak;
+                        // menunggu = bukan selesai & bukan ditolak
+                        return !isSelesai && !isDitolak;
+                    });
                 }
 
                 this._filteredPermintaanKey = depKey;
@@ -3515,6 +4504,7 @@
                     const id = String(item['ID'] || item.id || '');
                     const nama = String(item['Nama Obat'] || item.nama || '');
                     const satuan = String(item['Satuan'] || item.satuan || '');
+                    const kategori = String(item['Kategori'] || item.kategori || '');
                     const keyUpper = nama.trim().toUpperCase();
                     const idTrimmed = id.trim();
 
@@ -3540,6 +4530,7 @@
                         id: id,
                         nama: nama,
                         satuan: satuan,
+                        kategori: kategori,
                         stokAPBD: stokAPBD,
                         stokJKN: stokJKN,
                         realAPBD: (existing && existing.realAPBD !== null && existing.realAPBD !== undefined) ? existing.realAPBD : null,
@@ -3561,6 +4552,16 @@
                     list = list.filter(item => this.isOpnameItemFilled(item));
                 } else if (this.filterStokOpname === 'belum_diopname') {
                     list = list.filter(item => !this.isOpnameItemFilled(item));
+                }
+
+                // Filter kategori obat
+                if (this.filterKategoriOpname && this.filterKategoriOpname !== 'semua') {
+                    if (this.filterKategoriOpname === 'tanpa_kategori') {
+                        list = list.filter(item => !item.kategori || item.kategori.trim() === '' || item.kategori === '-');
+                    } else {
+                        const kat = this.filterKategoriOpname.trim().toLowerCase();
+                        list = list.filter(item => (item.kategori || '').trim().toLowerCase() === kat);
+                    }
                 }
 
                 // Filter pencarian teks
@@ -3596,6 +4597,45 @@
                 const hasAPBD = item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined;
                 const hasJKN = item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined;
                 return hasAPBD || hasJKN;
+            },
+
+            isObatTersedia(item) {
+                if (!item) return false;
+                return ((parseInt(item.stokAPBD) || 0) + (parseInt(item.stokJKN) || 0)) > 0;
+            },
+
+            isObatTersediaFilled(item) {
+                if (!item) return false;
+                const apbd = parseInt(item.stokAPBD) || 0;
+                const jkn = parseInt(item.stokJKN) || 0;
+                if (apbd <= 0 && jkn <= 0) return false;
+
+                const hasAPBD = item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined;
+                const hasJKN = item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined;
+
+                if (apbd > 0 && !hasAPBD) return false;
+                if (jkn > 0 && !hasJKN) return false;
+                return true;
+            },
+
+            get totalObatTersediaOpname() {
+                if (!Array.isArray(this.listOpname)) return 0;
+                return this.listOpname.filter(item => this.isObatTersedia(item)).length;
+            },
+
+            get totalObatTersediaFilled() {
+                if (!Array.isArray(this.listOpname)) return 0;
+                return this.listOpname.filter(item => this.isObatTersedia(item) && this.isObatTersediaFilled(item)).length;
+            },
+
+            get unfilledTersediaList() {
+                if (!Array.isArray(this.listOpname)) return [];
+                return this.listOpname.filter(item => this.isObatTersedia(item) && !this.isObatTersediaFilled(item));
+            },
+
+            getFilledOpnameCount() {
+                if (!Array.isArray(this.listOpname)) return 0;
+                return this.listOpname.filter(item => this.isOpnameItemFilled(item)).length;
             },
 
             async fetchAdminLaporanJejaring() {
@@ -4075,8 +5115,64 @@
                 return 'Semua Data';
             },
 
+            formatDisplayED(dateStr) {
+                if (!dateStr || dateStr === '-' || dateStr === 'null' || dateStr === 'undefined') return '-';
+                if (dateStr instanceof Date) {
+                    if (isNaN(dateStr.getTime())) return '-';
+                    const dd = String(dateStr.getDate()).padStart(2, '0');
+                    const mm = String(dateStr.getMonth() + 1).padStart(2, '0');
+                    const yyyy = dateStr.getFullYear();
+                    return `${dd}/${mm}/${yyyy}`;
+                }
+                const str = String(dateStr).trim();
+                if (!str || str === '-') return '-';
+
+                // Format garis miring: DD/MM/YYYY atau MM/YYYY atau D/M/YYYY
+                if (str.includes('/')) {
+                    const clean = str.split('T')[0].split(' ')[0];
+                    const parts = clean.split('/');
+                    if (parts.length === 3) {
+                        let p0 = parseInt(parts[0], 10);
+                        let p1 = parseInt(parts[1], 10);
+                        let p2 = parseInt(parts[2], 10);
+                        if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
+                            if (p0 > 1000) { // YYYY/MM/DD
+                                return `${String(p2).padStart(2, '0')}/${String(p1).padStart(2, '0')}/${p0}`;
+                            }
+                            const yyyy = p2 < 100 ? (2000 + p2) : p2;
+                            return `${String(p0).padStart(2, '0')}/${String(p1).padStart(2, '0')}/${yyyy}`;
+                        }
+                    } else if (parts.length === 2) {
+                        let p0 = parseInt(parts[0], 10);
+                        let p1 = parseInt(parts[1], 10);
+                        if (!isNaN(p0) && !isNaN(p1)) {
+                            const yyyy = p1 < 100 ? (2000 + p1) : p1;
+                            return `01/${String(p0).padStart(2, '0')}/${yyyy}`;
+                        }
+                    }
+                }
+
+                // Gunakan formatDateForInput untuk mendapatkan format standar YYYY-MM-DD
+                const iso = this.formatDateForInput(str);
+                if (iso && iso.includes('-')) {
+                    const parts = iso.split('-');
+                    if (parts.length === 3 && parts[0].length === 4) {
+                        return `${String(parts[2]).padStart(2, '0')}/${String(parts[1]).padStart(2, '0')}/${parts[0]}`;
+                    }
+                }
+                return str;
+            },
+
             formatDateForInput(dateStr) {
                 if (!dateStr || dateStr === '-' || dateStr === 'null' || dateStr === 'undefined') return '';
+                if (dateStr instanceof Date) {
+                    if (isNaN(dateStr.getTime())) return '';
+                    const yyyy = dateStr.getFullYear();
+                    const mm = String(dateStr.getMonth() + 1).padStart(2, '0');
+                    const dd = String(dateStr.getDate()).padStart(2, '0');
+                    return `${yyyy}-${mm}-${dd}`;
+                }
+
                 const str = String(dateStr).trim();
                 if (!str || str === '-') return '';
 
@@ -4091,23 +5187,14 @@
                         if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
                             if (p0 > 1000) { // YYYY-MM-DD
                                 return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
-                            } else if (p2 > 1000) { // DD-MM-YYYY or MM-DD-YYYY
-                                const yyyy = p2;
-                                let dd, mm;
-                                if (p0 > 12) {
-                                    dd = p0; mm = p1;
-                                } else if (p1 > 12) {
-                                    mm = p0; dd = p1;
-                                } else {
-                                    dd = p0; mm = p1;
-                                }
-                                return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                            } else if (p2 > 1000) { // DD-MM-YYYY
+                                return `${p2}-${String(p1).padStart(2, '0')}-${String(p0).padStart(2, '0')}`;
                             }
                         }
                     }
                 }
 
-                // Handle slash formatted: DD/MM/YYYY, MM/DD/YYYY, YYYY/MM/DD, DD/MM/YY
+                // Handle slash formatted: DD/MM/YYYY, MM/DD/YYYY, YYYY/MM/DD, DD/MM/YY, MM/YYYY
                 if (str.includes('/')) {
                     const clean = str.split('T')[0].split(' ')[0];
                     const parts = clean.split('/');
@@ -4120,15 +5207,14 @@
                                 return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
                             }
                             const yyyy = p2 < 100 ? (2000 + p2) : p2;
-                            let dd, mm;
-                            if (p0 > 12) {
-                                dd = p0; mm = p1;
-                            } else if (p1 > 12) {
-                                mm = p0; dd = p1;
-                            } else {
-                                dd = p0; mm = p1;
-                            }
-                            return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                            return `${yyyy}-${String(p1).padStart(2, '0')}-${String(p0).padStart(2, '0')}`;
+                        }
+                    } else if (parts.length === 2) { // MM/YYYY atau M/YYYY
+                        let p0 = parseInt(parts[0], 10);
+                        let p1 = parseInt(parts[1], 10);
+                        if (!isNaN(p0) && !isNaN(p1)) {
+                            const yyyy = p1 < 100 ? (2000 + p1) : p1;
+                            return `${yyyy}-${String(p0).padStart(2, '0')}-01`;
                         }
                     }
                 }
@@ -4181,7 +5267,8 @@
                     const xBUpper = String(x.batch || '').trim().toUpperCase();
                     const xSUpper = String(x.sumber || 'APBD').trim().toUpperCase();
                     const xEdNorm = this.formatDateForInput(x.ed);
-                    return xBUpper === bUpper && xSUpper === sUpper && (xEdNorm === edNorm || String(x.ed).trim() === edNorm);
+                    const isBatchMatch = (xBUpper === bUpper) || (/^\d+$/.test(xBUpper) && /^\d+$/.test(bUpper) && parseInt(xBUpper, 10) === parseInt(bUpper, 10));
+                    return isBatchMatch && xSUpper === sUpper && (xEdNorm === edNorm || String(x.ed).trim() === edNorm);
                 };
 
                 // 1. Dari Rincian Stok Manual di Master (Inventori Obat)
@@ -4257,11 +5344,15 @@
             },
 
             getBatchStock(namaObat, noBatch, sumberDana, cachedBatches) {
-                if (!namaObat || !noBatch) return null;
+                if (!namaObat || !noBatch || noBatch === '-') return null;
                 const batches = cachedBatches || this.getBatchesForObat(namaObat, false);
                 const targetBatch = String(noBatch).trim().toUpperCase();
                 const targetSumber = String(sumberDana || 'APBD').trim().toUpperCase();
-                const b = batches.find(x => String(x.batch).trim().toUpperCase() === targetBatch && String(x.sumber).trim().toUpperCase() === targetSumber);
+                const b = batches.find(x => {
+                    const xB = String(x.batch || '').trim().toUpperCase();
+                    const isMatch = (xB === targetBatch) || (/^\d+$/.test(xB) && /^\d+$/.test(targetBatch) && parseInt(xB, 10) === parseInt(targetBatch, 10));
+                    return isMatch && String(x.sumber || 'APBD').trim().toUpperCase() === targetSumber;
+                });
                 return b ? (b.jumlah !== undefined ? b.jumlah : 0) : 0;
             },
 
@@ -4309,7 +5400,7 @@
                 if (batches && batches.length > 0) {
                     return {
                         batch: batches[0].batch || '-',
-                        ed: batches[0].ed || '-',
+                        ed: this.formatDisplayED(batches[0].ed),
                         sumber: batches[0].sumber || '-'
                     };
                 }
@@ -4373,25 +5464,93 @@
                     icon: 'question',
                     showCancelButton: true,
                     confirmButtonText: 'Ya, Validasi!',
-                    confirmButtonColor: '#10b981'
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#10b981',
+                    cancelButtonColor: '#64748b'
                 }).then(async (result) => {
                     if (result.isConfirmed) {
+                        const idReq = this.modalValidasi.reqData['ID Permintaan'] || this.modalValidasi.reqData['ID'] || Object.values(this.modalValidasi.reqData)[0];
+                        const unitTujuan = this.modalValidasi.reqData['Unit/Jejaring'] || Object.values(this.modalValidasi.reqData)[2];
+                        const validatedReqData = {
+                            ...this.modalValidasi.reqData,
+                            'Status': 'Selesai',
+                            'Detail Obat (JSON)': JSON.parse(JSON.stringify(this.modalValidasi.items))
+                        };
+
                         this.isLoading = true;
                         this.modalValidasi.show = false;
+
+                        // Tampilkan modal proses validasi
+                        Swal.fire({
+                            title: 'Memproses Validasi...',
+                            html: `
+                                <div class="py-2 text-center">
+                                    <p class="text-xs text-gray-500 dark:text-slate-400">Sedang memotong stok inventori & memperbarui status permintaan...</p>
+                                    <p class="text-[11px] text-amber-600 font-semibold mt-2">Mohon tunggu hingga proses selesai.</p>
+                                </div>
+                            `,
+                            allowOutsideClick: false,
+                            allowEscapeKey: false,
+                            showConfirmButton: false,
+                            heightAuto: false,
+                            didOpen: () => {
+                                Swal.showLoading();
+                            }
+                        });
+
                         try {
-                            const idReq = this.modalValidasi.reqData['ID Permintaan'];
-                            const unitTujuan = this.modalValidasi.reqData['Unit/Jejaring'];
                             const res = await runApi('validasiPermintaan', idReq, this.modalValidasi.items, unitTujuan);
-                            if (res.success) {
-                                Swal.fire({ icon: 'success', title: 'Permintaan Divalidasi', text: res.message, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-                                this.fetchData(); // ini akan me-refresh data permintaan dan data stok terbaru
+                            this.isLoading = false;
+
+                            if (res && res.success) {
+                                // Tampilkan popup validasi berhasil dengan opsi Print dan Kembali
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Validasi Berhasil!',
+                                    html: `
+                                        <div class="py-2 text-center space-y-2.5">
+                                            <p class="text-sm text-gray-600 dark:text-slate-300">
+                                                Permintaan <b>${idReq}</b> untuk <b>${unitTujuan}</b> telah berhasil divalidasi dan stok inventori telah disesuaikan.
+                                            </p>
+                                            <div class="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center justify-center gap-1.5">
+                                                <i class="fas fa-check-circle text-emerald-600"></i>
+                                                <span>Status permintaan: <b>Selesai</b></span>
+                                            </div>
+                                        </div>
+                                    `,
+                                    showCancelButton: true,
+                                    confirmButtonText: '<i class="fas fa-print mr-1.5"></i> Cetak / Print SBBK',
+                                    cancelButtonText: '<i class="fas fa-arrow-left mr-1.5"></i> Kembali',
+                                    confirmButtonColor: '#059669',
+                                    cancelButtonColor: '#64748b',
+                                    heightAuto: false
+                                }).then((popResult) => {
+                                    if (popResult.isConfirmed) {
+                                        this.printSBBK(validatedReqData);
+                                    }
+                                });
+
+                                this.fetchData(); // Refresh data permintaan dan data stok terbaru
                             } else {
-                                Swal.fire('Gagal', res.message, 'error');
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Validasi Gagal',
+                                    text: res ? res.message : 'Terjadi kesalahan saat memvalidasi permintaan.',
+                                    confirmButtonText: 'Tutup',
+                                    confirmButtonColor: '#dc2626'
+                                });
                             }
                         } catch (e) {
-                            Swal.fire('Error', 'Terjadi kesalahan sistem saat memvalidasi', 'error');
+                            this.isLoading = false;
+                            console.error('Validation error:', e);
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: (e && e.message) ? e.message : 'Terjadi kesalahan sistem saat memvalidasi permintaan. Silakan coba lagi.',
+                                confirmButtonText: 'Tutup',
+                                confirmButtonColor: '#dc2626'
+                            });
                         }
-                        this.isLoading = false;
                     }
                 });
             },
@@ -4400,6 +5559,45 @@
                 this.isLoading = true;
                 await runApi('selesaikanPermintaan', id);
                 this.fetchData();
+            },
+
+            // Tolak permintaan dari modal Validasi (dengan alasan wajib)
+            async tolakValidasiAction() {
+                const reqData = this.modalValidasi.reqData;
+                if (!reqData || !reqData['ID Permintaan']) return;
+                const idReq = reqData['ID Permintaan'];
+                const unit = reqData['Unit/Jejaring'] || '-';
+
+                const confirm = await Swal.fire({
+                    title: 'Tolak Permintaan?',
+                    html: `Permintaan dari <b>${unit}</b> akan ditolak.<br>Alasan penolakan akan dicatat pada kolom Catatan.`,
+                    input: 'textarea',
+                    inputLabel: 'Alasan Penolakan (opsional)',
+                    inputPlaceholder: 'Contoh: Obat sudah diminta pada permintaan lain / stok tidak tersedia...',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc2626',
+                    confirmButtonText: 'Ya, Tolak',
+                    cancelButtonText: 'Batal'
+                });
+
+                if (!confirm.isConfirmed) return;
+
+                this.isLoading = true;
+                this.modalValidasi.show = false;
+                try {
+                    const res = await runApi('tolakPermintaan', idReq, confirm.value || '');
+                    if (res && res.success) {
+                        Swal.fire({ icon: 'success', title: 'Permintaan Ditolak', text: res.message, toast: true, position: 'top-end', showConfirmButton: false, timer: 1800 });
+                        this.fetchData(true);
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: res ? res.message : 'Terjadi kesalahan sistem.', confirmButtonColor: '#dc2626' });
+                    }
+                } catch (e) {
+                    console.error('Tolak permintaan error:', e);
+                    Swal.fire({ icon: 'error', title: 'Error', text: (e && e.message) ? e.message : 'Gagal menolak permintaan.', confirmButtonColor: '#dc2626' });
+                }
+                this.isLoading = false;
             },
 
             buildGroupedDetailObat(rawList) {
@@ -4481,51 +5679,334 @@
                 return flat;
             },
 
+            printHtmlViaIframe(htmlContent) {
+                let iframe = document.getElementById('printIframe');
+                if (!iframe) {
+                    iframe = document.createElement('iframe');
+                    iframe.id = 'printIframe';
+                    iframe.style.position = 'fixed';
+                    iframe.style.right = '0';
+                    iframe.style.bottom = '0';
+                    iframe.style.width = '0';
+                    iframe.style.height = '0';
+                    iframe.style.border = '0';
+                    document.body.appendChild(iframe);
+                }
+
+                iframe.contentDocument.open();
+                iframe.contentDocument.write(htmlContent);
+                iframe.contentDocument.close();
+
+                // Wait a moment for images/fonts to render inside iframe
+                setTimeout(() => {
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                }, 400);
+            },
+
+            generateSBBKHtml(data) {
+                const idPermintaan = data['ID Permintaan'] || '-';
+                const tanggal = data['Tanggal'] || '-';
+                const unitTujuan = data['Unit/Jejaring'] || '-';
+                const items = data['Detail Obat (JSON)'] || [];
+
+                let rowsHtml = '';
+                items.forEach((item, index) => {
+                    if (item._isCategoryHeader) {
+                        rowsHtml += `
+                            <tr style="border: 1px solid black; background-color: #f3f4f6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; page-break-after: avoid; break-after: avoid;">
+                                <td colspan="7" style="border: 1px solid black; padding: 6px 8px; font-weight: bold; font-size: 13px; text-transform: uppercase; background-color: #f3f4f6 !important;">
+                                    ${item.kategori || ''} <span style="font-size: 11px; font-weight: normal; color: #555;">(${item.count || 0} obat)</span>
+                                </td>
+                            </tr>
+                        `;
+                    } else {
+                        const sumberColor = item.sumberDana === 'APBD' ? '#16a34a' : (item.sumberDana === 'JKN' ? '#9333ea' : '#000000');
+                        rowsHtml += `
+                            <tr style="border: 1px solid black; page-break-inside: avoid; break-inside: avoid;">
+                                <td style="border: 1px solid black; padding: 6px 4px; text-align: center;">${item.no || (index + 1)}</td>
+                                <td style="border: 1px solid black; padding: 6px 4px; font-weight: 500; font-size: 12px; white-space: nowrap;">${item.namaObat || ''}</td>
+                                <td style="border: 1px solid black; padding: 6px 4px; text-align: center;">${item.satuan || ''}</td>
+                                <td style="border: 1px solid black; padding: 6px 4px; text-align: center;">${item.jumlah !== undefined ? item.jumlah : ''}</td>
+                                <td style="border: 1px solid black; padding: 6px 4px; text-align: center; color: #1e3a8a; font-weight: bold;">${item.pemberian !== undefined ? item.pemberian : ''}</td>
+                                <td style="border: 1px solid black; padding: 6px 4px; text-align: center; font-weight: bold; color: ${sumberColor};">${item.sumberDana || ''}</td>
+                                <td style="border: 1px solid black; padding: 6px 4px; font-size: 11px; text-align: center; white-space: nowrap;">${item.noBatch || '-'} / ${this.formatDisplayED(item.ed)}</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                return `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>Cetak SBBK - ${idPermintaan}</title>
+                        <style>
+                            @page {
+                                size: portrait;
+                                margin: 10mm 15mm;
+                            }
+                            * {
+                                box-sizing: border-box;
+                            }
+                            body {
+                                font-family: 'Times New Roman', serif;
+                                background: #ffffff !important;
+                                color: #000000 !important;
+                                margin: 0;
+                                padding: 0;
+                                -webkit-print-color-adjust: exact;
+                                print-color-adjust: exact;
+                            }
+                            table {
+                                width: 100%;
+                                border-collapse: collapse;
+                            }
+                            .obat-table {
+                                margin-bottom: 25px;
+                                font-size: 13px;
+                            }
+                            .obat-table th {
+                                border: 1px solid black;
+                                padding: 8px 4px;
+                                font-weight: bold;
+                                text-align: center;
+                                background-color: #ffffff;
+                            }
+                            .obat-table td {
+                                border: 1px solid black;
+                            }
+                            thead {
+                                display: table-header-group;
+                            }
+                            tfoot {
+                                display: table-footer-group;
+                            }
+                            tr {
+                                page-break-inside: avoid;
+                                break-inside: avoid;
+                            }
+                            .signature-table {
+                                width: 100%;
+                                border: none !important;
+                                margin-top: 30px;
+                                font-size: 14px;
+                                page-break-inside: avoid;
+                                break-inside: avoid;
+                            }
+                            .signature-table td {
+                                border: none !important;
+                                text-align: center;
+                                vertical-align: top;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <!-- Kop Surat -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+                            <div style="width: 80px; flex-shrink: 0;">
+                                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;">
+                            </div>
+                            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h2>
+                                <p style="margin: 0; font-size: 12px;">${this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
+                            </div>
+                            <div style="width: 80px; flex-shrink: 0;">
+                                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+                            </div>
+                        </div>
+
+                        <!-- Judul Dokumen -->
+                        <div style="text-align: center; margin-bottom: 20px;">
+                            <h3 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">SURAT BUKTI BARANG KELUAR (SBBK)</h3>
+                        </div>
+
+                        <!-- Metadata Permintaan -->
+                        <table style="width: 100%; margin-bottom: 20px; font-size: 14px; border: none;">
+                            <tr>
+                                <td style="width: 150px; padding: 4px 0; border: none;"><strong>No. Permintaan</strong></td>
+                                <td style="width: 10px; border: none;">:</td>
+                                <td style="border: none;">${idPermintaan}</td>
+
+                                <td style="width: 100px; padding: 4px 0; border: none;"><strong>Tanggal</strong></td>
+                                <td style="width: 10px; border: none;">:</td>
+                                <td style="border: none;">${tanggal}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 4px 0; border: none;"><strong>Unit / Jejaring Tujuan</strong></td>
+                                <td style="border: none;">:</td>
+                                <td colspan="4" style="font-weight: bold; border: none;">${unitTujuan}</td>
+                            </tr>
+                        </table>
+
+                        <!-- Tabel Daftar Obat -->
+                        <table class="obat-table">
+                            <thead>
+                                <tr>
+                                    <th style="padding: 8px 4px; width: 35px; text-align: center;">No.</th>
+                                    <th style="padding: 8px 4px; text-align: left; white-space: nowrap;">Nama Obat / Barang</th>
+                                    <th style="padding: 8px 4px; width: 60px; text-align: center;">Satuan</th>
+                                    <th style="padding: 8px 4px; width: 65px; text-align: center;">Jml Diminta</th>
+                                    <th style="padding: 8px 4px; width: 65px; text-align: center;">Pemberian</th>
+                                    <th style="padding: 8px 4px; width: 65px; text-align: center;">Sumber</th>
+                                    <th style="padding: 8px 4px; width: 160px; text-align: center; white-space: nowrap;">No. Batch & ED</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+
+                        <!-- Tabel Tanda Tangan -->
+                        <table class="signature-table">
+                            <tr>
+                                <td style="width: 33%;">
+                                    Mengetahui,<br>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}<br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                    ${this.appSettings.nipKepalaPuskesmas ? 'NIP. ' + this.appSettings.nipKepalaPuskesmas : ''}
+                                </td>
+                                <td style="width: 33%;">
+                                    ${this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'},<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaPetugas || 'TEGUH BUDIONO'}</span>
+                                    ${this.appSettings.nipPetugas ? '<br>NIP. ' + this.appSettings.nipPetugas : ''}
+                                </td>
+                                <td style="width: 33%;">
+                                    Penerima Barang,<br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${unitTujuan}</span><br><br><br><br>
+                                    (.............................................)
+                                </td>
+                            </tr>
+                        </table>
+                    </body>
+                    </html>
+                `;
+            },
+
             printSBBK(reqData) {
                 let dataToPrint = JSON.parse(JSON.stringify(reqData));
                 const rawList = dataToPrint['Detail Obat (JSON)'] || [];
                 dataToPrint['Detail Obat (JSON)'] = this.buildGroupedDetailObat(rawList);
                 this.printData = dataToPrint;
 
-                // Show print section, hide others via CSS print media query handle it but we need to ensure the dom updates first
-                setTimeout(() => {
-                    document.getElementById('print-section').style.display = 'block';
-                    window.print();
-                    document.getElementById('print-section').style.display = 'none';
-                }, 200);
+                const html = this.generateSBBKHtml(dataToPrint);
+                this.printHtmlViaIframe(html);
+            },
+
+            generateRekapSBBKHtml() {
+                let judul = '';
+                try {
+                    judul = this.getJudulBulan() || 'Semua Data';
+                } catch (e) {
+                    judul = 'Semua Data';
+                }
+                let rowsHtml = '';
+                const groups = this.filteredGroupedStokKeluar || [];
+
+                if (groups.length === 0) {
+                    rowsHtml = `<tr><td colspan="5" style="text-align: center; padding: 20px;">Tidak ada data rekap SBBK</td></tr>`;
+                } else {
+                    groups.forEach((group, gIndex) => {
+                        rowsHtml += `
+                            <tr style="border: 1px solid black; page-break-inside: avoid; break-inside: avoid;">
+                                <td style="border: 1px solid black; padding: 8px; text-align: center;">${gIndex + 1}</td>
+                                <td style="border: 1px solid black; padding: 8px; text-align: center;">${group.tanggal || ''}</td>
+                                <td style="border: 1px solid black; padding: 8px;">${group.unitTujuan || '-'}</td>
+                                <td style="border: 1px solid black; padding: 8px; text-align: center;">${(group.obatList || []).length} Macam</td>
+                                <td style="border: 1px solid black; padding: 8px; text-align: center;">${group.totalItems || 0} Pcs</td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                return `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>Laporan Distribusi Obat - ${judul}</title>
+                        <style>
+                            @page { size: portrait; margin: 10mm 15mm; }
+                            * { box-sizing: border-box; }
+                            body { font-family: 'Times New Roman', serif; background: #fff; color: #000; margin: 0; padding: 0; }
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 14px; }
+                            th, td { border: 1px solid black; padding: 8px; }
+                            thead th { font-weight: bold; text-align: center; }
+                            thead { display: table-header-group; }
+                            tfoot { display: table-footer-group; }
+                            tr { page-break-inside: avoid; break-inside: avoid; }
+                            .signature-table { border: none !important; margin-top: 30px; font-size: 14px; page-break-inside: avoid; break-inside: avoid; }
+                            .signature-table td { border: none !important; text-align: center; vertical-align: top; width: 50%; }
+                        </style>
+                    </head>
+                    <body>
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+                            <div style="width: 80px; flex-shrink: 0;"><img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab" style="width: 100%; height: auto;"></div>
+                            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;">${this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'}</h1>
+                                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;">${this.appSettings.dinasKesehatan || 'DINAS KESEHATAN'}</h2>
+                                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;">${this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'}</h2>
+                                <p style="margin: 0; font-size: 12px;">${this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'}</p>
+                            </div>
+                            <div style="width: 80px; flex-shrink: 0;"><img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4" alt="Logo Bakti Husada" style="width: 100%; height: auto;"></div>
+                        </div>
+
+                        <div style="text-align: center; margin-bottom: 20px;">
+                            <h3 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0; text-transform: uppercase;">LAPORAN DISTRIBUSI OBAT</h3>
+                            <p style="margin: 5px 0 0 0; font-size: 14px;">${judul}</p>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px;">No</th>
+                                    <th>Tanggal</th>
+                                    <th>Tujuan / Unit</th>
+                                    <th>Jenis Obat</th>
+                                    <th>Total Item Keluar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+
+                        <table class="signature-table">
+                            <tr>
+                                <td>
+                                    Mengetahui,<br>${this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'}<br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'}</span><br>
+                                    ${this.appSettings.nipKepalaPuskesmas ? 'NIP. ' + this.appSettings.nipKepalaPuskesmas : ''}
+                                </td>
+                                <td>
+                                    ${this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'},<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this.appSettings.namaPetugas || 'TEGUH BUDIONO'}</span>
+                                    ${this.appSettings.nipPetugas ? '<br>NIP. ' + this.appSettings.nipPetugas : ''}
+                                </td>
+                            </tr>
+                        </table>
+                    </body>
+                    </html>
+                `;
             },
 
             printSemuaRekapSBBK() {
-                try {
-                    let judul = this.getJudulBulan();
-                    document.getElementById('print-judul-bulan').innerText = judul;
-                } catch (err) {
-                    console.error('Error saat menentukan judul bulan:', err);
-                    document.getElementById('print-judul-bulan').innerText = 'Semua Data';
-                }
-
-                setTimeout(() => {
-                    document.getElementById('print-rekap-sbbk').style.display = 'block';
-                    window.print();
-                    document.getElementById('print-rekap-sbbk').style.display = 'none';
-                }, 200);
+                const html = this.generateRekapSBBKHtml();
+                this.printHtmlViaIframe(html);
             },
 
             printStokKeluar(group) {
                 const rawList = group.obatList || [];
-                this.printData = {
+                const dataToPrint = {
                     'ID Permintaan': (group.allIds && group.allIds.length > 0) ? group.allIds[0].split('-').join('') : '-',
                     'Tanggal': group.tanggal || '',
                     'Unit/Jejaring': group.unitTujuan || '-',
                     'Detail Obat (JSON)': this.buildGroupedDetailObat(rawList)
                 };
+                this.printData = dataToPrint;
 
-                // Wait for x-data update then print
-                setTimeout(() => {
-                    document.getElementById('print-section').style.display = 'block';
-                    window.print();
-                    document.getElementById('print-section').style.display = 'none';
-                }, 200);
+                const html = this.generateSBBKHtml(dataToPrint);
+                this.printHtmlViaIframe(html);
             },
 
             // Stok Masuk Admin Logic
@@ -4610,7 +6091,10 @@
                     ed: item.ed || ''
                 }));
 
-                this.isLoading = true;
+                this.startProgress(
+                    this.modalStok.isEdit ? 'Memperbarui stok masuk...' : 'Menyimpan stok masuk...',
+                    this.modalStok.isEdit ? 'Menyesuaikan stok Inventori' : 'Menambahkan stok ke Inventori'
+                );
                 this.modalStok.show = false;
                 try {
                     let res;
@@ -4632,8 +6116,9 @@
                     }
                 } catch (e) {
                     Swal.fire('Error', 'Gagal menyimpan stok masuk', 'error');
+                } finally {
+                    this.stopProgress();
                 }
-                this.isLoading = false;
             },
             hapusStokMasuk(id) {
                 Swal.fire({
@@ -4644,9 +6129,21 @@
                     confirmButtonText: 'Ya, Hapus'
                 }).then(async (result) => {
                     if (result.isConfirmed) {
-                        this.isLoading = true;
-                        await runApi('deleteStokMasuk', id);
-                        this.fetchData();
+                        this.startProgress('Menghapus riwayat stok masuk...', 'Menyesuaikan ulang stok Inventori');
+                        try {
+                            const res = await runApi('deleteStokMasuk', id);
+                            if (res && res.success === false) {
+                                Swal.fire({ icon: 'error', title: 'Gagal Menghapus', text: res.message || 'Terjadi kesalahan.', confirmButtonText: 'Tutup', confirmButtonColor: '#dc2626' });
+                            } else {
+                                Swal.fire({ icon: 'success', title: 'Riwayat Dihapus', text: 'Stok telah disesuaikan.', toast: true, position: 'top-end', showConfirmButton: false, timer: 1800 });
+                                this.fetchData();
+                            }
+                        } catch (e) {
+                            console.error('Hapus stok masuk error:', e);
+                            Swal.fire({ icon: 'error', title: 'Gagal Menghapus', text: 'Terjadi kesalahan sistem. Silakan coba lagi.', confirmButtonText: 'Tutup', confirmButtonColor: '#dc2626' });
+                        } finally {
+                            this.stopProgress();
+                        }
                     }
                 });
             },
@@ -4668,12 +6165,12 @@
                     namaObat: item['Nama Obat'],
                     jumlah: parseInt(item['Jumlah']) || 0,
                     sumberDana: item['Sumber Dana'],
-                    noBatch: item['No. Batch'] || '',
-                    ed: item['ED'] || ''
+                    noBatch: item['No. Batch'] || item['noBatch'] || '',
+                    ed: item['ED'] || item['ed'] || ''
                 }));
                 this.modalStokKeluar.unitTujuanUmum = group.unitTujuan;
 
-                // Fix 1: Isi tanggal dari data group (sama seperti editStokMasuk)
+                // Isi tanggal dari data group
                 if (group.tanggal) {
                     this.modalStokKeluar.tanggal = this.formatDateForInput(group.tanggal);
                 }
@@ -4682,12 +6179,12 @@
                     const ob = this.inventoriObat.find(o => (o['Nama Obat'] || '').trim().toUpperCase() === (item['Nama Obat'] || '').trim().toUpperCase());
                     return {
                         uid: Date.now() + idx + Math.random(),
-                        idObat: ob ? ob['ID'] : '',
+                        idObat: ob ? ob['ID'] : (item.idObat || item['ID'] || ''),
                         tempNamaObat: item['Nama Obat'],
                         namaObat: item['Nama Obat'],
                         jumlah: parseInt(item['Jumlah']) || 1,
                         sumberDana: item['Sumber Dana'] || 'APBD',
-                        noBatch: '', // Will be set in $nextTick
+                        noBatch: item['No. Batch'] || item['noBatch'] || '',
                         ed: this.formatDateForInput(item['ED'] || item.ed || ''),
                         _batches: ob ? this.getBatchesForObat(ob['Nama Obat']) : [] // Precompute batches list!
                     };
@@ -4697,7 +6194,8 @@
                 // Fix: Set noBatch using setTimeout to guarantee x-for has completely finished rendering DOM options
                 setTimeout(() => {
                     this.modalStokKeluar.items.forEach((item, idx) => {
-                        item.noBatch = String(group.obatList[idx]['No. Batch'] || '').trim();
+                        const b = String(group.obatList[idx]['No. Batch'] || group.obatList[idx]['noBatch'] || '').trim();
+                        if (b) item.noBatch = b;
                     });
                 }, 50);
             },
@@ -4803,7 +6301,10 @@
                     ed: item.ed || ''
                 }));
 
-                this.isLoading = true;
+                this.startProgress(
+                    this.modalStokKeluar.isEdit ? 'Memperbarui stok keluar...' : 'Menyimpan stok keluar...',
+                    this.modalStokKeluar.isEdit ? 'Menyesuaikan stok Inventori' : 'Memotong stok Inventori'
+                );
                 this.modalStokKeluar.show = false;
                 try {
                     let res;
@@ -4825,8 +6326,9 @@
                     }
                 } catch (e) {
                     Swal.fire('Error', 'Gagal menyimpan stok manual', 'error');
+                } finally {
+                    this.stopProgress();
                 }
-                this.isLoading = false;
             },
             hapusStokKeluar(id) {
                 Swal.fire({
@@ -4838,9 +6340,467 @@
                     cancelButtonText: 'Batal'
                 }).then(async (result) => {
                     if (result.isConfirmed) {
-                        this.isLoading = true;
-                        await runApi('deleteStokKeluar', id);
+                        this.startProgress('Menghapus riwayat stok keluar...', 'Mengembalikan stok ke Inventori');
+                        try {
+                            const res = await runApi('deleteStokKeluar', id);
+                            if (res && res.success === false) {
+                                Swal.fire({ icon: 'error', title: 'Gagal Menghapus', text: res.message || 'Terjadi kesalahan.', confirmButtonText: 'Tutup', confirmButtonColor: '#dc2626' });
+                            } else {
+                                Swal.fire({ icon: 'success', title: 'Riwayat Dihapus', text: 'Stok telah dikembalikan ke Inventori.', toast: true, position: 'top-end', showConfirmButton: false, timer: 1800 });
+                                this.fetchData();
+                            }
+                        } catch (e) {
+                            console.error('Hapus stok keluar error:', e);
+                            Swal.fire({ icon: 'error', title: 'Gagal Menghapus', text: 'Terjadi kesalahan sistem. Silakan coba lagi.', confirmButtonText: 'Tutup', confirmButtonColor: '#dc2626' });
+                        } finally {
+                            this.stopProgress();
+                        }
+                    }
+                });
+            },
+
+            // Edit & Hapus Single Item Stok Keluar
+            openModalEditItemStokKeluar(obat) {
+                const namaObat = obat['Nama Obat'] || '';
+                const ob = this.inventoriObat.find(o => (o['Nama Obat'] || '').trim().toUpperCase() === namaObat.trim().toUpperCase());
+                const rawBatches = ob ? this.getBatchesForObat(ob['Nama Obat'], true) : [];
+                
+                const group = this.modalDetailStok.currentGroup;
+                const rawDate = group ? group.tanggal : (obat['Tanggal'] || '');
+                const rawDest = group ? (group.unitTujuan || group.keterangan) : (obat['Unit/Tujuan'] || '');
+
+                const curBatch = String(obat['No. Batch'] || obat['noBatch'] || obat['Batch'] || '').trim();
+                const curEd = String(obat['ED'] || obat['ed'] || obat['Tanggal Kadaluarsa'] || obat['Tgl Kadaluarsa'] || '').trim();
+                const curSumber = String(obat['Sumber Dana'] || obat['sumberDana'] || 'APBD').trim().toUpperCase();
+                const parsedEd = this.formatDateForInput(curEd) || curEd;
+
+                const curKey = (curBatch || '-') + '|' + (parsedEd || '-') + '|' + (curSumber || 'APBD');
+
+                let batchList = (Array.isArray(rawBatches) ? rawBatches : []).map(b => {
+                    const bEd = this.formatDateForInput(b.ed) || b.ed || '-';
+                    const bSumber = String(b.sumber || 'APBD').trim().toUpperCase();
+                    const bBatch = String(b.batch || '-').trim();
+                    return {
+                        ...b,
+                        batch: bBatch,
+                        ed: bEd,
+                        sumber: bSumber,
+                        key: bBatch + '|' + bEd + '|' + bSumber
+                    };
+                });
+
+                // Pastikan batch/ED sebelumnya selalu ada dan terpilih langsung
+                const exactMatch = batchList.find(b => b.key === curKey);
+                if (!exactMatch) {
+                    batchList.unshift({
+                        key: curKey,
+                        batch: curBatch || '-',
+                        ed: parsedEd,
+                        sumber: curSumber,
+                        jumlah: parseInt(obat['Jumlah']) || 0
+                    });
+                }
+
+                this.modalEditItemKeluar = {
+                    show: true,
+                    idKeluar: obat['ID Keluar'] || obat['ID'] || '',
+                    idObat: ob ? ob['ID'] : (obat['idObat'] || ''),
+                    namaObat: namaObat,
+                    jumlah: parseInt(obat['Jumlah']) || 1,
+                    sumberDana: curSumber || 'APBD',
+                    noBatch: curBatch || '-',
+                    ed: parsedEd,
+                    selectedBatchKey: curKey,
+                    unitTujuan: rawDest,
+                    tanggal: this.formatDateForInput(rawDate),
+                    _batches: batchList,
+                    originalObat: { ...obat }
+                };
+
+                // Sinkronkan ke DOM dropdown seketika
+                this.$nextTick(() => {
+                    const sel = document.getElementById('selectEditItemBatch');
+                    if (sel) sel.value = curKey;
+                    if (this.modalEditItemKeluar) this.modalEditItemKeluar.selectedBatchKey = curKey;
+                });
+                setTimeout(() => {
+                    const sel = document.getElementById('selectEditItemBatch');
+                    if (sel) sel.value = curKey;
+                    if (this.modalEditItemKeluar) this.modalEditItemKeluar.selectedBatchKey = curKey;
+                }, 50);
+                setTimeout(() => {
+                    const sel = document.getElementById('selectEditItemBatch');
+                    if (sel) sel.value = curKey;
+                    if (this.modalEditItemKeluar) this.modalEditItemKeluar.selectedBatchKey = curKey;
+                }, 150);
+            },
+
+            onBatchChangeEditItem() {
+                const item = this.modalEditItemKeluar;
+                if (!item || !item.selectedBatchKey) return;
+                const batches = item._batches || [];
+                const b = batches.find(x => x.key === item.selectedBatchKey);
+                if (b) {
+                    item.noBatch = b.batch || '-';
+                    item.ed = this.formatDateForInput(b.ed) || b.ed;
+                    item.sumberDana = b.sumber === 'JKN' ? 'JKN' : 'APBD';
+                }
+            },
+
+            async simpanEditItemStokKeluarAction() {
+                const item = this.modalEditItemKeluar;
+                const newJumlah = parseInt(item.jumlah) || 0;
+                if (newJumlah <= 0) {
+                    return Swal.fire('Perhatian', 'Jumlah obat harus lebih dari 0', 'warning');
+                }
+
+                // Hitung stok yang tersedia di inventori
+                let stokTersedia = this.getStokSaatIni(item.idObat, item.sumberDana);
+                const oldJumlah = parseInt(item.originalObat?.['Jumlah']) || 0;
+                const oldSumber = item.originalObat?.['Sumber Dana'] || 'APBD';
+                if (oldSumber === item.sumberDana) {
+                    stokTersedia += oldJumlah;
+                }
+                if (newJumlah > stokTersedia) {
+                    return Swal.fire('Perhatian', `Jumlah keluar (${newJumlah}) melebihi stok tersedia (${stokTersedia}) pada sumber dana ${item.sumberDana}!`, 'warning');
+                }
+
+                // Cek stok batch jika batch dipilih
+                if (item.noBatch && item.noBatch !== '-' && item.noBatch !== '') {
+                    const batches = this.getBatchesForObat(item.namaObat);
+                    const bInfo = batches.find(b => b.batch === item.noBatch && b.sumber === item.sumberDana);
+                    if (bInfo && bInfo.jumlah !== undefined) {
+                        let availBatch = bInfo.jumlah;
+                        if (oldSumber === item.sumberDana && item.originalObat?.['No. Batch'] === item.noBatch) {
+                            availBatch += oldJumlah;
+                        }
+                        if (newJumlah > availBatch) {
+                            return Swal.fire({
+                                icon: 'warning',
+                                title: 'Stok Batch Tidak Cukup!',
+                                html: `Stok pada Batch <b>${item.noBatch}</b> untuk obat <b>${item.namaObat}</b> tidak mencukupi.<br>` +
+                                    `Stok tersedia di batch ini hanya <b>${availBatch}</b>.`,
+                                confirmButtonText: 'Mengerti'
+                            });
+                        }
+                    }
+                }
+
+                const payload = {
+                    idKeluar: item.idKeluar,
+                    idObat: item.idObat,
+                    namaObat: item.namaObat,
+                    jumlah: newJumlah,
+                    sumberDana: item.sumberDana,
+                    noBatch: item.noBatch || '',
+                    ed: item.ed || '',
+                    unitTujuan: item.unitTujuan,
+                    tanggal: item.tanggal
+                };
+
+                this.startProgress('Memperbarui item stok keluar...', 'Menyesuaikan stok Inventori');
+
+                try {
+                    const res = await runApi('updateSingleStokKeluar', payload);
+                    if (res && res.success) {
+                        this.modalEditItemKeluar.show = false;
+                        // Update item di modalDetailStok secara in-place
+                        const foundIdx = this.modalDetailStok.items.findIndex(o => (o['ID Keluar'] || o['ID']) === item.idKeluar);
+                        if (foundIdx !== -1) {
+                            this.modalDetailStok.items[foundIdx]['Jumlah'] = newJumlah;
+                            this.modalDetailStok.items[foundIdx]['Sumber Dana'] = item.sumberDana;
+                            this.modalDetailStok.items[foundIdx]['No. Batch'] = item.noBatch || '-';
+                            this.modalDetailStok.items[foundIdx]['ED'] = item.ed ? this.formatDisplayED(item.ed) : '-';
+                        }
+                        // Update item di currentGroup.obatList jika ada
+                        if (this.modalDetailStok.currentGroup && Array.isArray(this.modalDetailStok.currentGroup.obatList)) {
+                            const gIdx = this.modalDetailStok.currentGroup.obatList.findIndex(o => (o['ID Keluar'] || o['ID']) === item.idKeluar);
+                            if (gIdx !== -1) {
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['Jumlah'] = newJumlah;
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['Sumber Dana'] = item.sumberDana;
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['No. Batch'] = item.noBatch || '-';
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['ED'] = item.ed ? this.formatDisplayED(item.ed) : '-';
+                            }
+                        }
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Item Berhasil Diperbarui',
+                            text: `${item.namaObat} (${newJumlah} ${item.sumberDana})`,
+                            toast: true,
+                            position: 'top-end',
+                            showConfirmButton: false,
+                            timer: 2000
+                        });
                         this.fetchData();
+                    } else {
+                        Swal.fire('Gagal', res ? res.message : 'Gagal memperbarui item.', 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Terjadi kesalahan sistem saat memperbarui item.', 'error');
+                } finally {
+                    this.stopProgress();
+                }
+            },
+
+            bukaModalUbahTanggalKeluar() {
+                const group = this.modalDetailStok.currentGroup;
+                if (!group || !group.allIds || group.allIds.length === 0) {
+                    return Swal.fire('Perhatian', 'Tidak ada data transaksi yang dapat diubah tanggalnya.', 'warning');
+                }
+                this.modalUbahTanggalKeluar = {
+                    show: true,
+                    tanggalLama: group.tanggal || '',
+                    tanggalBaru: this.formatDateForInput(group.tanggal),
+                    unitTujuan: group.unitTujuan || '',
+                    allIds: [...group.allIds]
+                };
+            },
+
+            async simpanUbahTanggalKeluarAction() {
+                const modal = this.modalUbahTanggalKeluar;
+                if (!modal.tanggalBaru) {
+                    return Swal.fire('Perhatian', 'Tanggal baru harus diisi.', 'warning');
+                }
+                if (modal.allIds.length === 0) {
+                    return Swal.fire('Perhatian', 'Tidak ada item yang dipilih.', 'warning');
+                }
+
+                this.startProgress('Mengubah tanggal transaksi...', 'Memperbarui data');
+                try {
+                    const res = await runApi('updateTanggalStokKeluar', {
+                        ids: modal.allIds,
+                        newTanggal: modal.tanggalBaru
+                    });
+                    if (res && res.success) {
+                        // Update in-place di modalDetailStok
+                        if (this.modalDetailStok.currentGroup) {
+                            this.modalDetailStok.currentGroup.tanggal = res.newTanggal || modal.tanggalBaru;
+                        }
+                        // Update tanggal di setiap item list juga
+                        this.modalDetailStok.items.forEach(item => {
+                            item['Tanggal'] = res.newTanggal || modal.tanggalBaru;
+                        });
+                        this.modalUbahTanggalKeluar.show = false;
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Tanggal Diubah',
+                            text: res.message || 'Tanggal transaksi berhasil diperbarui.',
+                            toast: true,
+                            position: 'top-end',
+                            showConfirmButton: false,
+                            timer: 2000
+                        });
+                        this.fetchData();
+                    } else {
+                        Swal.fire('Gagal', res ? res.message : 'Gagal mengubah tanggal.', 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Terjadi kesalahan sistem saat mengubah tanggal.', 'error');
+                } finally {
+                    this.stopProgress();
+                }
+            },
+
+            hapusItemStokKeluar(obat) {
+                const idKeluar = obat['ID Keluar'] || obat['ID'];
+                const namaObat = obat['Nama Obat'] || 'obat';
+                const jumlah = obat['Jumlah'] || 0;
+                const sumberDana = obat['Sumber Dana'] || 'APBD';
+
+                Swal.fire({
+                    title: 'Hapus Item Obat Ini?',
+                    html: `Apakah Anda yakin ingin menghapus <b>${namaObat}</b> sebanyak <b>${jumlah} (${sumberDana})</b> dari riwayat pengeluaran ini?<br><br><span class="text-xs text-blue-600 font-semibold">Stok akan otomatis dikembalikan ke Inventori Obat.</span>`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: 'Ya, Hapus Item',
+                    cancelButtonText: 'Batal'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.startProgress('Menghapus item stok keluar...', 'Mengembalikan stok ke Inventori');
+                        try {
+                            const res = await runApi('deleteStokKeluar', idKeluar);
+                            if (res && res.success) {
+                                // Hapus dari items di modal
+                                this.modalDetailStok.items = this.modalDetailStok.items.filter(o => (o['ID Keluar'] || o['ID']) !== idKeluar);
+                                if (this.modalDetailStok.currentGroup && Array.isArray(this.modalDetailStok.currentGroup.obatList)) {
+                                    this.modalDetailStok.currentGroup.obatList = this.modalDetailStok.currentGroup.obatList.filter(o => (o['ID Keluar'] || o['ID']) !== idKeluar);
+                                }
+                                // Jika sudah tidak ada item di transaksi ini, tutup modal detail
+                                if (this.modalDetailStok.items.length === 0) {
+                                    this.modalDetailStok.show = false;
+                                }
+
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Item Dihapus',
+                                    text: `${namaObat} dihapus & stok dikembalikan!`,
+                                    toast: true,
+                                    position: 'top-end',
+                                    showConfirmButton: false,
+                                    timer: 2000
+                                });
+                                this.fetchData();
+                            } else {
+                                Swal.fire('Gagal', res ? res.message : 'Gagal menghapus item.', 'error');
+                            }
+                        } catch (e) {
+                            Swal.fire('Error', 'Gagal menghapus item.', 'error');
+                        } finally {
+                            this.stopProgress();
+                        }
+                    }
+                });
+            },
+
+            // Edit & Hapus Single Item Stok Masuk
+            openModalEditItemStokMasuk(obat) {
+                const namaObat = obat['Nama Obat'] || '';
+                const ob = this.inventoriObat.find(o => (o['Nama Obat'] || '').trim().toUpperCase() === namaObat.trim().toUpperCase());
+                const group = this.modalDetailStok.currentGroup;
+                const rawDate = group ? group.tanggal : (obat['Tanggal'] || '');
+                const rawKet = group ? (group.keterangan || group.penyedia) : (obat['Keterangan'] || obat['Penyedia'] || '');
+
+                const curBatch = String(obat['No. Batch'] || obat['noBatch'] || obat['Batch'] || '').trim();
+                const curEd = String(obat['ED'] || obat['ed'] || obat['Tanggal Kadaluarsa'] || obat['Tgl Kadaluarsa'] || '').trim();
+                const curSumber = String(obat['Sumber Dana'] || obat['sumberDana'] || 'APBD').trim().toUpperCase();
+                const parsedEd = this.formatDateForInput(curEd) || curEd;
+
+                this.modalEditItemMasuk = {
+                    show: true,
+                    idMasuk: obat['ID Masuk'] || obat['ID'] || '',
+                    idObat: ob ? ob['ID'] : (obat['idObat'] || ''),
+                    namaObat: namaObat,
+                    jumlah: parseInt(obat['Jumlah']) || 1,
+                    sumberDana: curSumber || 'APBD',
+                    harga: parseFloat(obat['Harga']) || 0,
+                    noBatch: curBatch === '-' ? '' : curBatch,
+                    ed: parsedEd,
+                    keterangan: rawKet,
+                    tanggal: this.formatDateForInput(rawDate),
+                    originalObat: { ...obat }
+                };
+            },
+
+            async simpanEditItemStokMasukAction() {
+                const item = this.modalEditItemMasuk;
+                const newJumlah = parseInt(item.jumlah) || 0;
+                if (newJumlah <= 0) {
+                    return Swal.fire('Perhatian', 'Jumlah obat masuk harus lebih dari 0', 'warning');
+                }
+
+                const payload = {
+                    idMasuk: item.idMasuk,
+                    idObat: item.idObat,
+                    namaObat: item.namaObat,
+                    jumlah: newJumlah,
+                    sumberDana: item.sumberDana,
+                    harga: parseFloat(item.harga) || 0,
+                    total: (newJumlah * (parseFloat(item.harga) || 0)),
+                    noBatch: (item.noBatch || '').trim(),
+                    ed: item.ed ? this.formatDateForInput(item.ed) || item.ed : '',
+                    keterangan: item.keterangan,
+                    tanggal: item.tanggal
+                };
+
+                this.startProgress('Memperbarui item stok masuk...', 'Menyesuaikan stok Inventori');
+                try {
+                    const res = await runApi('updateSingleStokMasuk', payload);
+                    if (res && res.success) {
+                        // Update in-place di modalDetailStok
+                        const foundIdx = this.modalDetailStok.items.findIndex(o => (o['ID Masuk'] || o['ID']) === item.idMasuk);
+                        if (foundIdx !== -1) {
+                            this.modalDetailStok.items[foundIdx]['Jumlah'] = newJumlah;
+                            this.modalDetailStok.items[foundIdx]['Sumber Dana'] = item.sumberDana;
+                            this.modalDetailStok.items[foundIdx]['Harga'] = payload.harga;
+                            this.modalDetailStok.items[foundIdx]['Total'] = payload.total;
+                            this.modalDetailStok.items[foundIdx]['No. Batch'] = payload.noBatch || '-';
+                            this.modalDetailStok.items[foundIdx]['ED'] = payload.ed ? this.formatDisplayED(payload.ed) : '-';
+                        }
+                        if (this.modalDetailStok.currentGroup && Array.isArray(this.modalDetailStok.currentGroup.obatList)) {
+                            const gIdx = this.modalDetailStok.currentGroup.obatList.findIndex(o => (o['ID Masuk'] || o['ID']) === item.idMasuk);
+                            if (gIdx !== -1) {
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['Jumlah'] = newJumlah;
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['Sumber Dana'] = item.sumberDana;
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['Harga'] = payload.harga;
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['Total'] = payload.total;
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['No. Batch'] = payload.noBatch || '-';
+                                this.modalDetailStok.currentGroup.obatList[gIdx]['ED'] = payload.ed ? this.formatDisplayED(payload.ed) : '-';
+                            }
+                        }
+
+                        this.modalEditItemMasuk.show = false;
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Item Berhasil Diperbarui',
+                            text: `${item.namaObat} (${newJumlah} ${item.sumberDana})`,
+                            toast: true,
+                            position: 'top-end',
+                            showConfirmButton: false,
+                            timer: 2000
+                        });
+                        this.fetchData();
+                    } else {
+                        Swal.fire('Gagal', res ? res.message : 'Gagal memperbarui item stok masuk.', 'error');
+                    }
+                } catch (e) {
+                    Swal.fire('Error', 'Terjadi kesalahan sistem saat memperbarui item stok masuk.', 'error');
+                } finally {
+                    this.stopProgress();
+                }
+            },
+
+            hapusItemStokMasuk(obat) {
+                const idMasuk = obat['ID Masuk'] || obat['ID'];
+                const namaObat = obat['Nama Obat'] || 'obat';
+                const jumlah = obat['Jumlah'] || 0;
+                const sumberDana = obat['Sumber Dana'] || 'APBD';
+
+                Swal.fire({
+                    title: 'Hapus Item Obat Ini?',
+                    html: `Apakah Anda yakin ingin menghapus <b>${namaObat}</b> sebanyak <b>${jumlah} (${sumberDana})</b> dari riwayat penerimaan ini?<br><br><span class="text-xs text-red-600 font-semibold">Stok akan otomatis dikurangkan dari Inventori Obat.</span>`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: 'Ya, Hapus Item',
+                    cancelButtonText: 'Batal'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        this.startProgress('Menghapus item stok masuk...', 'Menyesuaikan stok Inventori');
+                        try {
+                            const res = await runApi('deleteStokMasuk', idMasuk);
+                            if (res && res.success) {
+                                // Hapus dari items di modal
+                                this.modalDetailStok.items = this.modalDetailStok.items.filter(o => (o['ID Masuk'] || o['ID']) !== idMasuk);
+                                if (this.modalDetailStok.currentGroup && Array.isArray(this.modalDetailStok.currentGroup.obatList)) {
+                                    this.modalDetailStok.currentGroup.obatList = this.modalDetailStok.currentGroup.obatList.filter(o => (o['ID Masuk'] || o['ID']) !== idMasuk);
+                                }
+                                // Jika sudah tidak ada item di transaksi ini, tutup modal detail
+                                if (this.modalDetailStok.items.length === 0) {
+                                    this.modalDetailStok.show = false;
+                                }
+
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Item Dihapus',
+                                    text: `${namaObat} dihapus & stok disesuaikan!`,
+                                    toast: true,
+                                    position: 'top-end',
+                                    showConfirmButton: false,
+                                    timer: 2000
+                                });
+                                this.fetchData();
+                            } else {
+                                Swal.fire('Gagal', res ? res.message : 'Gagal menghapus item.', 'error');
+                            }
+                        } catch (e) {
+                            Swal.fire('Error', 'Gagal menghapus item.', 'error');
+                        } finally {
+                            this.stopProgress();
+                        }
                     }
                 });
             },

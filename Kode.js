@@ -65,6 +65,22 @@ function setupDatabase() {
             // Default admin access is empty string or all, here we just put 'ALL'
             sheet.appendRow(['admin', 'admin123', 'Administrator Default', 'admin', '']);
         }
+
+        if (sheetName === 'Settings' && sheet.getLastRow() <= 1) {
+            const defaultSettings = [
+                ['namaKepalaPuskesmas', 'SUKIR, S.Kep, Ns,. M.M'],
+                ['nipKepalaPuskesmas', '19730601 199503 1 004'],
+                ['jabatanKepalaPuskesmas', 'Kepala Puskesmas'],
+                ['namaPetugas', 'TEGUH BUDIONO'],
+                ['nipPetugas', ''],
+                ['jabatanPetugas', 'Petugas Gudang Farmasi'],
+                ['namaPuskesmas', 'PUSKESMAS SEKAR'],
+                ['alamatPuskesmas', 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'],
+                ['dinasKesehatan', 'DINAS KESEHATAN'],
+                ['pemerintahKabupaten', 'PEMERINTAH KABUPATEN BOJONEGORO']
+            ];
+            defaultSettings.forEach(pair => sheet.appendRow(pair));
+        }
     });
     return "Setup Berhasil!";
 }
@@ -370,105 +386,70 @@ function getAllJejaringInventori() {
 }
 
 function getAllJejaringOpnameStatus(targetMonth) {
-    // Performance: batch-read all JEJ_*_Inventori and JEJ_*_StokOpname sheets
-    // in one pass instead of 2N+1 separate sheet queries
+    if (!targetMonth) {
+        const now = new Date();
+        targetMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    }
+
     var cache = CacheService.getScriptCache();
-    var cacheKey = "GF_JEJ_OPNAME_STATUS_" + (targetMonth || "CURRENT");
+    var cacheKey = "GF_JEJ_OPNAME_STATUS_V5_" + targetMonth;
     var cached = cache.get(cacheKey);
     if (cached) {
         try { return JSON.parse(cached); } catch (e) { /* fallback */ }
     }
 
     const list = getJejaringList();
-    if (!targetMonth) {
-        const now = new Date();
-        targetMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    }
     const parts = targetMonth.split('-');
     const tYear = parseInt(parts[0]);
     const tMonth = parseInt(parts[1]);
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var allSheets = ss.getSheets();
 
-    var invSheetsMap = {};
-    var opnameSheetsMap = {};
+    var result = list.map(function (j) {
+        const namaDesa = j.namaDesa || '';
+        const opnameSheetName = findJejaringSheetName(namaDesa, '_StokOpname') || findJejaringSheetName(j.username, '_StokOpname');
+        const invSheetName = findJejaringSheetName(namaDesa, '_Inventori') || findJejaringSheetName(j.username, '_Inventori');
 
-    // Map clean desa name to real name
-    var cleanDesaMap = {};
-    list.forEach(function (j) {
-        if (j && j.namaDesa) {
-            var cleanName = String(j.namaDesa).trim().toUpperCase().replace(/\s+/g, '_');
-            cleanDesaMap[cleanName] = j.namaDesa;
-        }
-    });
-
-    allSheets.forEach(function (sheet) {
-        var name = sheet.getName();
-        if (name.indexOf('JEJ_') === 0) {
-            var sParts = name.split('_');
-            var suffix = sParts[sParts.length - 1]; // e.g. "Inventori" or "StokOpname"
-
-            // Clean name part: JEJ_DESA_NAME_Inventori -> parts is ["JEJ", "DESA", "NAME", "Inventori"]
-            // Clean name is DESA_NAME
-            var cleanDesa = sParts.slice(1, -1).join('_');
-            var actualDesa = cleanDesaMap[cleanDesa];
-            if (!actualDesa) return;
-
-            var data = sheet.getDataRange().getDisplayValues();
-            var parsed = [];
-            if (data.length > 1) {
-                var rows = data.slice(1);
-                if (suffix === 'Inventori') {
-                    var headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
-                    parsed = rows.map(function (row) {
-                        var obj = {};
-                        headers.forEach(function (h, i) { obj[h] = row[i] || ''; });
-                        return obj;
-                    });
-                    invSheetsMap[actualDesa] = parsed;
-                } else if (suffix === 'StokOpname') {
+        var riwayat = [];
+        if (opnameSheetName) {
+            var sheetOp = ss.getSheetByName(opnameSheetName);
+            if (sheetOp) {
+                var dataOp = sheetOp.getDataRange().getDisplayValues();
+                if (dataOp.length > 1) {
+                    var rowsOp = dataOp.slice(1);
                     var opnameHeaders = ['ID Opname', 'Tanggal', 'Nama Obat', 'Stok Sistem APBD', 'Stok Sistem JKN', 'Stok Nyata APBD', 'Stok Nyata JKN', 'Keterangan'];
-                    parsed = rows.map(function (row) {
+                    riwayat = rowsOp.map(function (row) {
                         var obj = {};
                         opnameHeaders.forEach(function (h, i) { obj[h] = row[i] || ''; });
                         return obj;
                     });
-                    opnameSheetsMap[actualDesa] = parsed;
                 }
             }
         }
-    });
 
-    var result = list.map(function (j) {
-        const namaDesa = j.namaDesa || '';
-        const inv = invSheetsMap[namaDesa] || [];
-        const riwayat = opnameSheetsMap[namaDesa] || [];
-
-        let latestDateStr = '';
-        let latestTimestamp = 0;
-        let isDoneTargetMonth = false;
-
-        inv.forEach(function (item) {
-            const dateVal = item['Terakhir Opname'];
-            if (dateVal) {
-                const p = String(dateVal).trim().split('/');
-                if (p.length === 3) {
-                    const d = parseInt(p[0]);
-                    const m = parseInt(p[1]);
-                    const y = parseInt(p[2]);
-                    const dt = new Date(y, m - 1, d);
-                    if (dt.getTime() > latestTimestamp) {
-                        latestTimestamp = dt.getTime();
-                        latestDateStr = String(dateVal).trim();
-                    }
-                    if (y === tYear && m === tMonth) {
-                        isDoneTargetMonth = true;
-                    }
+        var inv = [];
+        if (invSheetName) {
+            var sheetInv = ss.getSheetByName(invSheetName);
+            if (sheetInv) {
+                var dataInv = sheetInv.getDataRange().getDisplayValues();
+                if (dataInv.length > 1) {
+                    var rowsInv = dataInv.slice(1);
+                    var headersInv = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Terakhir Opname'];
+                    inv = rowsInv.map(function (row) {
+                        var obj = {};
+                        headersInv.forEach(function (h, i) { obj[h] = row[i] || ''; });
+                        return obj;
+                    });
                 }
             }
-        });
+        }
 
+        let targetMonthDateStr = '';
+        let targetMonthTimestamp = 0;
+        let isDoneTargetMonth = false;
+        var monthItemSet = {};
+
+        // 1. Scan riwayat opname (_StokOpname sheet) untuk bulan & tahun yang dipilih
         riwayat.forEach(function (r) {
             const dateVal = r['Tanggal'];
             if (dateVal) {
@@ -477,40 +458,57 @@ function getAllJejaringOpnameStatus(targetMonth) {
                     const d = parseInt(p[0]);
                     const m = parseInt(p[1]);
                     const y = parseInt(p[2]);
-                    const dt = new Date(y, m - 1, d);
-                    if (dt.getTime() > latestTimestamp) {
-                        latestTimestamp = dt.getTime();
-                        latestDateStr = String(dateVal).trim();
-                    }
                     if (y === tYear && m === tMonth) {
                         isDoneTargetMonth = true;
+                        var dt = new Date(y, m - 1, d);
+                        if (dt.getTime() > targetMonthTimestamp) {
+                            targetMonthTimestamp = dt.getTime();
+                            targetMonthDateStr = String(dateVal).trim();
+                        }
+                        var itemKey = String(r['Nama Obat'] || '').trim().toUpperCase();
+                        if (itemKey) monthItemSet[itemKey] = true;
                     }
                 }
             }
         });
 
-        let opnameItemCount = 0;
-        if (latestDateStr) {
-            opnameItemCount = inv.filter(function (item) { return String(item['Terakhir Opname']).trim() === latestDateStr; }).length;
-            if (opnameItemCount === 0 && riwayat.length > 0) {
-                opnameItemCount = riwayat.filter(function (r) { return String(r['Tanggal']).trim() === latestDateStr; }).length;
-            }
+        // 2. Scan inventori HANYA jika riwayat opname belum mencatat tanggal
+        if (!isDoneTargetMonth) {
+            inv.forEach(function (item) {
+                const dateVal = item['Terakhir Opname'];
+                if (dateVal) {
+                    const p = String(dateVal).trim().split('/');
+                    if (p.length === 3) {
+                        const d = parseInt(p[0]);
+                        const m = parseInt(p[1]);
+                        const y = parseInt(p[2]);
+                        if (y === tYear && m === tMonth) {
+                            isDoneTargetMonth = true;
+                            if (!targetMonthDateStr) {
+                                targetMonthDateStr = String(dateVal).trim();
+                            }
+                        }
+                    }
+                }
+            });
         }
+
+        // Jumlah item obat unik yang diopname di bulan tersebut
+        const itemCountInMonth = isDoneTargetMonth ? Object.keys(monthItemSet).length : 0;
 
         return {
             id: j.id,
             kodeDesa: j.kodeDesa,
             namaDesa: namaDesa,
             username: j.username,
-            terakhirOpname: latestDateStr || 'Belum Pernah',
+            terakhirOpname: isDoneTargetMonth ? (targetMonthDateStr || '-') : '-',
             sudahOpnameBulanIni: isDoneTargetMonth,
-            opnameItemCount: opnameItemCount,
+            opnameItemCount: itemCountInMonth,
             riwayatCount: riwayat.length
         };
     });
 
-    // Cache for 45 seconds
-    try { cache.put(cacheKey, JSON.stringify(result), 45); } catch (e) { }
+    try { cache.put(cacheKey, JSON.stringify(result), 30); } catch (e) { }
     return result;
 }
 
@@ -572,17 +570,32 @@ function deleteJejaring(id) {
 function getSheetData(sheetName) {
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
     if (!sheet) return [];
-    const data = sheet.getDataRange().getDisplayValues();
+    const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
 
-    let headers = data[0];
+    let headers = data[0].map(h => String(h || '').trim());
     if (sheetName === 'Stok Masuk') headers = ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'];
     else if (sheetName === 'Stok Keluar') headers = ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'];
+    
+    const tz = Session.getScriptTimeZone();
     const rows = data.slice(1);
     return rows.map(row => {
         let obj = {};
         headers.forEach((header, i) => {
-            obj[header] = row[i];
+            let val = row[i];
+            if (val instanceof Date) {
+                val = Utilities.formatDate(val, tz, "dd/MM/yyyy");
+            } else if (val === null || val === undefined) {
+                val = "";
+            } else {
+                val = String(val);
+            }
+            if (header === 'ED' && val && val !== '-') {
+                val = formatEDDateStr(val);
+            } else if (header === 'No. Batch' && typeof val === 'string' && val.startsWith("'")) {
+                val = val.substring(1);
+            }
+            obj[header] = val;
         });
         return obj;
     });
@@ -669,6 +682,79 @@ function getJejaringStokAwalForMonth(namaDesa, year, month) {
     return result;
 }
 
+// Helper format tanggal ED (Menjaga agar angka 0 di depan tanggal/bulan tidak hilang)
+function formatEDDateStr(edVal) {
+    if (!edVal || edVal === '-' || edVal === 'null' || edVal === 'undefined') return '';
+    
+    // 1. Jika bertipe Date object (dari spreadsheet getValues())
+    if (edVal instanceof Date) {
+        if (isNaN(edVal.getTime())) return '';
+        var dd = String(edVal.getDate()).padStart(2, '0');
+        var mm = String(edVal.getMonth() + 1).padStart(2, '0');
+        var yyyy = edVal.getFullYear();
+        return dd + '/' + mm + '/' + yyyy;
+    }
+
+    var str = String(edVal).trim();
+    if (!str || str === '-') return '';
+
+    // 2. Format strip: YYYY-MM-DD atau DD-MM-YYYY
+    if (str.indexOf('-') !== -1) {
+        var clean = str.split('T')[0].split(' ')[0];
+        var parts = clean.split('-');
+        if (parts.length === 3) {
+            var p0 = parseInt(parts[0], 10);
+            var p1 = parseInt(parts[1], 10);
+            var p2 = parseInt(parts[2], 10);
+            if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
+                if (p0 > 1000) { // YYYY-MM-DD
+                    return String(p2).padStart(2, '0') + '/' + String(p1).padStart(2, '0') + '/' + p0;
+                } else if (p2 > 1000) { // DD-MM-YYYY
+                    return String(p0).padStart(2, '0') + '/' + String(p1).padStart(2, '0') + '/' + p2;
+                }
+            }
+        }
+    }
+
+    // 3. Format garis miring: DD/MM/YYYY atau MM/YYYY atau D/M/YYYY
+    if (str.indexOf('/') !== -1) {
+        var clean = str.split('T')[0].split(' ')[0];
+        var parts = clean.split('/');
+        if (parts.length === 3) {
+            var p0 = parseInt(parts[0], 10);
+            var p1 = parseInt(parts[1], 10);
+            var p2 = parseInt(parts[2], 10);
+            if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
+                if (p0 > 1000) { // YYYY/MM/DD
+                    return String(p2).padStart(2, '0') + '/' + String(p1).padStart(2, '0') + '/' + p0;
+                }
+                var yyyy = p2 < 100 ? (2000 + p2) : p2;
+                return String(p0).padStart(2, '0') + '/' + String(p1).padStart(2, '0') + '/' + yyyy;
+            }
+        } else if (parts.length === 2) { // MM/YYYY atau M/YYYY
+            var p0 = parseInt(parts[0], 10);
+            var p1 = parseInt(parts[1], 10);
+            if (!isNaN(p0) && !isNaN(p1)) {
+                var yyyy = p1 < 100 ? (2000 + p1) : p1;
+                return '01/' + String(p0).padStart(2, '0') + '/' + yyyy;
+            }
+        }
+    }
+
+    // 4. Fallback Date parsing
+    try {
+        var d = new Date(str);
+        if (!isNaN(d.getTime())) {
+            var dd = String(d.getDate()).padStart(2, '0');
+            var mm = String(d.getMonth() + 1).padStart(2, '0');
+            var yyyy = d.getFullYear();
+            return dd + '/' + mm + '/' + yyyy;
+        }
+    } catch (e) { }
+
+    return str;
+}
+
 // 3. API: Inventori Obat (Public & Admin)
 function getAllData(isAdmin) {
     // 1. Cek Cache
@@ -688,6 +774,15 @@ function getAllData(isAdmin) {
     } catch (e) { }
 
     function fetchSheetData(sheetName) {
+        const cache = CacheService.getScriptCache();
+        const sheetCacheKey = "GF_SH_" + sheetName.toUpperCase().replace(/\s+/g, '_');
+        const cachedSheet = cache.get(sheetCacheKey);
+        if (cachedSheet) {
+            try {
+                return JSON.parse(cachedSheet);
+            } catch (e) { }
+        }
+
         const sheet = sheetsMap[sheetName] || ss.getSheetByName(sheetName);
         if (!sheet) return [];
         const data = sheet.getDataRange().getValues();
@@ -696,6 +791,7 @@ function getAllData(isAdmin) {
         let headers = data[0].map(h => String(h || '').trim());
         if (sheetName === 'Stok Masuk') headers = ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'];
         else if (sheetName === 'Stok Keluar') headers = ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'];
+        else if (sheetName === 'Permintaan Obat') headers = ['ID Permintaan', 'Tanggal', 'Unit/Jejaring', 'Detail Obat (JSON)', 'Status', 'Catatan'];
         else if (sheetName === 'Inventori Obat') {
             headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok', 'Kategori'];
             if (data[0] && data[0].length > 9) {
@@ -704,9 +800,10 @@ function getAllData(isAdmin) {
                 }
             }
         }
+
         const tz = Session.getScriptTimeZone();
         const rows = data.slice(1);
-        return rows.map(row => {
+        const parsedRows = rows.map(row => {
             let obj = {};
             headers.forEach((header, i) => {
                 let val = row[i];
@@ -717,10 +814,39 @@ function getAllData(isAdmin) {
                 } else {
                     val = String(val);
                 }
+
+                // Normalisasi ED langsung ke format dd/MM/yyyy
+                if (header === 'ED' && val && val !== '-') {
+                    val = formatEDDateStr(val);
+                } else if (header === 'No. Batch' && typeof val === 'string' && val.startsWith("'")) {
+                    val = val.substring(1);
+                } else if (header === 'Rincian Stok' && val && typeof val === 'string' && val.indexOf('[') !== -1) {
+                    try {
+                        var parsedR = JSON.parse(val);
+                        if (Array.isArray(parsedR)) {
+                            parsedR.forEach(function (item) {
+                                if (item.ed) item.ed = formatEDDateStr(item.ed);
+                                if (item.batch) item.batch = String(item.batch).trim();
+                            });
+                            val = JSON.stringify(parsedR);
+                        }
+                    } catch (e) { }
+                }
+
                 obj[header] = val;
             });
             return obj;
         });
+
+        // Simpan cache individual per-sheet (jika ukuran JSON < 95KB)
+        try {
+            const jsonStr = JSON.stringify(parsedRows);
+            if (jsonStr.length < 95000) {
+                cache.put(sheetCacheKey, jsonStr, 300);
+            }
+        } catch (e) { }
+
+        return parsedRows;
     }
 
     const result = {
@@ -728,14 +854,26 @@ function getAllData(isAdmin) {
         customMenus: fetchSheetData('CustomMenus'),
         informasiList: fetchSheetData('Informasi'),
         stokKeluarList: fetchSheetData('Stok Keluar'),
-        permintaanList: fetchSheetData('Permintaan Obat').map(item => {
+        settings: getSettings(),
+        permintaanList: fetchSheetData('Permintaan Obat').map(function (item) {
+            var detail = item['Detail Obat (JSON)'];
             try {
-                if (item['Detail Obat (JSON)'] && item['Detail Obat (JSON)'].trim().startsWith('[')) {
-                    item['Detail Obat (JSON)'] = JSON.parse(item['Detail Obat (JSON)']);
+                if (typeof detail === 'string') {
+                    detail = detail.trim().startsWith('[') ? JSON.parse(detail) : [];
                 }
             } catch (e) {
-                item['Detail Obat (JSON)'] = [];
+                detail = [];
             }
+            if (!Array.isArray(detail)) {
+                if (detail && Array.isArray(detail.items)) {
+                    detail = detail.items;
+                } else if (detail && typeof detail === 'object') {
+                    detail = Object.keys(detail).map(function (k) { return detail[k]; }).filter(function (v) { return v && typeof v === 'object'; });
+                } else {
+                    detail = [];
+                }
+            }
+            item['Detail Obat (JSON)'] = detail;
             return item;
         })
     };
@@ -753,21 +891,45 @@ function getAllData(isAdmin) {
         result.jejaringList = getJejaringList();
     }
 
-    // 2. Simpan ke Cache (300 detik / 5 menit)
+    // 2. Simpan ke Cache keseluruhan jika muat (300 detik / 5 menit)
     try {
-        cache.put(cacheKey, JSON.stringify(result), 300);
+        const fullJson = JSON.stringify(result);
+        if (fullJson.length < 95000) {
+            cache.put(cacheKey, fullJson, 300);
+        }
     } catch (e) { }
 
     return result;
 }
 
 // Fungsi untuk membersihkan cache (panggil saat ada perubahan data)
-function clearDataCache() {
+function clearDataCache(specificSheet) {
     const cache = CacheService.getScriptCache();
-    cache.remove("GF_DATA_ADMIN");
-    cache.remove("GF_DATA_PUBLIC");
-    cache.remove("GF_JEJ_LIST");
-    cache.remove("GF_JEJ_ALL_INV");
+    const allKeys = [
+        "GF_DATA_ADMIN",
+        "GF_DATA_PUBLIC",
+        "GF_SETTINGS",
+        "GF_JEJ_LIST",
+        "GF_JEJ_ALL_INV",
+        "GF_SH_INVENTORI_OBAT",
+        "GF_SH_STOK_MASUK",
+        "GF_SH_STOK_KELUAR",
+        "GF_SH_PERMINTAAN_OBAT",
+        "GF_SH_INFORMASI",
+        "GF_SH_CUSTOMMENUS",
+        "GF_SH_USERS",
+        "GF_SH_JEJARING",
+        "GF_SH_SETTINGS"
+    ];
+
+    if (specificSheet) {
+        cache.remove("GF_SH_" + specificSheet.toUpperCase().replace(/\s+/g, '_'));
+        cache.remove("GF_DATA_ADMIN");
+        cache.remove("GF_DATA_PUBLIC");
+        if (specificSheet.toUpperCase() === 'SETTINGS') cache.remove("GF_SETTINGS");
+    } else {
+        allKeys.forEach(function (k) { cache.remove(k); });
+    }
 
     // Clear current month opname status cache
     const now = new Date();
@@ -777,6 +939,16 @@ function clearDataCache() {
 }
 
 // Fungsi helper: Kurangi stok dari Rincian Batch di Inventori Obat
+function isBatchIdentical(b1, b2) {
+    var s1 = String(b1 || '').trim().toUpperCase();
+    var s2 = String(b2 || '').trim().toUpperCase();
+    if (s1 === s2) return true;
+    if (/^\d+$/.test(s1) && /^\d+$/.test(s2)) {
+        return parseInt(s1, 10) === parseInt(s2, 10);
+    }
+    return false;
+}
+
 // Dipanggil setelah memotong stok APBD/JKN untuk memperbarui rincian per-batch
 function deductFromRincianStok(sheetInventori, rowIndex, noBatch, jumlahKeluar, sumberDana, currentRawValue) {
     if (!noBatch || noBatch === '-' || noBatch === '') return;
@@ -802,12 +974,12 @@ function deductFromRincianStok(sheetInventori, rowIndex, noBatch, jumlahKeluar, 
     const targetBatch = String(noBatch).trim().toUpperCase();
     const targetSumber = String(sumberDana || 'APBD').trim().toUpperCase();
 
-    // Kurangi dari batch yang sesuai (cocokkan No. Batch dan Sumber Dana secara case-insensitive)
+    // Kurangi dari batch yang sesuai (cocokkan No. Batch dan Sumber Dana secara toleran zero-padding)
     rincianArr = rincianArr.map(function (r) {
         if (sisa <= 0) return r; // Sudah selesai
         const rBatch = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim().toUpperCase();
         const rSumber = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim().toUpperCase();
-        if (rBatch === targetBatch && rSumber === targetSumber) {
+        if (isBatchIdentical(rBatch, targetBatch) && rSumber === targetSumber) {
             const stokSaatIni = parseInt(r.jumlah) || 0;
             const dipotong = Math.min(sisa, stokSaatIni);
             sisa -= dipotong;
@@ -854,17 +1026,17 @@ function addToRincianStok(sheetInventori, rowIndex, noBatch, ed, jumlahMasuk, su
     const batchUpper = batchStr.toUpperCase();
     const sumberStr = String(sumberDana || 'APBD').trim();
     const sumberUpper = sumberStr.toUpperCase();
-    const edStr = String(ed || '').trim();
+    const edStr = formatEDDateStr(ed);
 
-    // Cek apakah batch + sumber sudah ada (case-insensitive)
+    // Cek apakah batch + sumber sudah ada (toleran zero-padding)
     const existing = rincianArr.find(function (r) {
         const rBatch = String(r.batch || r.Batch || r.noBatch || r['No. Batch'] || '').trim().toUpperCase();
         const rSumber = String(r.sumber || r.Sumber || r.sumberDana || 'APBD').trim().toUpperCase();
-        return rBatch === batchUpper && rSumber === sumberUpper;
+        return isBatchIdentical(rBatch, batchUpper) && rSumber === sumberUpper;
     });
 
     if (existing) {
-        // Batch sudah ada: tambahkan ke jumlah yang sudah ada
+        // Batch sudah ada: tambahkan ke jumlah yang sudah ada dan pertahankan batchStr asli
         existing.jumlah = (parseInt(existing.jumlah) || 0) + jumlah;
         // Update ED jika ada
         if (edStr && edStr !== '-') existing.ed = edStr;
@@ -992,8 +1164,11 @@ function saveStokMasuk(paramData) {
             }
         }
 
+        const edFormatted = formatEDDateStr(data.ed);
+        const batchToSave = (data.noBatch && data.noBatch !== '-') ? ("'" + String(data.noBatch).trim()) : (data.noBatch || '-');
+
         // Simpan riwayat masuk
-        sheetMasuk.appendRow([newId, dateStr, data.namaObat, data.jumlah, data.sumberDana, data.keterangan, data.harga || '', data.total || '', data.noBatch || '', data.ed || '']);
+        sheetMasuk.appendRow([newId, dateStr, data.namaObat, data.jumlah, data.sumberDana, data.keterangan, data.harga || '', data.total || '', batchToSave, edFormatted]);
 
         // Update stok di inventori
         for (let i = 1; i < rowsInventori.length; i++) {
@@ -1012,7 +1187,7 @@ function saveStokMasuk(paramData) {
 
                 // Tambahkan juga ke Rincian Stok (Batch) jika batch diisi
                 if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
-                    const newRincian = addToRincianStok(sheetInventori, i + 1, data.noBatch, data.ed || '', data.jumlah, data.sumberDana, rowsInventori[i][7]);
+                    const newRincian = addToRincianStok(sheetInventori, i + 1, data.noBatch, edFormatted, data.jumlah, data.sumberDana, rowsInventori[i][7]);
                     if (newRincian !== undefined) {
                         rowsInventori[i][7] = newRincian;
                     }
@@ -1149,7 +1324,129 @@ function deleteStokMasuk(id) {
     }
 
     SpreadsheetApp.flush();
-    return { success: deletedCount > 0, message: deletedCount > 0 ? deletedCount + ' riwayat dihapus dan stok dikembalikan!' : 'Data tidak ditemukan!' };
+    clearDataCache();
+    return { success: deletedCount > 0, message: deletedCount > 0 ? deletedCount + ' riwayat dihapus dan stok disesuaikan!' : 'Data tidak ditemukan!' };
+}
+
+function updateSingleStokMasuk(itemData) {
+    if (!itemData || !itemData.idMasuk) {
+        return { success: false, message: 'ID Stok Masuk tidak valid!' };
+    }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetMasuk = ss.getSheetByName('Stok Masuk');
+    const sheetInventori = ss.getSheetByName('Inventori Obat');
+
+    const rowsMasuk = sheetMasuk.getDataRange().getValues();
+    const rowsInventori = sheetInventori.getDataRange().getValues();
+
+    let targetRowIndex = -1;
+    let oldItem = null;
+
+    for (let i = 1; i < rowsMasuk.length; i++) {
+        if (String(rowsMasuk[i][0]).trim() === String(itemData.idMasuk).trim()) {
+            targetRowIndex = i + 1; // 1-based index
+            oldItem = {
+                idMasuk: rowsMasuk[i][0],
+                tanggal: rowsMasuk[i][1],
+                namaObat: rowsMasuk[i][2],
+                jumlah: parseInt(rowsMasuk[i][3]) || 0,
+                sumberDana: String(rowsMasuk[i][4] || 'APBD').trim(),
+                keterangan: rowsMasuk[i][5],
+                harga: rowsMasuk[i][6],
+                total: rowsMasuk[i][7],
+                noBatch: String(rowsMasuk[i][8] || '').trim(),
+                ed: String(rowsMasuk[i][9] || '').trim()
+            };
+            break;
+        }
+    }
+
+    if (targetRowIndex === -1 || !oldItem) {
+        return { success: false, message: 'Baris stok masuk tidak ditemukan!' };
+    }
+
+    const newJumlah = parseInt(itemData.jumlah) || 0;
+    const newSumber = String(itemData.sumberDana || 'APBD').trim();
+    const newBatch = String(itemData.noBatch || '').trim();
+    const newEdFormatted = formatEDDateStr(itemData.ed);
+    const newHarga = parseFloat(itemData.harga) || 0;
+    const newTotal = (newJumlah * newHarga);
+
+    // 1. Update Inventori Obat: Kembalikan / Kurangi stok lama & Tambahkan stok baru
+    const targetNama = String(itemData.namaObat || oldItem.namaObat).trim().toUpperCase();
+    for (let j = 1; j < rowsInventori.length; j++) {
+        const rowNama = String(rowsInventori[j][1]).trim().toUpperCase();
+        if (rowNama === targetNama) {
+            // A. Kurangi stok lama dari sumber dana lama
+            const oldCol = (oldItem.sumberDana === 'APBD') ? 4 : 5;
+            let curOldStok = parseInt(rowsInventori[j][oldCol - 1]) || 0;
+            curOldStok = Math.max(0, curOldStok - oldItem.jumlah);
+            rowsInventori[j][oldCol - 1] = curOldStok;
+
+            // Kurangi dari Rincian Stok (Batch) jika batch lama ada
+            if (oldItem.noBatch && oldItem.noBatch !== '-') {
+                const updatedRincian = deductFromRincianStok(sheetInventori, j + 1, oldItem.noBatch, oldItem.jumlah, oldItem.sumberDana, rowsInventori[j][7]);
+                if (updatedRincian !== undefined) {
+                    rowsInventori[j][7] = updatedRincian;
+                }
+            }
+
+            // B. Tambahkan stok baru ke sumber dana baru
+            const newCol = (newSumber === 'APBD') ? 4 : 5;
+            let curNewStok = parseInt(rowsInventori[j][newCol - 1]) || 0;
+            curNewStok += newJumlah;
+            rowsInventori[j][newCol - 1] = curNewStok;
+
+            // Tambahkan ke Rincian Stok (Batch) jika batch baru ada
+            if (newBatch && newBatch !== '-') {
+                const addedRincian = addToRincianStok(sheetInventori, j + 1, newBatch, newEdFormatted, newJumlah, newSumber, rowsInventori[j][7]);
+                if (addedRincian !== undefined) {
+                    rowsInventori[j][7] = addedRincian;
+                }
+            }
+
+            // C. Hitung Total Stok (Column F = 6)
+            const apbdStok = parseInt(rowsInventori[j][3]) || 0;
+            const jknStok = parseInt(rowsInventori[j][4]) || 0;
+            rowsInventori[j][5] = apbdStok + jknStok;
+
+            // D. Tulis kembali row inventori ke Sheet
+            sheetInventori.getRange(j + 1, 1, 1, rowsInventori[j].length).setValues([rowsInventori[j]]);
+            break;
+        }
+    }
+
+    // 2. Format Tanggal
+    let dateStr = oldItem.tanggal;
+    if (itemData.tanggal) {
+        if (itemData.tanggal.includes('-')) {
+            const parts = itemData.tanggal.split('-');
+            if (parts.length === 3) {
+                dateStr = `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+        } else {
+            dateStr = itemData.tanggal;
+        }
+    }
+
+    // 3. Update Baris di Sheet Stok Masuk
+    const batchToSave = (newBatch && newBatch !== '-') ? ("'" + String(newBatch).trim()) : (newBatch || '-');
+    sheetMasuk.getRange(targetRowIndex, 1, 1, 10).setValues([[
+        oldItem.idMasuk,
+        dateStr,
+        itemData.namaObat || oldItem.namaObat,
+        newJumlah,
+        newSumber,
+        itemData.keterangan !== undefined ? itemData.keterangan : oldItem.keterangan,
+        itemData.harga !== undefined ? itemData.harga : oldItem.harga,
+        newTotal,
+        batchToSave,
+        newEdFormatted || '-'
+    ]]);
+
+    SpreadsheetApp.flush();
+    clearDataCache();
+    return { success: true, message: 'Item stok masuk berhasil diperbarui!' };
 }
 
 function updateStokMasuk(payloadObj) {
@@ -1263,45 +1560,52 @@ function deleteStokKeluar(id) {
 
     const rowsKeluar = sheetKeluar.getDataRange().getValues();
     const rowsInventori = sheetInventori.getDataRange().getValues();
-    const targetIds = Array.isArray(id) ? id : [id];
+    const targetIds = Array.isArray(id) ? id.map(String) : [String(id)];
     let deletedCount = 0;
 
     // Reverse jejaring stock first
     reverseJejaringStock(targetIds);
 
+    // Build map of inventori rows
+    const invMap = {};
+    for (let j = 1; j < rowsInventori.length; j++) {
+        const idObat = String(rowsInventori[j][0] || '').trim();
+        const namaObat = String(rowsInventori[j][1] || '').trim().toUpperCase();
+        if (idObat) invMap['ID_' + idObat] = j;
+        if (namaObat) invMap['NAME_' + namaObat] = j;
+    }
+
     for (let i = rowsKeluar.length - 1; i >= 1; i--) {
-        if (targetIds.includes(rowsKeluar[i][0])) {
-            const namaObat = rowsKeluar[i][2];
+        const rowId = String(rowsKeluar[i][0] || '').trim();
+        if (targetIds.includes(rowId)) {
+            const namaObat = String(rowsKeluar[i][2] || '').trim();
+            const namaObatUpper = namaObat.toUpperCase();
             const jumlahBatal = parseInt(rowsKeluar[i][3]) || 0;
-            const sumberDana = rowsKeluar[i][4];
+            const sumberDana = String(rowsKeluar[i][4] || 'APBD').trim().toUpperCase();
 
-            // Kembalikan stok inventori karena riwayat keluar dihapus (direfund)
-            for (let j = 1; j < rowsInventori.length; j++) {
-                if (String(rowsInventori[j][1]).trim() === String(namaObat).trim()) {
-                    const isAPBD = sumberDana === 'APBD';
-                    const colIndex = isAPBD ? 4 : 5; // D=4, E=5
+            const j = invMap['NAME_' + namaObatUpper];
+            if (j !== undefined) {
+                const isAPBD = sumberDana === 'APBD';
+                const colIndex = isAPBD ? 4 : 5; // D=4, E=5
 
-                    const currentStokSource = parseInt(rowsInventori[j][colIndex - 1]) || 0;
-                    const resultStok = currentStokSource + jumlahBatal;
+                const currentStokSource = parseInt(rowsInventori[j][colIndex - 1]) || 0;
+                const resultStok = currentStokSource + jumlahBatal;
 
-                    sheetInventori.getRange(j + 1, colIndex).setValue(resultStok);
-                    rowsInventori[j][colIndex - 1] = resultStok;
+                rowsInventori[j][colIndex - 1] = resultStok;
 
-                    // Update Total
-                    const stokAPBD = parseInt(rowsInventori[j][3]) || 0;
-                    const stokJKN = parseInt(rowsInventori[j][4]) || 0;
-                    sheetInventori.getRange(j + 1, 6).setValue(stokAPBD + stokJKN);
+                // Update Total
+                const stokAPBD = parseInt(rowsInventori[j][3]) || 0;
+                const stokJKN = parseInt(rowsInventori[j][4]) || 0;
+                rowsInventori[j][5] = stokAPBD + stokJKN;
 
-                    // Kembalikan juga ke Rincian Stok (Batch) jika ada batch
-                    const noBatchRow = String(rowsKeluar[i][6] || '').trim();
-                    const edRow = String(rowsKeluar[i][7] || '').trim();
-                    if (noBatchRow && noBatchRow !== '-') {
-                        const newRincian = addToRincianStok(sheetInventori, j + 1, noBatchRow, edRow, jumlahBatal, sumberDana, rowsInventori[j][7]);
-                        if (newRincian !== undefined) {
-                            rowsInventori[j][7] = newRincian;
-                        }
+                // Kembalikan juga ke Rincian Stok (Batch) jika ada batch
+                const noBatchRow = String(rowsKeluar[i][6] || '').trim();
+                const edRow = String(rowsKeluar[i][7] || '').trim();
+                if (noBatchRow && noBatchRow !== '-') {
+                    const newRincian = addToRincianStok(sheetInventori, j + 1, noBatchRow, edRow, jumlahBatal, sumberDana, rowsInventori[j][7]);
+                    if (newRincian !== undefined) {
+                        rowsInventori[j][7] = newRincian;
                     }
-                    break;
                 }
             }
 
@@ -1310,13 +1614,17 @@ function deleteStokKeluar(id) {
         }
     }
 
+    if (rowsInventori.length > 1) {
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
+
     SpreadsheetApp.flush();
     clearDataCache();
     return { success: deletedCount > 0, message: deletedCount > 0 ? deletedCount + ' riwayat dihapus dan stok dikembalikan!' : 'Data tidak ditemukan!' };
 }
 
 function saveStokKeluar(paramData) {
-    // paramData: array of { idObat, namaObat, jumlah, sumberDana, unitTujuan }
+    // paramData: array of { idObat, namaObat, jumlah, sumberDana, unitTujuan, tanggal, noBatch, ed }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheetKeluar = ss.getSheetByName('Stok Keluar');
     const sheetInventori = ss.getSheetByName('Inventori Obat');
@@ -1324,9 +1632,24 @@ function saveStokKeluar(paramData) {
     const dataList = Array.isArray(paramData) ? paramData : [paramData];
     const rowsInventori = sheetInventori.getDataRange().getValues();
 
+    // Map inventori
+    const invMap = {};
+    for (let i = 1; i < rowsInventori.length; i++) {
+        const id = String(rowsInventori[i][0] || '').trim();
+        const nama = String(rowsInventori[i][1] || '').trim().toUpperCase();
+        if (id) invMap['ID_' + id] = i;
+        if (nama) invMap['NAME_' + nama] = i;
+    }
+
     dataList.forEach(data => {
         const jumlahKeluar = parseInt(data.jumlah) || 0;
-        if (jumlahKeluar <= 0 || !data.idObat) return;
+        if (jumlahKeluar <= 0) return;
+
+        const namaObatClean = String(data.namaObat || '').trim().toUpperCase();
+        let invRowIdx = data.idObat ? invMap['ID_' + String(data.idObat).trim()] : undefined;
+        if (invRowIdx === undefined && namaObatClean) {
+            invRowIdx = invMap['NAME_' + namaObatClean];
+        }
 
         const newId = 'OUT-' + new Date().getTime() + Math.floor(Math.random() * 1000);
         let dateStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy");
@@ -1337,35 +1660,40 @@ function saveStokKeluar(paramData) {
             }
         }
 
-        // Catat ke riwayat keluar
-        sheetKeluar.appendRow([newId, dateStr, data.namaObat, jumlahKeluar, data.sumberDana, data.unitTujuan, data.noBatch || '', data.ed || '']);
-        data.idKeluar = newId; // Save ID Keluar to the item object reference
+        const edFormatted = formatEDDateStr(data.ed);
+        const resolvedNamaObat = invRowIdx !== undefined ? String(rowsInventori[invRowIdx][1]).trim().toUpperCase() : (namaObatClean || 'OBAT');
+        const resolvedIdObat = invRowIdx !== undefined ? String(rowsInventori[invRowIdx][0]).trim() : (data.idObat || ('OBT-' + new Date().getTime()));
+
+        data.idObat = resolvedIdObat;
+        data.namaObat = resolvedNamaObat;
+        data.idKeluar = newId;
         data.dateStr = dateStr;
 
+        const batchToSave = (data.noBatch && data.noBatch !== '-') ? ("'" + String(data.noBatch).trim()) : (data.noBatch || '-');
+
+        // Catat ke riwayat keluar
+        sheetKeluar.appendRow([newId, dateStr, resolvedNamaObat, jumlahKeluar, data.sumberDana, data.unitTujuan, batchToSave, edFormatted]);
+
         // Potong stok di inventori
-        for (let i = 1; i < rowsInventori.length; i++) {
-            if (String(rowsInventori[i][0]).trim() === String(data.idObat).trim()) {
-                const isAPBD = data.sumberDana === 'APBD';
-                const colIndex = isAPBD ? 4 : 5;
+        if (invRowIdx !== undefined) {
+            const isAPBD = data.sumberDana === 'APBD';
+            const colIndex = isAPBD ? 4 : 5;
 
-                const currentStok = parseInt(rowsInventori[i][colIndex - 1]) || 0;
-                const resultStok = Math.max(0, currentStok - jumlahKeluar);
-                rowsInventori[i][colIndex - 1] = resultStok;
+            const currentStok = parseInt(rowsInventori[invRowIdx][colIndex - 1]) || 0;
+            const resultStok = Math.max(0, currentStok - jumlahKeluar);
+            rowsInventori[invRowIdx][colIndex - 1] = resultStok;
 
-                // Update Total (Column F = 6)
-                const stokAPBD = parseInt(rowsInventori[i][3]) || 0;
-                const stokJKN = parseInt(rowsInventori[i][4]) || 0;
-                rowsInventori[i][5] = stokAPBD + stokJKN;
+            // Update Total (Column F = 6)
+            const stokAPBD = parseInt(rowsInventori[invRowIdx][3]) || 0;
+            const stokJKN = parseInt(rowsInventori[invRowIdx][4]) || 0;
+            rowsInventori[invRowIdx][5] = stokAPBD + stokJKN;
 
-                // Kurangi juga dari Rincian Stok (Batch) jika batch dipilih
-                if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
-                    const newRincian = deductFromRincianStok(sheetInventori, i + 1, data.noBatch, jumlahKeluar, data.sumberDana, rowsInventori[i][7]);
-                    if (newRincian !== undefined) {
-                        rowsInventori[i][7] = newRincian;
-                    }
+            // Kurangi juga dari Rincian Stok (Batch) jika batch dipilih
+            if (data.noBatch && data.noBatch !== '-' && data.noBatch !== '') {
+                const newRincian = deductFromRincianStok(sheetInventori, invRowIdx + 1, data.noBatch, jumlahKeluar, data.sumberDana, rowsInventori[invRowIdx][7]);
+                if (newRincian !== undefined) {
+                    rowsInventori[invRowIdx][7] = newRincian;
                 }
-
-                break;
             }
         }
     });
@@ -1374,15 +1702,29 @@ function saveStokKeluar(paramData) {
         sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
     }
 
-    // Otomatis Sinkronisasi ke Apotek jika tujuan adalah User Apotek
-    syncStockToPharmacy(dataList);
+    try {
+        // Otomatis Sinkronisasi ke Apotek jika tujuan adalah User Apotek
+        syncStockToPharmacy(dataList);
+    } catch (e) {
+        console.warn('Sync pharmacy warning:', e);
+    }
 
-    // Otomatis Sinkronisasi ke Jejaring jika tujuan adalah Jejaring (local sheets)
-    syncStockToJejaring(dataList);
+    try {
+        // Otomatis Sinkronisasi ke Jejaring jika tujuan adalah Jejaring (local sheets)
+        syncStockToJejaring(dataList);
+    } catch (e) {
+        console.warn('Sync jejaring warning:', e);
+    }
 
     SpreadsheetApp.flush();
     clearDataCache();
-    syncDrugsToJejaring(); // Sync to all jejaring
+
+    try {
+        syncDrugsToJejaring(); // Sync to all jejaring
+    } catch (e) {
+        console.warn('Sync drugs warning:', e);
+    }
+
     return { success: true, message: 'Stok keluar berhasil dicatat!' };
 }
 
@@ -1437,6 +1779,7 @@ function syncStockToJejaring(items) {
     });
 
     const groupedByDest = {};
+    let usersCache = null; // Dibaca sekali saja (lazy), bukan per-item, untuk menghindari timeout
     (Array.isArray(items) ? items : [items]).forEach(item => {
         const rawDest = String(item.unitTujuan || item['Unit/Tujuan'] || '').trim();
         const destUpper = rawDest.toUpperCase();
@@ -1458,8 +1801,8 @@ function syncStockToJejaring(items) {
 
         // Try matching Nama Lengkap in Users sheet to resolve user's username if still not found
         if (!namaDesa) {
-            const users = getSheetData('Users');
-            const matchedUser = users.find(u => String(u['Nama Lengkap'] || '').trim().toUpperCase() === destUpper);
+            if (usersCache === null) usersCache = getSheetData('Users');
+            const matchedUser = usersCache.find(u => String(u['Nama Lengkap'] || '').trim().toUpperCase() === destUpper);
             if (matchedUser) {
                 const username = String(matchedUser['Username'] || '').trim().toUpperCase();
                 namaDesa = jejaringMap[username];
@@ -1673,59 +2016,319 @@ function updateStokKeluar(payloadObj) {
     // payloadObj: { oldIds: [], oldItems: [], newPayload: [] }
     const { oldIds, oldItems, newPayload } = payloadObj;
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-
-    // Reverse jejaring stock first
-    reverseJejaringStock(oldIds);
     const sheetKeluar = ss.getSheetByName('Stok Keluar');
     const sheetInventori = ss.getSheetByName('Inventori Obat');
 
-    // 1. Hapus data lama dari riwayat
+    const targetIds = Array.isArray(oldIds) ? oldIds.map(String) : (oldIds ? [String(oldIds)] : []);
+
+    // 1. Reverse jejaring stock first
+    reverseJejaringStock(targetIds);
+
+    // 2. Kembalikan stok lama ke inventori
     const rowsKeluar = sheetKeluar.getDataRange().getValues();
-    const targetIds = Array.isArray(oldIds) ? oldIds : [oldIds];
+    const rowsInventori = sheetInventori.getDataRange().getValues();
+
+    // Map inventori
+    const invMap = {};
+    for (let j = 1; j < rowsInventori.length; j++) {
+        const idObat = String(rowsInventori[j][0] || '').trim();
+        const namaObat = String(rowsInventori[j][1] || '').trim().toUpperCase();
+        if (idObat) invMap['ID_' + idObat] = j;
+        if (namaObat) invMap['NAME_' + namaObat] = j;
+    }
+
+    // Ambil data item lama dari sheetKeluar berdasarkan targetIds (atau fallback ke oldItems)
+    const itemsToRefund = [];
     for (let i = rowsKeluar.length - 1; i >= 1; i--) {
-        if (targetIds.includes(rowsKeluar[i][0])) {
+        const rowId = String(rowsKeluar[i][0] || '').trim();
+        if (targetIds.includes(rowId)) {
+            itemsToRefund.push({
+                namaObat: String(rowsKeluar[i][2] || '').trim(),
+                jumlah: parseInt(rowsKeluar[i][3]) || 0,
+                sumberDana: String(rowsKeluar[i][4] || 'APBD').trim().toUpperCase(),
+                noBatch: String(rowsKeluar[i][6] || '').trim(),
+                ed: String(rowsKeluar[i][7] || '').trim()
+            });
             sheetKeluar.deleteRow(i + 1);
         }
     }
 
-    // 2. Kembalikan stok lama ke inventori
-    const rowsInventori = sheetInventori.getDataRange().getValues();
-    oldItems.forEach(oldItem => {
-        const jumlahRefund = parseInt(oldItem.jumlah) || 0;
-        if (jumlahRefund <= 0 || !oldItem.namaObat) return;
+    // Jika targetIds tidak ditemukan di sheetKeluar tapi oldItems ada, gunakan oldItems sebagai fallback
+    const finalRefundList = itemsToRefund.length > 0 ? itemsToRefund : (Array.isArray(oldItems) ? oldItems : []);
 
-        for (let i = 1; i < rowsInventori.length; i++) {
-            if (String(rowsInventori[i][1]).trim() === String(oldItem.namaObat).trim()) { // Kolom indeks 1 = 'Nama Obat'
-                const isAPBD = oldItem.sumberDana === 'APBD';
-                const colIndex = isAPBD ? 4 : 5; // D=4, E=5
+    finalRefundList.forEach(oldItem => {
+        const jumlahRefund = parseInt(oldItem.jumlah || oldItem.Jumlah) || 0;
+        const namaObat = String(oldItem.namaObat || oldItem['Nama Obat'] || '').trim().toUpperCase();
+        if (jumlahRefund <= 0 || !namaObat) return;
 
-                const currentStok = parseInt(rowsInventori[i][colIndex - 1]) || 0;
-                const resultStok = currentStok + jumlahRefund;
-                sheetInventori.getRange(i + 1, colIndex).setValue(resultStok);
-                rowsInventori[i][colIndex - 1] = resultStok;
+        const invRowIndex = invMap['NAME_' + namaObat];
+        if (invRowIndex !== undefined) {
+            const isAPBD = String(oldItem.sumberDana || oldItem['Sumber Dana'] || 'APBD').trim().toUpperCase() === 'APBD';
+            const colIndex = isAPBD ? 4 : 5; // D=4, E=5
 
-                const stokAPBD = parseInt(rowsInventori[i][3]) || 0;
-                const stokJKN = parseInt(rowsInventori[i][4]) || 0;
-                sheetInventori.getRange(i + 1, 6).setValue(stokAPBD + stokJKN);
+            const currentStok = parseInt(rowsInventori[invRowIndex][colIndex - 1]) || 0;
+            const resultStok = currentStok + jumlahRefund;
+            rowsInventori[invRowIndex][colIndex - 1] = resultStok;
 
-                // Kembalikan juga ke Rincian Stok (Batch)
-                const noBatchOld = String(oldItem.noBatch || '').trim();
-                const edOld = String(oldItem.ed || '').trim();
-                if (noBatchOld && noBatchOld !== '-') {
-                    const newRincian = addToRincianStok(sheetInventori, i + 1, noBatchOld, edOld, jumlahRefund, oldItem.sumberDana, rowsInventori[i][7]);
-                    if (newRincian !== undefined) {
-                        rowsInventori[i][7] = newRincian;
-                    }
+            const stokAPBD = parseInt(rowsInventori[invRowIndex][3]) || 0;
+            const stokJKN = parseInt(rowsInventori[invRowIndex][4]) || 0;
+            rowsInventori[invRowIndex][5] = stokAPBD + stokJKN;
+
+            // Kembalikan juga ke Rincian Stok (Batch)
+            const noBatchOld = String(oldItem.noBatch || oldItem['No. Batch'] || '').trim();
+            const edOld = String(oldItem.ed || oldItem.ED || '').trim();
+            if (noBatchOld && noBatchOld !== '-') {
+                const newRincian = addToRincianStok(sheetInventori, invRowIndex + 1, noBatchOld, edOld, jumlahRefund, isAPBD ? 'APBD' : 'JKN', rowsInventori[invRowIndex][7]);
+                if (newRincian !== undefined) {
+                    rowsInventori[invRowIndex][7] = newRincian;
                 }
-                break;
             }
         }
     });
 
+    if (rowsInventori.length > 1) {
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
     SpreadsheetApp.flush();
 
-    // 3. Simpan data baru dengan memanggil saveStokKeluar lagi
+    // 3. Simpan data baru dengan memanggil saveStokKeluar
     return saveStokKeluar(newPayload);
+}
+
+function updateSingleStokKeluar(itemData) {
+    // itemData: { idKeluar, idObat, namaObat, jumlah, sumberDana, noBatch, ed, unitTujuan, tanggal }
+    if (!itemData || !itemData.idKeluar) {
+        return { success: false, message: 'ID Keluar tidak valid' };
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetKeluar = ss.getSheetByName('Stok Keluar');
+    const sheetInventori = ss.getSheetByName('Inventori Obat');
+
+    const rowsKeluar = sheetKeluar.getDataRange().getValues();
+    const rowsInventori = sheetInventori.getDataRange().getValues();
+
+    const targetId = String(itemData.idKeluar).trim();
+    let keluarRowIndex = -1;
+
+    for (let i = 1; i < rowsKeluar.length; i++) {
+        if (String(rowsKeluar[i][0]).trim() === targetId) {
+            keluarRowIndex = i;
+            break;
+        }
+    }
+
+    if (keluarRowIndex === -1) {
+        return { success: false, message: 'Data stok keluar tidak ditemukan di database' };
+    }
+
+    // Nilai lama
+    const oldDateStr = String(rowsKeluar[keluarRowIndex][1] || '').trim();
+    const oldNamaObat = String(rowsKeluar[keluarRowIndex][2] || '').trim();
+    const oldJumlah = parseInt(rowsKeluar[keluarRowIndex][3]) || 0;
+    const oldSumberDana = String(rowsKeluar[keluarRowIndex][4] || 'APBD').trim().toUpperCase();
+    const oldUnitTujuan = String(rowsKeluar[keluarRowIndex][5] || '').trim();
+    const oldNoBatch = String(rowsKeluar[keluarRowIndex][6] || '').trim();
+    const oldEd = String(rowsKeluar[keluarRowIndex][7] || '').trim();
+
+    // Nilai baru
+    const newJumlah = parseInt(itemData.jumlah) || 0;
+    if (newJumlah <= 0) {
+        return { success: false, message: 'Jumlah obat harus lebih dari 0' };
+    }
+    const newSumberDana = String(itemData.sumberDana || oldSumberDana || 'APBD').trim().toUpperCase();
+    const newNoBatch = String(itemData.noBatch !== undefined ? itemData.noBatch : oldNoBatch).trim();
+    const newEd = formatEDDateStr(itemData.ed !== undefined ? itemData.ed : oldEd);
+    const newUnitTujuan = String(itemData.unitTujuan || oldUnitTujuan).trim();
+    let dateStr = oldDateStr;
+    if (itemData.tanggal) {
+        const parts = itemData.tanggal.split('-');
+        if (parts.length === 3) {
+            dateStr = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+    }
+
+    // Map inventori
+    const invMap = {};
+    for (let j = 1; j < rowsInventori.length; j++) {
+        const id = String(rowsInventori[j][0] || '').trim();
+        const nama = String(rowsInventori[j][1] || '').trim().toUpperCase();
+        if (id) invMap['ID_' + id] = j;
+        if (nama) invMap['NAME_' + nama] = j;
+    }
+
+    const namaObatClean = String(itemData.namaObat || oldNamaObat).trim().toUpperCase();
+    let invRowIdx = itemData.idObat ? invMap['ID_' + String(itemData.idObat).trim()] : undefined;
+    if (invRowIdx === undefined && namaObatClean) {
+        invRowIdx = invMap['NAME_' + namaObatClean];
+    }
+
+    // 1. Sesuaikan Stok Inventori Obat
+    if (invRowIdx !== undefined) {
+        // A. Kembalikan stok lama
+        const oldColIndex = oldSumberDana === 'APBD' ? 4 : 5;
+        const curOldStok = parseInt(rowsInventori[invRowIdx][oldColIndex - 1]) || 0;
+        rowsInventori[invRowIdx][oldColIndex - 1] = curOldStok + oldJumlah;
+
+        if (oldNoBatch && oldNoBatch !== '-') {
+            const refundedRincian = addToRincianStok(sheetInventori, invRowIdx + 1, oldNoBatch, oldEd, oldJumlah, oldSumberDana, rowsInventori[invRowIdx][7]);
+            if (refundedRincian !== undefined) {
+                rowsInventori[invRowIdx][7] = refundedRincian;
+            }
+        }
+
+        // B. Potong stok baru
+        const newColIndex = newSumberDana === 'APBD' ? 4 : 5;
+        const curNewStok = parseInt(rowsInventori[invRowIdx][newColIndex - 1]) || 0;
+        rowsInventori[invRowIdx][newColIndex - 1] = Math.max(0, curNewStok - newJumlah);
+
+        // Update Total
+        const stokAPBD = parseInt(rowsInventori[invRowIdx][3]) || 0;
+        const stokJKN = parseInt(rowsInventori[invRowIdx][4]) || 0;
+        rowsInventori[invRowIdx][5] = stokAPBD + stokJKN;
+
+        // Potong dari rincian batch baru jika ada
+        if (newNoBatch && newNoBatch !== '-') {
+            const deductedRincian = deductFromRincianStok(sheetInventori, invRowIdx + 1, newNoBatch, newJumlah, newSumberDana, rowsInventori[invRowIdx][7]);
+            if (deductedRincian !== undefined) {
+                rowsInventori[invRowIdx][7] = deductedRincian;
+            }
+        }
+
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
+
+    const resolvedNamaObat = invRowIdx !== undefined ? String(rowsInventori[invRowIdx][1]).trim().toUpperCase() : (namaObatClean || oldNamaObat);
+
+    // 2. Update Baris Tunggal di Sheet Stok Keluar
+    const batchToSave = (newNoBatch && newNoBatch !== '-') ? ("'" + String(newNoBatch).trim()) : (newNoBatch || '-');
+    sheetKeluar.getRange(keluarRowIndex + 1, 1, 1, 8).setValues([[
+        targetId,
+        dateStr,
+        resolvedNamaObat,
+        newJumlah,
+        newSumberDana,
+        newUnitTujuan,
+        batchToSave,
+        newEd
+    ]]);
+
+    // 3. Sinkronisasi Jejaring & Apotek
+    try {
+        reverseJejaringStock([targetId]);
+        syncStockToJejaring([{
+            idKeluar: targetId,
+            idObat: invRowIdx !== undefined ? String(rowsInventori[invRowIdx][0]).trim() : (itemData.idObat || ''),
+            namaObat: resolvedNamaObat,
+            jumlah: newJumlah,
+            sumberDana: newSumberDana,
+            unitTujuan: newUnitTujuan,
+            dateStr: dateStr,
+            noBatch: newNoBatch,
+            ed: newEd
+        }]);
+    } catch (e) {
+        console.warn('Sync jejaring error in updateSingleStokKeluar:', e);
+    }
+
+    SpreadsheetApp.flush();
+    clearDataCache();
+
+    return {
+        success: true,
+        message: 'Item stok keluar berhasil diperbarui!',
+        updatedItem: {
+            'ID Keluar': targetId,
+            'Tanggal': dateStr,
+            'Nama Obat': resolvedNamaObat,
+            'Jumlah': newJumlah,
+            'Sumber Dana': newSumberDana,
+            'Unit/Tujuan': newUnitTujuan,
+            'No. Batch': newNoBatch,
+            'ED': newEd
+        }
+    };
+}
+
+// 4b. API: Ubah Tanggal Transaksi Stok Keluar (HANYA tanggal, tanpa menyentuh stok)
+function updateTanggalStokKeluar(payload) {
+    // payload: { ids: [ID Keluar, ...], newTanggal: 'YYYY-MM-DD' }
+    if (!payload || typeof payload !== 'object') {
+        return { success: false, message: 'Payload tidak valid' };
+    }
+
+    const ids = Array.isArray(payload.ids) ? payload.ids : (payload.ids ? [payload.ids] : []);
+    const newTanggal = String(payload.newTanggal || '').trim();
+
+    if (ids.length === 0 || !newTanggal) {
+        return { success: false, message: 'Data tidak lengkap (ids / newTanggal wajib diisi)' };
+    }
+
+    const parts = newTanggal.split('-');
+    if (parts.length !== 3) {
+        return { success: false, message: 'Format tanggal tidak valid' };
+    }
+    const dateStr = parts[2] + '/' + parts[1] + '/' + parts[0];
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetKeluar = ss.getSheetByName('Stok Keluar');
+    const lastRow = sheetKeluar.getLastRow();
+    if (lastRow < 2) {
+        return { success: false, message: 'Sheet Stok Keluar masih kosong' };
+    }
+
+    const targetIds = ids.map(function (id) { return String(id).trim(); });
+    const rows = sheetKeluar.getDataRange().getValues();
+    let count = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+        if (targetIds.indexOf(String(rows[i][0]).trim()) !== -1) {
+            sheetKeluar.getRange(i + 1, 2).setValue(dateStr); // Kolom 2 = Tanggal
+            count++;
+        }
+    }
+
+    if (count === 0) {
+        return { success: false, message: 'Tidak ada baris Stok Keluar yang cocok dengan ID tersebut' };
+    }
+
+    SpreadsheetApp.flush();
+
+    // Sinkronisasi tanggal ke sheet Jejaring (JEJ_<DESA>_StokMasuk) jika transaksi ini ditujukan ke Jejaring.
+    // Sheet Jejaring menyimpan ID Keluar (referensi ke Stok Keluar pusat) pada kolom L (index 11).
+    // Tanggal di sheet Jejaring StokMasuk ada di kolom 3 (C).
+    try {
+        const jejaringList = getJejaringList();
+        jejaringList.forEach(function (j) {
+            const cleanName = normalizeJejaringName(j.namaDesa);
+            const sheetJejMasuk = ss.getSheetByName('JEJ_' + cleanName + '_StokMasuk');
+            if (!sheetJejMasuk) return;
+
+            const rowsJej = sheetJejMasuk.getDataRange().getValues();
+            let updatedJej = false;
+            for (let k = 1; k < rowsJej.length; k++) {
+                const refIdKeluar = String(rowsJej[k][11] || '').trim(); // Kolom L = ID Keluar
+                if (targetIds.indexOf(refIdKeluar) !== -1) {
+                    sheetJejMasuk.getRange(k + 1, 3).setValue(dateStr); // Kolom 3 = Tanggal
+                    updatedJej = true;
+                }
+            }
+            if (updatedJej) {
+                clearJejaringCache(j.namaDesa);
+            }
+        });
+    } catch (e) {
+        console.warn('Gagal sinkronisasi tanggal ke sheet Jejaring:', e);
+    }
+
+    clearDataCache();
+
+    return {
+        success: true,
+        message: 'Tanggal transaksi berhasil diubah untuk ' + count + ' item.',
+        newTanggal: dateStr,
+        updatedCount: count
+    };
 }
 
 // 5. API: Permintaan Obat (Public)
@@ -1743,11 +2346,24 @@ function submitPermintaan(unitName, obatList) {
 // 5. API: Data Permintaan (Admin)
 function getPermintaanList() {
     return getSheetData('Permintaan Obat').map(item => {
+        let detail = item['Detail Obat (JSON)'];
         try {
-            item['Detail Obat (JSON)'] = JSON.parse(item['Detail Obat (JSON)']);
+            if (typeof detail === 'string') {
+                detail = detail.trim().startsWith('[') ? JSON.parse(detail) : [];
+            }
         } catch (e) {
-            item['Detail Obat (JSON)'] = [];
+            detail = [];
         }
+        if (!Array.isArray(detail)) {
+            if (detail && Array.isArray(detail.items)) {
+                detail = detail.items;
+            } else if (detail && typeof detail === 'object') {
+                detail = Object.keys(detail).map(function (k) { return detail[k]; }).filter(function (v) { return v && typeof v === 'object'; });
+            } else {
+                detail = [];
+            }
+        }
+        item['Detail Obat (JSON)'] = detail;
         return item;
     }).reverse();
 }
@@ -1756,16 +2372,20 @@ function getDashboardStats() {
     const permintaan = getSheetData('Permintaan Obat');
     let pending = 0;
     let selesai = 0;
+    let ditolak = 0;
 
     permintaan.forEach(p => {
-        if (p['Status'] === 'Selesai' || p['Status'] === 'Divalidasi') selesai++;
+        const status = String(p['Status'] || '').trim().toLowerCase();
+        if (status === 'selesai' || status === 'divalidasi') selesai++;
+        else if (status === 'ditolak') ditolak++;
         else pending++;
     });
 
     return {
         pending: pending,
         selesai: selesai,
-        total: pending + selesai
+        ditolak: ditolak,
+        total: pending + selesai + ditolak
     };
 }
 
@@ -1780,6 +2400,25 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
     const invRows = sheetInventori.getDataRange().getValues();
     const dateStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy");
 
+    // GUARD IDEMPOTENSI: kalau permintaan ini sudah berstatus 'Selesai', JANGAN proses ulang.
+    // Mencegah pemotongan stok ganda saat frontend melakukan retry karena response gagal
+    // di-parse (mis. kendala CORS/redirect di deployment PROD) padahal backend sudah sukses.
+    let idFoundIndex = -1;
+    for (let i = 1; i < reqRows.length; i++) {
+        if (String(reqRows[i][0]).trim() === String(id).trim()) {
+            idFoundIndex = i;
+            const statusSaatIni = String(reqRows[i][4] || '').trim();
+            if (statusSaatIni === 'Selesai') {
+                return { success: true, message: 'Permintaan ini sudah divalidasi sebelumnya. Tidak ada perubahan.' };
+            }
+            break;
+        }
+    }
+
+    if (idFoundIndex === -1) {
+        return { success: false, message: 'ID Permintaan tidak ditemukan: ' + id + ' (total rows: ' + reqRows.length + ')' };
+    }
+
     // 1. Potong Stok Inventori & Catat Stok Keluar
     validatedItemsObj.forEach(item => {
         const jumlahDiberikan = parseInt(item.pemberian) || 0;
@@ -1788,7 +2427,8 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
             // Catat ke Sheet Stok Keluar
             const newIdKeluar = 'OUT-' + new Date().getTime() + Math.floor(Math.random() * 1000);
             item.idKeluar = newIdKeluar; // Save ID Keluar to the item object reference
-            sheetKeluar.appendRow([newIdKeluar, dateStr, item.namaObat, jumlahDiberikan, item.sumberDana, unitTujuan, item.noBatch || '', item.ed || '']);
+            const batchToSave = (item.noBatch && item.noBatch !== '-') ? ("'" + String(item.noBatch).trim()) : (item.noBatch || '-');
+            sheetKeluar.appendRow([newIdKeluar, dateStr, item.namaObat, jumlahDiberikan, item.sumberDana, unitTujuan, batchToSave, item.ed || '']);
 
             // Potong Stok
             for (let i = 1; i < invRows.length; i++) {
@@ -1822,32 +2462,37 @@ function validasiPermintaan(id, validatedItemsObj, unitTujuan) {
     });
 
     // 2. Update Status Permintaan
-    for (let i = 1; i < reqRows.length; i++) {
-        if (reqRows[i][0] == id) {
-            sheetPermintaan.getRange(i + 1, 4).setValue(JSON.stringify(validatedItemsObj));
-            sheetPermintaan.getRange(i + 1, 5).setValue('Selesai');
+    sheetPermintaan.getRange(idFoundIndex + 1, 4).setValue(JSON.stringify(validatedItemsObj));
+    sheetPermintaan.getRange(idFoundIndex + 1, 5).setValue('Selesai');
 
-            // Sync stock to Jejaring if destination is a jejaring
-            SpreadsheetApp.flush();
-            const stokKeluarData = validatedItemsObj.map(item => ({
-                unitTujuan: unitTujuan,
-                idObat: item.idObat,
-                namaObat: item.namaObat,
-                jumlah: item.pemberian || 0,
-                sumberDana: item.sumberDana,
-                noBatch: item.noBatch || '',
-                ed: item.ed || '',
-                satuan: item.satuan || '-',
-                dateStr: dateStr,
-                tanggal: dateStr,
-                idKeluar: item.idKeluar || '' // Map the ID Keluar for syncStockToJejaring
-            }));
-            syncStockToJejaring(stokKeluarData);
+    // Pastikan semua pemotongan stok & update status sudah ditulis sebelum sinkronisasi
+    SpreadsheetApp.flush();
+    clearDataCache();
 
-            return { success: true, message: 'Permintaan divalidasi, stok dikirim ke Jejaring!' };
-        }
+    // Sync stock to Jejaring if destination is a jejaring.
+    // Best-effort: kegagalan sinkronisasi TIDAK boleh menggagalkan validasi,
+    // karena stok inventori & status permintaan sudah terlanjur dipotong/diubah.
+    try {
+        const stokKeluarData = validatedItemsObj.map(item => ({
+            unitTujuan: unitTujuan,
+            idObat: item.idObat,
+            namaObat: item.namaObat,
+            jumlah: item.pemberian || 0,
+            sumberDana: item.sumberDana,
+            noBatch: item.noBatch || '',
+            ed: item.ed || '',
+            satuan: item.satuan || '-',
+            dateStr: dateStr,
+            tanggal: dateStr,
+            idKeluar: item.idKeluar || '' // Map the ID Keluar for syncStockToJejaring
+        }));
+        syncStockToJejaring(stokKeluarData);
+        clearDataCache();
+    } catch (e) {
+        console.warn('Sync jejaring warning saat validasi permintaan:', e);
     }
-    return { success: false, message: 'ID Permintaan tidak ditemukan.' };
+
+    return { success: true, message: 'Permintaan divalidasi, stok dikirim ke Jejaring!' };
 }
 
 function selesaikanPermintaan(id) {
@@ -1856,9 +2501,31 @@ function selesaikanPermintaan(id) {
     for (let i = 1; i < rows.length; i++) {
         if (rows[i][0] == id) {
             sheet.getRange(i + 1, 5).setValue('Selesai');
+            clearDataCache();
             return { success: true, message: 'Status permintaan diubah menjadi Selesai!' };
         }
     }
+    return { success: false, message: 'Permintaan tidak ditemukan.' };
+}
+
+// Tolak permintaan: status -> 'Ditolak', alasan disimpan di kolom Catatan (kolom 6)
+function tolakPermintaan(id, alasan) {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Permintaan Obat');
+    if (!sheet) return { success: false, message: 'Sheet Permintaan Obat tidak ditemukan.' };
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+        if (rows[i][0] == id) {
+            const statusSaatIni = String(rows[i][4] || '').trim();
+            if (statusSaatIni === 'Selesai' || statusSaatIni === 'Divalidasi') {
+                return { success: false, message: 'Permintaan ini sudah selesai dan tidak dapat ditolak.' };
+            }
+            sheet.getRange(i + 1, 5).setValue('Ditolak');
+            sheet.getRange(i + 1, 6).setValue(alasan || '');
+            clearDataCache();
+            return { success: true, message: 'Permintaan berhasil ditolak.' };
+        }
+    }
+    return { success: false, message: 'Permintaan tidak ditemukan.' };
 }
 
 // 7. API: Authentikasi & User Management
@@ -2038,6 +2705,105 @@ function deleteInformasi(id) {
         }
     }
 }
+
+// 9.5 API: Pengaturan Sistem / Cetak (Settings)
+function getSettings() {
+    const defaultSettings = {
+        namaKepalaPuskesmas: 'SUKIR, S.Kep, Ns,. M.M',
+        nipKepalaPuskesmas: '19730601 199503 1 004',
+        jabatanKepalaPuskesmas: 'Kepala Puskesmas',
+        namaPetugas: 'TEGUH BUDIONO',
+        nipPetugas: '',
+        jabatanPetugas: 'Petugas Gudang Farmasi',
+        namaPuskesmas: 'PUSKESMAS SEKAR',
+        alamatPuskesmas: 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro',
+        dinasKesehatan: 'DINAS KESEHATAN',
+        pemerintahKabupaten: 'PEMERINTAH KABUPATEN BOJONEGORO'
+    };
+
+    const cache = CacheService.getScriptCache();
+    const cached = cache.get("GF_SETTINGS");
+    if (cached) {
+        try {
+            return Object.assign({}, defaultSettings, JSON.parse(cached));
+        } catch (e) { }
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName('Settings');
+    if (!sheet) {
+        sheet = ss.insertSheet('Settings');
+        sheet.appendRow(['Kunci', 'Nilai']);
+        sheet.getRange(1, 1, 1, 2).setFontWeight("bold").setBackground("#f3f4f6");
+        Object.keys(defaultSettings).forEach(k => {
+            sheet.appendRow([k, defaultSettings[k]]);
+        });
+        return defaultSettings;
+    }
+
+    const rows = sheet.getDataRange().getValues();
+    if (rows.length <= 1) {
+        Object.keys(defaultSettings).forEach(k => {
+            sheet.appendRow([k, defaultSettings[k]]);
+        });
+        return defaultSettings;
+    }
+
+    const result = Object.assign({}, defaultSettings);
+    for (let i = 1; i < rows.length; i++) {
+        const k = String(rows[i][0] || '').trim();
+        const v = rows[i][1] !== undefined && rows[i][1] !== null ? String(rows[i][1]) : '';
+        if (k) {
+            result[k] = v;
+        }
+    }
+
+    try {
+        cache.put("GF_SETTINGS", JSON.stringify(result), 300);
+    } catch (e) { }
+
+    return result;
+}
+
+function saveSettings(settingsObj) {
+    if (!settingsObj || typeof settingsObj !== 'object') {
+        return { success: false, message: 'Data pengaturan tidak valid' };
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName('Settings');
+    if (!sheet) {
+        sheet = ss.insertSheet('Settings');
+        sheet.appendRow(['Kunci', 'Nilai']);
+        sheet.getRange(1, 1, 1, 2).setFontWeight("bold").setBackground("#f3f4f6");
+    }
+
+    const rows = sheet.getDataRange().getValues();
+    const existingKeys = {};
+    for (let i = 1; i < rows.length; i++) {
+        const k = String(rows[i][0] || '').trim();
+        if (k) {
+            existingKeys[k] = i + 1; // 1-based row index
+        }
+    }
+
+    Object.keys(settingsObj).forEach(k => {
+        const val = String(settingsObj[k] || '');
+        if (existingKeys[k]) {
+            sheet.getRange(existingKeys[k], 2).setValue(val);
+        } else {
+            sheet.appendRow([k, val]);
+        }
+    });
+
+    SpreadsheetApp.flush();
+    clearDataCache('Settings');
+    const cache = CacheService.getScriptCache();
+    cache.remove("GF_SETTINGS");
+
+    return { success: true, message: 'Pengaturan cetak berhasil disimpan!' };
+}
+
 // 10. API KHUSUS APOTEK & JEJARING
 function getRiwayatOpname(namaDesa) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2199,6 +2965,7 @@ function doPost(e) {
         'saveStokMasuk',
         'deleteStokMasuk',
         'updateStokMasuk',
+        'updateSingleStokMasuk',
         'getJejaringStokMasuk',
         'saveStokOpnameJejaring',
         'getRiwayatOpname',
@@ -2207,11 +2974,13 @@ function doPost(e) {
         'deleteStokKeluar',
         'saveStokKeluar',
         'updateStokKeluar',
+        'updateSingleStokKeluar',
         'submitPermintaan',
         'getPermintaanList',
         'getDashboardStats',
         'validasiPermintaan',
         'selesaikanPermintaan',
+        'tolakPermintaan',
         'doLogin',
         'saveUser',
         'changeOwnPassword',
@@ -2222,10 +2991,13 @@ function doPost(e) {
         'getInformasiList',
         'saveInformasi',
         'deleteInformasi',
+        'getSettings',
+        'saveSettings',
         'getAllDataApotek',
         'saveResepToSheet',
         'saveStokMasukToSheet',
-        'getWebAppUrl'
+        'getWebAppUrl',
+        'updateTanggalStokKeluar'
     ];
 
     try {

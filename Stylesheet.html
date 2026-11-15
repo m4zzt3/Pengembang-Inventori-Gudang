@@ -372,6 +372,21 @@
         }
     }
 
+    /* Bar bergerak untuk notif proses mengambang */
+    @keyframes progress-slide {
+        0% {
+            transform: translateX(-100%);
+        }
+
+        100% {
+            transform: translateX(400%);
+        }
+    }
+
+    .animate-progress-slide {
+        animation: progress-slide 1.2s ease-in-out infinite;
+    }
+
     .progress-bar-shimmer {
         position: relative;
     }
@@ -592,26 +607,76 @@
 
     /* Print Styles */
     @media print {
-        body * {
-            visibility: hidden;
+        @page {
+            size: portrait;
+            margin: 10mm 12mm;
         }
 
-        #print-section,
-        #print-section *,
-        #print-rekap-sbbk,
-        #print-rekap-sbbk *,
-        #print-laporan-penerimaan,
-        #print-laporan-penerimaan * {
-            visibility: visible;
+        html,
+        body {
+            display: block !important;
+            position: static !important;
+            float: none !important;
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow: visible !important;
+            background: white !important;
+            color: black !important;
         }
 
-        #print-section,
-        #print-rekap-sbbk,
-        #print-laporan-penerimaan {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+        body > * {
+            display: none !important;
+        }
+
+        body > .is-printing,
+        body > #print-section:not([style*="display: none"]),
+        body > #print-rekap-sbbk:not([style*="display: none"]),
+        body > #print-laporan-penerimaan:not([style*="display: none"]) {
+            display: block !important;
+            position: static !important;
+            float: none !important;
+            visibility: visible !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: white !important;
+            color: black !important;
+        }
+
+        body > .is-printing *,
+        body > #print-section:not([style*="display: none"]) *,
+        body > #print-rekap-sbbk:not([style*="display: none"]) *,
+        body > #print-laporan-penerimaan:not([style*="display: none"]) * {
+            visibility: visible !important;
+            overflow: visible !important;
+        }
+
+        table {
+            page-break-inside: auto;
+            border-collapse: collapse !important;
+            width: 100% !important;
+        }
+
+        tr {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        tfoot {
+            display: table-footer-group;
+        }
+
+        .no-print {
+            display: none !important;
         }
     }
 
@@ -1103,6 +1168,34 @@
     /* Fix the cart modal header gradient */
     html.dark [class*="from-blue-50"][class*="to-indigo-50"]:not(button) {
         background: rgba(30, 58, 138, 0.15) !important;
+    }
+
+    /* CRITICAL FIX: Disable all scrollbar padding shifts, layout jumps, and height alterations from SweetAlert2 */
+    html,
+    body,
+    html.swal2-shown,
+    body.swal2-shown,
+    html.swal2-toast-shown,
+    body.swal2-toast-shown,
+    html.swal2-height-auto,
+    body.swal2-height-auto {
+        height: 100% !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        padding-right: 0px !important;
+        padding-left: 0px !important;
+        margin-right: 0px !important;
+        margin-left: 0px !important;
+        overflow: hidden !important;
+    }
+
+    body[style*="padding-right"] {
+        padding-right: 0px !important;
+    }
+
+    .swal2-popup {
+        border-radius: 1.5rem !important;
+        font-family: inherit !important;
     }
 
     /* Fix SweetAlert backdrop ONLY for regular dialog modals (never for toast notifications) */

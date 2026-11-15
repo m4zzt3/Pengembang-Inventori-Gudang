@@ -5,7 +5,8 @@
   "main": "build.js",
   "scripts": {
     "build": "node build.js",
-    "dev": "serve dist"
+    "dev": "serve dist",
+    "deploy:firebase": "npm run build && firebase deploy --project gudangfarmasi-pkmsekar"
   },
   "devDependencies": {
     "serve": "^14.2.1"

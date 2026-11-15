@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gudang-farmasi-v3';
+const CACHE_NAME = 'gudang-farmasi-v7';
 const ASSETS = [
   '/',
   '/index.html',
