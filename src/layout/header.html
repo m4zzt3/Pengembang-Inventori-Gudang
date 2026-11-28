@@ -1,0 +1,271 @@
+        <!-- Header -->
+        <header class="relative shadow-sm border-b py-3 px-4 sm:px-6 flex justify-between items-center z-50 shrink-0"
+            :class="isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'">
+
+            <div class="flex items-center space-x-4 min-w-0">
+                <button @click="sidebarOpen = !sidebarOpen"
+                    class="md:hidden p-2.5 rounded-xl transition active:scale-90 transform-gpu shrink-0"
+                    :class="isDarkMode ? 'text-slate-300 bg-slate-700 hover:bg-slate-600' : 'text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100'">
+                    <i class="fas fa-bars text-lg"></i>
+                </button>
+                <h2 class="text-lg sm:text-xl font-extrabold truncate tracking-tight"
+                    :class="isDarkMode ? 'text-white' : 'text-gray-800'" x-text="getPageTitle()"></h2>
+            </div>
+
+            <!-- Action / Loading Slot (Slide Animation) -->
+            <div class="flex items-center justify-end shrink-0 min-h-[40px]">
+                <!-- Indikator Memuat di Navbar (HANYA saat sinkron/fetch data, bukan aksi stok) -->
+                <div x-show="isLoading && !actionInProgress" x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100"
+                    x-transition:leave-end="opacity-0"
+                    class="flex items-center text-xs sm:text-sm text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full border border-blue-100 dark:border-blue-800 shadow-sm"
+                    style="display: none;">
+                    <svg class="animate-spin -ml-0.5 mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600 dark:text-blue-400"
+                        xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+                        </circle>
+                        <path class="opacity-75" fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                        </path>
+                    </svg>
+                    <span class="font-medium dark:text-blue-300 max-w-[130px] sm:max-w-[200px] truncate"
+                        x-text="loadingMessage || 'Memuat...'"></span>
+                </div>
+
+                <!-- Kelompok Profil & Tombol Theme (Slide Masuk setelah memuat selesai) -->
+                <div x-show="!isLoading || actionInProgress" x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100"
+                    x-transition:leave-end="opacity-0"
+                    class="flex items-center space-x-2 sm:space-x-3">
+
+                    <!-- Status Sinkronisasi Real-time / SWR Background Sync -->
+                    <div x-show="isSyncing" x-cloak
+                        x-transition:enter="transition ease-out duration-200"
+                        x-transition:enter-start="opacity-0"
+                        x-transition:enter-end="opacity-100"
+                        x-transition:leave="transition ease-in duration-200"
+                        x-transition:leave-start="opacity-100"
+                        x-transition:leave-end="opacity-0"
+                        class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition shadow-sm shrink-0"
+                        :class="isDarkMode ? 'bg-blue-950/60 text-blue-300 border-blue-800/80' : 'bg-blue-50 text-blue-600 border-blue-100'">
+                        <i class="fas fa-circle-notch fa-spin text-xs"></i>
+                        <span class="hidden sm:inline">Sinkronisasi...</span>
+                    </div>
+
+                    <!-- Toggle Dark Mode -->
+                    <button @click="toggleDarkMode()"
+                        class="p-2.5 w-10 h-10 rounded-xl transition active:scale-90 transform-gpu flex items-center justify-center shrink-0"
+                        :class="isDarkMode ? 'text-yellow-400 bg-slate-700 hover:bg-slate-600' : 'text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100'"
+                        title="Ubah Tema Mode">
+                        <i class="fas text-lg transition-transform duration-200"
+                            :class="isDarkMode ? 'fa-sun rotate-180' : 'fa-moon'"></i>
+                    </button>
+
+                    <!-- Tombol Notifikasi (Admin & Jejaring) -->
+                    <div x-show="isLoggedIn" class="relative shrink-0" @click.away="notifOpen = false" style="display: none;">
+                        <button @click="toggleNotifPanel()"
+                            class="relative p-2.5 w-10 h-10 rounded-xl transition active:scale-90 transform-gpu flex items-center justify-center shrink-0"
+                            :class="notifOpen
+                                ? (isDarkMode ? 'text-blue-300 bg-slate-600 ring-2 ring-blue-500/40' : 'text-blue-600 bg-blue-50 ring-2 ring-blue-500/30')
+                                : (isDarkMode ? 'text-slate-300 bg-slate-700 hover:bg-slate-600' : 'text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100')"
+                            title="Notifikasi">
+                            <i class="fas fa-bell text-base"
+                                :class="getNotifCounts().unread > 0 ? 'text-blue-600 dark:text-blue-400' : ''"></i>
+                            <span x-show="getNotifCounts().unread > 0" x-cloak
+                                class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-md border-2 border-white dark:border-slate-800 leading-none"
+                                x-text="getNotifCounts().unread > 99 ? '99+' : getNotifCounts().unread"></span>
+                        </button>
+
+                        <!-- Dropdown Panel Notifikasi -->
+                        <div x-show="notifOpen" x-cloak
+                            x-transition:enter="transition ease-out duration-150"
+                            x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100"
+                            x-transition:leave-start="opacity-100 scale-100"
+                            x-transition:leave-end="opacity-0 scale-95"
+                            class="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 rounded-2xl shadow-2xl z-50 border overflow-hidden flex flex-col"
+                            :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-white border-gray-200/80 text-gray-800'"
+                            style="display: none;">
+
+                            <!-- Header Dropdown -->
+                            <div class="px-4 py-3 border-b flex items-center justify-between gap-2"
+                                :class="isDarkMode ? 'border-slate-700 bg-slate-800/90' : 'border-gray-100 bg-slate-50/70'">
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-extrabold flex items-center gap-2">
+                                        <i class="fas fa-bell text-blue-600 dark:text-blue-400"></i>
+                                        <span>Notifikasi</span>
+                                        <span x-show="getNotifCounts().unread > 0"
+                                            class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300"
+                                            x-text="getNotifCounts().unread + ' baru'"></span>
+                                    </h3>
+                                    <p class="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5"
+                                        x-text="loginData.role === 'jejaring' ? 'Status permintaan & pengingat obat ED' : 'Permintaan masuk & pantauan obat ED'"></p>
+                                </div>
+                                <button x-show="getNotifCounts().unread > 0" @click="markAllNotifsRead()"
+                                    class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline shrink-0">
+                                    Tandai dibaca
+                                </button>
+                            </div>
+
+                            <!-- Tab Filter Cepat (Admin & Jejaring) -->
+                            <div
+                                class="px-3 py-2 border-b flex items-center gap-1.5"
+                                :class="isDarkMode ? 'border-slate-700 bg-slate-800/50' : 'border-gray-100 bg-white'">
+                                <button @click="notifTab = 'semua'"
+                                    :class="notifTab === 'semua' ? 'bg-blue-600 text-white shadow-sm' : (isDarkMode ? 'bg-slate-700/70 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')"
+                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                    Semua (<span x-text="getNotifCounts().total"></span>)
+                                </button>
+                                <button @click="notifTab = 'permintaan'"
+                                    :class="notifTab === 'permintaan' ? 'bg-indigo-600 text-white shadow-sm' : (isDarkMode ? 'bg-slate-700/70 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')"
+                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                    Permintaan (<span x-text="getNotifCounts().permintaan"></span>)
+                                </button>
+                                <button @click="notifTab = 'ed'"
+                                    :class="notifTab === 'ed' ? 'bg-amber-500 text-white shadow-sm' : (isDarkMode ? 'bg-slate-700/70 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')"
+                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                    Obat ED (<span x-text="getNotifCounts().ed"></span>)
+                                </button>
+                            </div>
+
+                            <!-- Daftar Notifikasi -->
+                            <div class="max-h-[58vh] overflow-y-auto divide-y"
+                                :class="isDarkMode ? 'divide-slate-700/70' : 'divide-gray-100'">
+                                <template x-for="notif in getFilteredNotifications()" :key="notif.id">
+                                    <button type="button" @click="handleNotifClick(notif)"
+                                        class="w-full text-left px-4 py-3 flex items-start gap-3 transition"
+                                        :class="!notif.read
+                                            ? (isDarkMode ? 'bg-blue-950/30 hover:bg-slate-700/70' : 'bg-blue-50/50 hover:bg-blue-50')
+                                            : (isDarkMode ? 'hover:bg-slate-700/50' : 'hover:bg-slate-50')">
+                                        <!-- Icon Badge -->
+                                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 text-sm"
+                                            :class="{
+                                                'bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300': notif.level === 'info',
+                                                'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-300': notif.level === 'success',
+                                                'bg-amber-100 text-amber-600 dark:bg-amber-900/50 dark:text-amber-300': notif.level === 'warning',
+                                                'bg-red-100 text-red-600 dark:bg-red-900/50 dark:text-red-300': notif.level === 'danger'
+                                            }">
+                                            <i class="fas" :class="notif.icon"></i>
+                                        </div>
+
+                                        <!-- Content -->
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <p class="text-xs font-bold leading-snug break-words"
+                                                    :class="isDarkMode ? 'text-slate-100' : 'text-gray-800'"
+                                                    x-text="notif.title"></p>
+                                                <span x-show="!notif.read"
+                                                    class="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1"></span>
+                                            </div>
+                                            <p class="text-[11px] mt-0.5 leading-relaxed break-words"
+                                                :class="isDarkMode ? 'text-slate-400' : 'text-gray-500'"
+                                                x-text="notif.message"></p>
+                                            <div class="flex items-center gap-2 mt-1.5">
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                                    :class="{
+                                                        'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': notif.level === 'info',
+                                                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300': notif.level === 'success',
+                                                        'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': notif.level === 'warning',
+                                                        'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300': notif.level === 'danger'
+                                                    }"
+                                                    x-text="notif.badge"></span>
+                                                <span class="text-[10px] text-gray-400 dark:text-slate-500"
+                                                    x-text="notif.time"></span>
+                                            </div>
+                                        </div>
+                                    </button>
+                                </template>
+
+                                <!-- Empty State -->
+                                <div x-show="getFilteredNotifications().length === 0"
+                                    class="px-6 py-10 text-center">
+                                    <div class="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center mb-3"
+                                        :class="isDarkMode ? 'bg-slate-700/70 text-slate-400' : 'bg-slate-100 text-slate-400'">
+                                        <i class="fas fa-bell-slash text-lg"></i>
+                                    </div>
+                                    <p class="text-xs font-bold"
+                                        :class="isDarkMode ? 'text-slate-300' : 'text-gray-600'">Tidak ada notifikasi</p>
+                                    <p class="text-[11px] text-gray-400 dark:text-slate-500 mt-0.5">
+                                        Semua kondisi aman dan terkendali.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Footer Quick Link -->
+                            <div class="px-4 py-2.5 border-t flex items-center justify-between"
+                                :class="isDarkMode ? 'border-slate-700 bg-slate-800/90' : 'border-gray-100 bg-slate-50/70'">
+                                <button x-show="loginData.role !== 'jejaring'" @click="openAllNearEdFromNotif()"
+                                    class="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1">
+                                    <i class="fas fa-filter text-[10px]"></i>
+                                    <span>Filter Obat ED ≤ 3 Bln</span>
+                                </button>
+                                <button x-show="loginData.role !== 'jejaring'"
+                                    @click="notifOpen = false; currentPage = 'admin-permintaan'"
+                                    class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline ml-auto">
+                                    Lihat Permintaan →
+                                </button>
+                                <button x-show="loginData.role === 'jejaring'"
+                                    @click="notifOpen = false; currentPage = 'jejaring-permintaan'"
+                                    class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline mx-auto">
+                                    Lihat Riwayat Permintaan →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Login Header (saat Belum Login) -->
+                    <button x-show="!isLoggedIn" @click="openLoginScreen()"
+                        class="btn-ripple flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-bold transition border shadow-sm active:scale-95 transform-gpu shrink-0"
+                        :class="isDarkMode ? 'bg-blue-900/40 text-blue-300 border-blue-800/60 hover:bg-blue-900/60' : 'bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-600 border-blue-100 hover:from-blue-100 hover:to-indigo-100'">
+                        <i class="fas fa-sign-in-alt text-sm"></i>
+                        <span>Login</span>
+                    </button>
+
+                    <!-- Widget Profil Header / Avatar User (saat Sudah Login) -->
+                    <div x-show="isLoggedIn" class="relative shrink-0" x-data="{ profileMenuOpen: false }">
+                        <button @click="profileMenuOpen = !profileMenuOpen" @click.away="profileMenuOpen = false"
+                            class="flex items-center space-x-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl border transition active:scale-95 transform-gpu shadow-sm"
+                            :class="isDarkMode ? 'bg-slate-700/80 border-slate-600 text-slate-100 hover:bg-slate-700' : 'bg-gray-50 border-gray-200/80 text-gray-800 hover:bg-gray-100'">
+                            <div
+                                class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm shrink-0">
+                                <span
+                                    x-text="loginData.currentNama ? loginData.currentNama.charAt(0).toUpperCase() : (loginData.currentUsername ? loginData.currentUsername.charAt(0).toUpperCase() : 'U')"></span>
+                            </div>
+                            <span class="text-xs font-bold max-w-[80px] sm:max-w-[120px] truncate hidden sm:inline"
+                                x-text="loginData.currentNama || loginData.currentUsername"></span>
+                            <i class="fas fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200"
+                                :class="profileMenuOpen ? 'rotate-180' : ''"></i>
+                        </button>
+
+                        <!-- Dropdown Menu Profil Ringkas -->
+                        <div x-show="profileMenuOpen" x-transition:enter="transition ease-out duration-150"
+                            x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                            x-transition:leave="transition ease-in duration-100"
+                            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+                            class="absolute right-0 mt-2 w-48 rounded-2xl shadow-xl py-2 z-50 border"
+                            :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-gray-100 text-gray-700'"
+                            style="display: none;">
+                            <div class="px-4 py-2 border-b"
+                                :class="isDarkMode ? 'border-slate-700' : 'border-gray-100'">
+                                <p class="text-xs font-extrabold text-gray-800 dark:text-slate-100 truncate"
+                                    x-text="loginData.currentNama || loginData.currentUsername"></p>
+                                <p class="text-[10px] text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mt-0.5"
+                                    x-text="loginData.role"></p>
+                            </div>
+                            <button @click="logout(); profileMenuOpen = false"
+                                class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center space-x-2 transition">
+                                <i class="fas fa-sign-out-alt"></i>
+                                <span>Keluar (Logout)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>

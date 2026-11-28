@@ -103,26 +103,40 @@ async function main() {
         console.log('Copied sw.js to dist');
     }
 
-    // Read Stylesheet.html and JavaScript.html
-    const stylesheetPath = path.join(srcDir, 'Stylesheet.html');
-    const javascriptPath = path.join(srcDir, 'JavaScript.html');
-
-    let stylesheetContent = '';
-    let javascriptContent = '';
-
-    if (fs.existsSync(stylesheetPath)) {
-        stylesheetContent = fs.readFileSync(stylesheetPath, 'utf8');
-    } else {
-        console.error('Warning: Stylesheet.html not found.');
+    // Helper: resolve <?= include('...') ?> and <?!= include('...') ?> recursively
+    function resolveIncludePath(target) {
+        const hasExt = path.extname(target) !== '';
+        const candidates = [
+            path.join(srcDir, hasExt ? target : `${target}.html`),
+            path.join(srcDir, target)
+        ];
+        for (const candidate of candidates) {
+            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+                return candidate;
+            }
+        }
+        throw new Error(`Included file not found: "${target}"`);
     }
 
-    if (fs.existsSync(javascriptPath)) {
-        javascriptContent = fs.readFileSync(javascriptPath, 'utf8');
-    } else {
-        console.error('Warning: JavaScript.html not found.');
+    function resolveIncludes(content, stack = []) {
+        return content.replace(/<\?(!?)=\s*include\(['"]([^'"]+)['"]\);?\s*\?>/g, (_match, _raw, target) => {
+            const resolvedPath = resolveIncludePath(target);
+            if (stack.includes(resolvedPath)) {
+                throw new Error(`Circular include detected: ${[...stack, resolvedPath].join(' -> ')}`);
+            }
+            const includedContent = fs.readFileSync(resolvedPath, 'utf8');
+            return resolveIncludes(includedContent, [...stack, resolvedPath]);
+        });
     }
 
-    // Find all HTML files to compile (exclude Stylesheet.html and JavaScript.html)
+    // Remove stale compiled HTML files from dist before writing fresh outputs
+    fs.readdirSync(distDir).forEach(existing => {
+        if (existing.endsWith('.html')) {
+            fs.unlinkSync(path.join(distDir, existing));
+        }
+    });
+
+    // Find all root HTML entry files to compile (exclude Stylesheet.html and JavaScript.html)
     const files = fs.readdirSync(srcDir);
     files.forEach(file => {
         if (file.endsWith('.html') && file !== 'Stylesheet.html' && file !== 'JavaScript.html') {
@@ -131,21 +145,16 @@ async function main() {
 
             console.log(`Compiling: ${file}...`);
 
-            // Replace Stylesheet include directive (supports both <?= and <?!=)
-            content = content.replace(/<\?(!?)=\s*include\(['"]Stylesheet['"]\);?\s*\?>/g, stylesheetContent);
-
-            // Replace JavaScript include directive (supports both <?= and <?!=)
-            content = content.replace(/<\?(!?)=\s*include\(['"]JavaScript['"]\);?\s*\?>/g, javascriptContent);
+            // Resolve all include directives recursively (Stylesheet, JavaScript, src/* partials)
+            content = resolveIncludes(content, [filePath]);
 
             // Replace serverData injection if present (supports both <?= and <?!=)
-            content = content.replace(/<\?(!?)=\s*serverData\s*\?>/g, '{}');
+            content = content.replace(/<\?(!?)=\s*serverData\s*\?>/g, () => '{}');
 
-            // Output filename (lowercase, spaces to hyphens or simplifications)
+            // Output filename (lowercase, spaces to hyphens)
             let outName = file.toLowerCase();
             if (outName === 'index.html') {
                 outName = 'index.html';
-            } else if (outName === 'index apotek.html') {
-                outName = 'apotek.html';
             } else {
                 outName = outName.replace(/\s+/g, '-');
             }

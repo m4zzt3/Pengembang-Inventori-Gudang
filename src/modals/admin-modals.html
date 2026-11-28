@@ -1,0 +1,296 @@
+    <!-- Modal Form User Admin -->
+    <div x-show="modalUser.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
+        style="display: none;">
+        <div class="bg-white rounded-xl w-full max-w-md shadow-2xl relative flex flex-col max-h-[90vh]">
+            <div
+                class="px-6 py-4 border-b bg-gray-800 text-white rounded-t-xl flex justify-between items-center shrink-0">
+                <h3 class="text-lg font-bold"
+                    x-text="modalUser.isChangePasswordOnly ? 'Ubah Password' : (modalUser.isEdit ? 'Edit Akun User' : 'Tambah User Baru')">
+                </h3>
+                <button @click="modalUser.show = false" class="text-gray-400 hover:text-white transition-colors"><i
+                        class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-4 overflow-y-auto flex-1">
+
+                <div x-show="!modalUser.isChangePasswordOnly">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Username <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" x-model="modalUser.data.username"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Masukkan username login tanpa spasi">
+                    <p class="text-xs text-gray-400 mt-1">Gunakan huruf kecil atau angka. Contoh: apoteker1</p>
+                </div>
+
+                <div x-show="!modalUser.isChangePasswordOnly">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Nama Lengkap</label>
+                    <input type="text" x-model="modalUser.data.nama"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Contoh: Budi Santoso">
+                </div>
+
+                <div x-show="!modalUser.isChangePasswordOnly">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Role/Akses</label>
+                    <div class="flex space-x-4 mt-2">
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="radio" x-model="modalUser.data.role" value="user" name="role"
+                                class="w-4 h-4 text-blue-600 focus:ring-blue-500 focus:ring-2">
+                            <span class="text-sm font-medium text-gray-700">User Biasa</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="radio" x-model="modalUser.data.role" value="admin" name="role"
+                                class="w-4 h-4 text-blue-600 focus:ring-blue-500 focus:ring-2">
+                            <span class="text-sm font-medium text-gray-700 text-purple-600">Admin Utama</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="radio" x-model="modalUser.data.role" value="apotek" name="role"
+                                class="w-4 h-4 text-blue-600 focus:ring-blue-500 focus:ring-2">
+                            <span class="text-sm font-medium text-gray-700 text-emerald-600">User Apotek</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="radio" x-model="modalUser.data.role" value="jejaring" name="role"
+                                class="w-4 h-4 text-blue-600 focus:ring-blue-500 focus:ring-2">
+                            <span class="text-sm font-medium text-gray-700 text-amber-600">User Jejaring</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1"
+                        x-text="modalUser.isEdit ? 'Password Baru (Kosongkan jika tidak ingin diubah)' : 'Password *'"></label>
+                    <input type="text" x-model="modalUser.data.password"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Ketik password disini">
+                </div>
+
+            </div>
+            <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
+                <button @click="modalUser.show = false"
+                    class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
+                <button @click="simpanUserAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center shadow-sm transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Form Jejaring -->
+    <div x-show="modalJejaring.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
+        style="display: none;">
+        <div class="bg-white rounded-xl w-full max-w-md shadow-2xl relative flex flex-col max-h-[90vh]">
+            <div
+                class="px-6 py-4 border-b bg-gray-800 text-white rounded-t-xl flex justify-between items-center shrink-0">
+                <h3 class="text-lg font-bold" x-text="modalJejaring.isEdit ? 'Edit Jejaring' : 'Tambah Jejaring Baru'">
+                </h3>
+                <button @click="modalJejaring.show = false" class="text-gray-400 hover:text-white transition-colors"><i
+                        class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-4 overflow-y-auto flex-1">
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Kode Desa <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" x-model="modalJejaring.data.kodeDesa"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Contoh: DS-SKR">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Nama Desa <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" x-model="modalJejaring.data.namaDesa"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Contoh: Desa Sekar">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Alamat</label>
+                    <input type="text" x-model="modalJejaring.data.alamat"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Alamat desa">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Username Login <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" x-model="modalJejaring.data.username"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Contoh: desa_sekar">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1"
+                        x-text="modalJejaring.isEdit ? 'Password Baru (Kosongkan jika tidak diubah)' : 'Password *'"></label>
+                    <input type="text" x-model="modalJejaring.data.password"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border text-sm"
+                        placeholder="Ketik password">
+                </div>
+
+            </div>
+            <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
+                <button @click="modalJejaring.show = false"
+                    class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
+                <button @click="simpanJejaringAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center shadow-sm transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Menu Sidebar -->
+    <div x-show="modalMenu.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-4"
+        style="display: none;">
+        <div
+            class="bg-white rounded-xl w-full max-w-4xl shadow-2xl relative flex flex-col max-h-[95vh] md:max-h-[90vh]">
+            <div
+                class="px-6 py-4 border-b bg-gray-800 text-white rounded-t-xl flex justify-between items-center shrink-0">
+                <h3 class="text-lg font-bold" x-text="modalMenu.id ? 'Edit Menu Sidebar' : 'Pengaturan Menu Sidebar'">
+                </h3>
+                <button @click="modalMenu.show = false" class="text-gray-400 hover:text-white transition-colors"><i
+                        class="fas fa-times text-xl"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1 flex flex-col md:flex-row gap-8">
+                <!-- Kiri: Label Menu & Ikon -->
+                <div class="md:w-1/3 flex flex-col space-y-6 shrink-0">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Label Menu <span
+                                class="text-red-500">*</span></label>
+                        <input type="text" x-model="modalMenu.nama"
+                            class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2.5 border text-sm"
+                            placeholder="Contoh: Dokumen RS">
+                    </div>
+                    <div class="flex-1 flex flex-col min-h-0">
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Ikon Utama</label>
+                        <div
+                            class="grid grid-cols-3 gap-2 overflow-y-auto p-1.5 border rounded-lg bg-gray-50/50 flex-1 content-start">
+                            <template x-for="opt in iconOptions" :key="opt.class">
+                                <button type="button" @click="modalMenu.icon = opt.class"
+                                    :class="modalMenu.icon === opt.class ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-500' : 'border-gray-200 hover:bg-white text-gray-600 hover:shadow-sm hover:border-gray-300'"
+                                    class="border rounded-lg p-3 flex flex-col items-center justify-center space-y-2 transition bg-white cursor-pointer h-20">
+                                    <i :class="opt.class" class="text-xl"></i>
+                                    <span class="text-[9px] uppercase font-bold tracking-wider text-center"
+                                        x-text="opt.label"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kanan: Kumpulan Link -->
+                <div class="md:w-2/3 flex flex-col min-h-0">
+                    <div class="flex justify-between items-center mb-3 shrink-0">
+                        <label class="block text-sm font-semibold text-gray-700">Kumpulan Link</label>
+                        <button @click="addMenuLink()"
+                            class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg flex items-center text-sm font-medium shadow-sm transition-colors">
+                            <i class="fas fa-plus mr-1.5"></i> Tambah Link
+                        </button>
+                    </div>
+
+                    <div class="space-y-3 flex-1 overflow-y-auto pr-2 border rounded-lg p-4 bg-gray-50">
+                        <template x-for="(lk, idx) in modalMenu.links" :key="idx">
+                            <div
+                                class="bg-white border rounded-lg p-3 relative shadow-sm hover:shadow-md transition-shadow group">
+                                <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                                    <div
+                                        class="text-gray-400 bg-gray-50 flex-shrink-0 w-8 h-8 rounded-md border flex items-center justify-center hidden sm:flex">
+                                        <i class="fas fa-link text-sm"></i>
+                                    </div>
+                                    <div class="w-full flex-1 space-y-2">
+                                        <div class="flex items-center space-x-2">
+                                            <input type="text" x-model="lk.namaLink"
+                                                placeholder="Nama Link (LPLPO Januari)"
+                                                class="flex-1 border-gray-300 rounded focus:border-blue-500 focus:ring-blue-500 px-3 py-1.5 border text-sm font-medium">
+                                            <button @click="removeMenuLink(idx)"
+                                                class="text-red-500 hover:bg-red-50 p-2 rounded-md transition-colors flex-shrink-0 sm:hidden">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </div>
+                                        <input type="url" x-model="lk.url" placeholder="https://"
+                                            class="w-full border-gray-300 rounded focus:border-blue-500 focus:ring-blue-500 px-3 py-1.5 border text-xs font-mono bg-gray-50">
+                                    </div>
+                                    <button @click="removeMenuLink(idx)"
+                                        class="text-red-500 hover:bg-red-50 p-2 rounded-md transition-colors flex-shrink-0 hidden sm:block border border-transparent group-hover:border-red-100">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="modalMenu.links.length === 0"
+                            class="text-center py-10 text-gray-400 text-sm border-2 border-dashed border-gray-300 rounded-lg bg-white mt-0 h-full flex flex-col items-center justify-center">
+                            <i class="fas fa-list-ul text-3xl mb-3 text-gray-300"></i>
+                            <p>Belum ada link disertakan.</p>
+                            <p class="text-xs mt-1">Klik tombol "+ Tambah Link" untuk memulai.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div
+                class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex flex-col sm:flex-row justify-between items-center shrink-0 space-y-3 sm:space-y-0">
+                <p class="text-xs text-gray-500 flex items-center"><i
+                        class="fas fa-info-circle mr-1.5 text-blue-500"></i> Disimpan otomatis ke struktur JSON navigasi
+                    system.</p>
+                <button @click="simpanMenuAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium shadow-md flex justify-center items-center transition hover:shadow-lg active:scale-95 transform-gpu">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan Struktur'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Informasi Dashboard -->
+    <div x-show="modalInfo.show"
+        class="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center modal-backdrop p-4"
+        x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" style="display: none;">
+        <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl relative animate-fade-in-scale">
+            <div
+                class="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white rounded-t-2xl flex justify-between items-center">
+                <h3 class="text-lg font-extrabold text-gray-800"
+                    x-text="modalInfo.id ? 'Edit Informasi' : 'Tambah Informasi Baru'"></h3>
+                <button @click="modalInfo.show = false"
+                    class="text-gray-300 hover:text-gray-500 w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center transition"><i
+                        class="fas fa-times"></i></button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Judul Pengumuman <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" x-model="modalInfo.judul"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border"
+                        placeholder="Contoh: Jadwal Stok Opname">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Isi Pesan / Keterangan <span
+                            class="text-red-500">*</span></label>
+                    <textarea x-model="modalInfo.isi" rows="5"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border"
+                        placeholder="Detail informasi... (Enter untuk baris baru)"></textarea>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl flex justify-end space-x-3">
+                <button @click="modalInfo.show = false"
+                    class="px-5 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 font-medium transition active:scale-95 transform-gpu">Batal</button>
+                <button @click="simpanInfoAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="btn-ripple px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 font-semibold flex items-center shadow-lg shadow-blue-500/20 transition active:scale-95 transform-gpu">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+                    <span x-text="isLoading ? 'Publishing...' : 'Publish'"></span>
+                </button>
+            </div>
+        </div>
+    </div>

@@ -1,0 +1,87 @@
+        <!-- Admin: Pengaturan Menu -->
+        <div x-show="currentPage === 'admin-menus'" class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6"
+            style="display: none;">
+            <div class="max-w-4xl mx-auto">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
+                    <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
+                        <h3 class="text-lg font-extrabold text-gray-800">Pengaturan Menu Sidebar</h3>
+                        <button @click="openModalMenu()"
+                            class="btn-ripple bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:from-blue-700 hover:to-indigo-700 flex items-center shadow-lg shadow-blue-500/20 transition active:scale-95 transform-gpu">
+                            <i class="fas fa-plus mr-2"></i> Tambah Menu
+                        </button>
+                    </div>
+                    <p class="text-sm text-gray-500 mb-6">Kelola dan tambahkan link eksternal atau grup link
+                        (seperti
+                        Laporan LPLPO, Arsip) ke sidebar sistem.</p>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm border-collapse">
+                            <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                                <tr>
+                                    <th class="p-3 border-b border-gray-200 rounded-tl-lg w-1/4">Label Menu</th>
+                                    <th class="p-3 border-b border-gray-200 text-center w-20">Ikon</th>
+                                    <th class="p-3 border-b border-gray-200">Daftar Link</th>
+                                    <th class="p-3 border-b border-gray-200 text-right rounded-tr-lg w-24">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="menu in customMenus" :key="menu.id">
+                                    <tr class="hover:bg-gray-50 border-b border-gray-100 last:border-none">
+                                        <td class="p-3 font-medium text-gray-800 align-top" x-text="menu.nama"></td>
+                                        <td class="p-3 text-center align-top">
+                                            <div
+                                                class="w-8 h-8 mx-auto bg-gray-100 text-gray-500 rounded flex items-center justify-center">
+                                                <i :class="menu.icon"></i>
+                                            </div>
+                                        </td>
+                                        <td class="p-3 align-top">
+                                            <template x-if="menu.links && menu.links.length > 0">
+                                                <ul class="list-disc pl-4 text-xs text-blue-600 space-y-1.5">
+                                                    <template x-for="lk in menu.links" :key="lk.url">
+                                                        <li>
+                                                            <a :href="lk.url" target="_blank"
+                                                                class="hover:underline flex items-center pr-2">
+                                                                <span class="truncate max-w-xs block"
+                                                                    x-text="lk.namaLink"></span>
+                                                                <i
+                                                                    class="fas fa-external-link-alt ml-1.5 opacity-50 text-[10px] flex-shrink-0"></i>
+                                                            </a>
+                                                        </li>
+                                                    </template>
+                                                </ul>
+                                            </template>
+                                            <template x-if="!menu.links || menu.links.length === 0">
+                                                <a :href="menu.link" target="_blank"
+                                                    class="text-xs text-blue-600 hover:underline flex items-center">
+                                                    <span class="truncate max-w-xs block" x-text="menu.link"></span>
+                                                    <i
+                                                        class="fas fa-external-link-alt ml-1.5 opacity-50 text-[10px] flex-shrink-0"></i>
+                                                </a>
+                                            </template>
+                                        </td>
+                                        <td class="p-3 text-right align-top space-x-1 whitespace-nowrap">
+                                            <button @click="editMenu(menu)"
+                                                class="text-amber-500 hover:text-amber-700 bg-amber-50 hover:bg-amber-100 w-8 h-8 rounded transition-colors"
+                                                title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button @click="hapusMenu(menu.id)"
+                                                class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 w-8 h-8 rounded transition-colors"
+                                                title="Hapus">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr x-show="customMenus.length === 0">
+                                    <td colspan="4" class="p-8 text-center text-gray-500 bg-gray-50/50">
+                                        <i class="fas fa-folder-open text-2xl mb-2 text-gray-400"></i><br>
+                                        Belum ada menu custom. Klik tombol "Tambah Menu" untuk membuat.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>

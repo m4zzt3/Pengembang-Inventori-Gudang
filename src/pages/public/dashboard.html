@@ -1,0 +1,146 @@
+            <!-- Dashboard Page (Informasi) -->
+            <div x-show="currentPage === 'dashboard'" x-cloak
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6">
+                <div class="max-w-5xl mx-auto">
+
+                    <div class="flex justify-between items-center mb-6">
+                        <div
+                            class="flex items-center space-x-2 text-gray-600 font-bold uppercase tracking-widest text-xs">
+                            <div
+                                class="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center text-white shadow-sm">
+                                <i class="fas fa-bullhorn text-xs"></i>
+                            </div>
+                            <span>Berita & Pengumuman</span>
+                        </div>
+                        <button x-show="isLoggedIn && loginData.role === 'admin'" @click="openModalInfo()"
+                            class="btn-ripple bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-blue-500/20 transition duration-200 flex items-center active:scale-95 transform-gpu">
+                            <i class="fas fa-plus mr-2"></i> Tambah Info
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
+                        <div
+                            class="stat-card stat-card-blue bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex items-center justify-between gap-4 card-hover">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Total
+                                    Permintaan
+                                </p>
+                                <p class="text-3xl font-extrabold text-blue-600" x-text="getPermintaanStats().total">
+                                </p>
+                            </div>
+                            <div
+                                class="text-blue-500 bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl w-12 h-12 flex items-center justify-center shadow-inner">
+                                <i class="fas fa-list"></i>
+                            </div>
+                        </div>
+                        <div
+                            class="stat-card stat-card-green bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex items-center justify-between gap-4 card-hover">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Permintaan
+                                    Selesai
+                                </p>
+                                <p class="text-3xl font-extrabold text-green-600" x-text="getPermintaanStats().selesai">
+                                </p>
+                            </div>
+                            <div
+                                class="text-green-500 bg-gradient-to-br from-green-50 to-green-100 rounded-2xl w-12 h-12 flex items-center justify-center shadow-inner">
+                                <i class="fas fa-check"></i>
+                            </div>
+                        </div>
+                        <div
+                            class="stat-card stat-card-yellow bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex items-center justify-between gap-4 card-hover">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Permintaan
+                                    Pending
+                                </p>
+                                <p class="text-3xl font-extrabold text-yellow-600"
+                                    x-text="getPermintaanStats().pending">
+                                </p>
+                            </div>
+                            <div
+                                class="text-yellow-500 bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-2xl w-12 h-12 flex items-center justify-center shadow-inner">
+                                <i class="fas fa-hourglass-half"></i>
+                            </div>
+                        </div>
+                        <div
+                            class="stat-card stat-card-indigo bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex items-center justify-between gap-4 card-hover">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Total Item Obat
+                                </p>
+                                <p class="text-3xl font-extrabold text-indigo-600"
+                                    x-text="getInventoriStats().totalItem">
+                                </p>
+                            </div>
+                            <div
+                                class="text-indigo-500 bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-2xl w-12 h-12 flex items-center justify-center shadow-inner">
+                                <i class="fas fa-capsules"></i>
+                            </div>
+                        </div>
+                        <div
+                            class="stat-card stat-card-teal bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex items-center justify-between gap-4 card-hover">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Obat Tersedia
+                                </p>
+                                <p class="text-3xl font-extrabold text-teal-600" x-text="getInventoriStats().tersedia">
+                                </p>
+                            </div>
+                            <div
+                                class="text-teal-500 bg-gradient-to-br from-teal-50 to-teal-100 rounded-2xl w-12 h-12 flex items-center justify-center shadow-inner">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                        </div>
+                        <div
+                            class="stat-card stat-card-red bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex items-center justify-between gap-4 card-hover">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Obat Kosong</p>
+                                <p class="text-3xl font-extrabold text-red-600" x-text="getInventoriStats().kosong"></p>
+                            </div>
+                            <div
+                                class="text-red-500 bg-gradient-to-br from-red-50 to-red-100 rounded-2xl w-12 h-12 flex items-center justify-center shadow-inner">
+                                <i class="fas fa-times-circle"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <template x-for="info in informasiList" :key="info['ID Info']">
+                            <div
+                                class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100/80 border-l-4 border-l-blue-500 relative group transition duration-200 hover:shadow-lg hover:shadow-blue-100/50 hover:-translate-y-0.5 card-hover">
+                                <div class="pr-12">
+                                    <span class="text-blue-500 font-bold text-xs bg-blue-50 px-2.5 py-1 rounded-full"
+                                        x-text="info['Tanggal']"></span>
+                                    <h3 class="text-xl font-extrabold text-gray-800 mt-2 mb-2 tracking-tight"
+                                        x-text="info['Judul']"></h3>
+                                    <div class="text-gray-500 text-sm whitespace-pre-wrap leading-relaxed"
+                                        x-text="info['Isi']"></div>
+                                </div>
+
+                                <!-- Admin Actions -->
+                                <div x-show="isLoggedIn && loginData.role === 'admin'"
+                                    class="absolute right-4 top-1/2 transform -translate-y-1/2 flex flex-col space-y-2 opacity-0 group-hover:opacity-100 transition duration-200 translate-x-2 group-hover:translate-x-0">
+                                    <button @click="editInfo(info)"
+                                        class="w-9 h-9 rounded-xl bg-white text-gray-400 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center border border-gray-200 transition shadow-sm hover:shadow-md active:scale-90 transform-gpu"
+                                        title="Edit">
+                                        <i class="fas fa-pen text-xs"></i>
+                                    </button>
+                                    <button @click="hapusInfo(info['ID Info'])"
+                                        class="w-9 h-9 rounded-xl bg-white text-gray-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center border border-gray-200 transition shadow-sm hover:shadow-md active:scale-90 transform-gpu"
+                                        title="Hapus">
+                                        <i class="fas fa-trash-alt text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+
+                        <div x-show="informasiList.length === 0 && !isLoading"
+                            class="bg-white rounded-2xl p-12 text-center border-2 border-dashed border-gray-200 shadow-sm text-gray-400">
+                            <div
+                                class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i class="fas fa-info-circle text-4xl text-gray-300"></i>
+                            </div>
+                            <p class="font-medium text-gray-500">Belum ada informasi atau pengumuman saat ini.</p>
+                            <p class="text-sm text-gray-400 mt-1">Pengumuman baru akan muncul di sini.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>

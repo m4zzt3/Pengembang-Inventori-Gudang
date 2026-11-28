@@ -1,0 +1,146 @@
+            <!-- Jejaring Permintaan Page -->
+            <div x-show="currentPage === 'jejaring-permintaan'" x-cloak
+                class="absolute inset-0 overflow-y-auto overflow-x-hidden p-3 sm:p-6 pb-28 md:pb-6" style="display: none;">
+                <template x-if="currentPage === 'jejaring-permintaan'">
+                    <div class="max-w-6xl mx-auto">
+                        <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                            <!-- Filter & Action Header -->
+                            <div
+                                class="p-3.5 sm:p-4 border-b border-gray-100 flex flex-col md:flex-row md:justify-between md:items-center gap-2.5 bg-gradient-to-r from-gray-50 to-white">
+                                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
+                                    <div class="relative col-span-2 sm:w-56 lg:w-64 flex items-center">
+                                        <i class="fas fa-search absolute left-3 text-gray-400 text-xs pointer-events-none"></i>
+                                        <input type="text" x-model.debounce.300ms="searchPermintaan"
+                                            placeholder="Cari tanggal..."
+                                            class="border-gray-200 rounded-xl pl-8 pr-8 py-2 text-xs sm:text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 w-full outline-none transition">
+                                        <button x-show="searchPermintaan" @click="searchPermintaan = ''"
+                                            class="absolute right-2.5 text-gray-400 hover:text-gray-600 leading-none">
+                                            <i class="fas fa-times text-xs sm:text-sm"></i>
+                                        </button>
+                                    </div>
+                                    <input type="month" x-model="filterBulanPermintaan"
+                                        class="border-gray-200 rounded-xl text-xs sm:text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 px-2.5 sm:px-3 py-2 text-gray-700 bg-white shadow-sm outline-none w-full sm:w-40 min-w-0 transition">
+                                    <select x-model="statusPermintaan"
+                                        class="border-gray-200 rounded-xl text-xs sm:text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 px-2.5 sm:px-3 py-2 text-gray-700 bg-white shadow-sm outline-none w-full sm:w-40 min-w-0 transition cursor-pointer">
+                                        <option value="semua">Semua Status</option>
+                                        <option value="menunggu">Menunggu</option>
+                                        <option value="selesai">Selesai</option>
+                                        <option value="ditolak">Ditolak</option>
+                                    </select>
+                                </div>
+                                <button @click="fetchData()"
+                                    class="btn-ripple px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-xs sm:text-sm font-semibold hover:bg-blue-100 transition flex items-center justify-center gap-1.5 w-full md:w-auto shrink-0 active:scale-95">
+                                    <i class="fas fa-sync-alt text-xs"></i> Refresh
+                                </button>
+                            </div>
+
+                            <!-- Desktop Table View -->
+                            <div class="hidden md:block overflow-x-auto">
+                                <table class="w-full text-left text-sm text-gray-600">
+                                    <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                                        <tr>
+                                            <th class="px-4 py-3">Tanggal</th>
+                                            <th class="px-4 py-3">Unit / Jejaring</th>
+                                            <th class="px-4 py-3">Obat Diminta</th>
+                                            <th class="px-4 py-3">Status</th>
+                                            <th class="px-4 py-3 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="(req, reqIdx) in filteredJejaringPermintaan" :key="reqIdx">
+                                            <tr class="border-b hover:bg-gray-50">
+                                                <td class="px-4 py-3 whitespace-nowrap" x-text="req['Tanggal']"></td>
+                                                <td class="px-4 py-3 font-medium text-gray-800"
+                                                    x-text="req['Unit/Jejaring']"></td>
+                                                <td class="px-4 py-3">
+                                                    <div class="max-h-16 overflow-y-auto text-xs">
+                                                        <ul class="list-disc pl-4">
+                                                            <template x-for="(item, itemIdx) in (Array.isArray(req['Detail Obat (JSON)']) ? req['Detail Obat (JSON)'] : [])" :key="itemIdx">
+                                                                <li
+                                                                    x-text="item.namaObat + ' (' + item.jumlah + ' ' + item.satuan + ')'">
+                                                                </li>
+                                                            </template>
+                                                        </ul>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    <span
+                                                        :class="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi' ? 'bg-green-100 text-green-800' : (req['Status'] === 'Ditolak' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800')"
+                                                        class="px-2.5 py-1 rounded-full text-xs font-medium">
+                                                        <span x-text="req['Status']"></span>
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-3 text-right">
+                                                    <button x-show="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi'" @click="printSBBK(req)"
+                                                        class="text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded font-medium"
+                                                        title="Cetak SBBK">
+                                                        <i class="fas fa-print"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <tr x-show="filteredJejaringPermintaan.length === 0">
+                                            <td colspan="5" class="px-4 py-8 text-center text-gray-500">
+                                                Tidak ada data permintaan ditemukan.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Mobile Card List View -->
+                            <div class="md:hidden divide-y divide-gray-100">
+                                <template x-for="(req, reqIdx) in filteredJejaringPermintaan" :key="'jm_' + reqIdx">
+                                    <div class="p-4 space-y-3">
+                                        <!-- Baris Atas: Unit, Tanggal & Status -->
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <h4 class="font-bold text-sm text-gray-800 break-words leading-snug"
+                                                    x-text="req['Unit/Jejaring']"></h4>
+                                                <p class="text-[11px] text-gray-500 mt-0.5 flex items-center gap-1.5">
+                                                    <i class="far fa-calendar-alt text-[10px]"></i>
+                                                    <span x-text="req['Tanggal']"></span>
+                                                    <span>•</span>
+                                                    <span x-text="(Array.isArray(req['Detail Obat (JSON)']) ? req['Detail Obat (JSON)'].length : 0) + ' item'"></span>
+                                                </p>
+                                            </div>
+                                            <span
+                                                :class="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi' ? 'bg-green-100 text-green-800' : (req['Status'] === 'Ditolak' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800')"
+                                                class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0">
+                                                <span x-text="req['Status']"></span>
+                                            </span>
+                                        </div>
+
+                                        <!-- Daftar Obat Diminta -->
+                                        <div class="bg-gray-50 rounded-xl p-3 border border-gray-100 max-h-48 overflow-y-auto space-y-1.5">
+                                            <template x-for="(item, itemIdx) in (Array.isArray(req['Detail Obat (JSON)']) ? req['Detail Obat (JSON)'] : [])" :key="itemIdx">
+                                                <div class="flex items-start justify-between gap-2 text-xs">
+                                                    <span class="text-gray-700 font-medium leading-snug break-words flex-1"
+                                                        x-text="item.namaObat"></span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-white border border-gray-200 text-blue-600 font-bold text-[11px] whitespace-nowrap shrink-0"
+                                                        x-text="item.jumlah + ' ' + (item.satuan || '')"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+
+                                        <!-- Tombol Aksi Mobile -->
+                                        <div x-show="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi'" class="pt-0.5">
+                                            <button @click="printSBBK(req)"
+                                                class="btn-ripple w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200/80 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+                                                <i class="fas fa-print"></i>
+                                                <span>Cetak SBBK</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <div x-show="filteredJejaringPermintaan.length === 0"
+                                    class="px-4 py-10 text-center text-gray-500 text-sm">
+                                    <i class="fas fa-inbox text-2xl text-gray-300 mb-2 block"></i>
+                                    Tidak ada data permintaan ditemukan.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>

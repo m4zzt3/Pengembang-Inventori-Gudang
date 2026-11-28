@@ -1,0 +1,59 @@
+        <!-- Admin: Jejaring Management -->
+        <div x-show="currentPage === 'admin-jejaring'" class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6"
+            style="display: none;">
+            <div class="max-w-5xl mx-auto">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 p-6">
+                    <h3 class="text-lg font-extrabold text-gray-800 mb-4">Manajemen Jejaring</h3>
+                    <div class="flex gap-2 mb-4">
+                        <button @click="openModalJejaring()"
+                            class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Tambah Jejaring
+                            Baru</button>
+                        <button @click="syncJejaringObat()" :disabled="isLoading"
+                            class="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 flex items-center gap-1">
+                            <i class="fas fa-sync-alt" :class="isLoading ? 'fa-spin' : ''"></i> Sync Obat
+                        </button>
+                    </div>
+                    <!-- Table of Jejaring -->
+                    <div class="mt-6 overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                                <tr>
+                                    <th class="px-4 py-3">Nama Desa</th>
+                                    <th class="px-4 py-3">Kode</th>
+                                    <th class="px-4 py-3">Alamat</th>
+                                    <th class="px-4 py-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="j in filteredJejaring" :key="j.id">
+                                    <tr class="border-b hover:bg-gray-50">
+                                        <td class="px-4 py-3 font-medium text-gray-800" x-text="j.namaDesa || j.nama">
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <span class="badge bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded"
+                                                x-text="j.kodeDesa"></span>
+                                        </td>
+                                        <td class="px-4 py-3 text-gray-500 text-sm" x-text="j.alamat || '-'"></td>
+                                        <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                                            <button @click="editJejaring(j)"
+                                                class="text-amber-500 hover:text-amber-700 bg-amber-50 hover:bg-amber-100 w-8 h-8 rounded transition-colors"
+                                                title="Edit Jejaring">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button @click="hapusJejaring(j.id)"
+                                                class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 w-8 h-8 rounded transition-colors"
+                                                title="Hapus Jejaring">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr x-show="filteredJejaring.length === 0">
+                                    <td colspan="4" class="p-6 text-center text-gray-500">Tidak ada jejaring.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>

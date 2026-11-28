@@ -698,6 +698,10 @@
     }
 
     /* Header dark */
+    html.dark {
+        color-scheme: dark;
+    }
+
     html.dark header {
         background-color: #1e293b !important;
         border-color: #334155 !important;
@@ -743,7 +747,7 @@
     }
 
     html.dark .text-gray-400 {
-        color: #64748b !important;
+        color: #94a3b8 !important;
     }
 
     /* Border colors */
@@ -789,9 +793,9 @@
         background-color: rgba(51, 65, 85, 0.5) !important;
     }
 
-    /* Blue shades */
+    /* Blue shades (match bg-blue-50 & bg-blue-50/* ONLY, not bg-blue-500!) */
     html.dark .bg-blue-50,
-    html.dark [class*="bg-blue-50"] {
+    html.dark [class*="bg-blue-50/"] {
         background-color: rgba(30, 58, 138, 0.3) !important;
     }
 
@@ -811,9 +815,9 @@
         color: #93c5fd !important;
     }
 
-    /* Red shades */
+    /* Red shades (preserve bg-red-500 solid badges!) */
     html.dark .bg-red-50,
-    html.dark [class*="bg-red-50"] {
+    html.dark [class*="bg-red-50/"] {
         background-color: rgba(69, 10, 10, 0.4) !important;
     }
 
@@ -833,9 +837,9 @@
         color: #fca5a5 !important;
     }
 
-    /* Green shades */
+    /* Green shades (preserve bg-green-500!) */
     html.dark .bg-green-50,
-    html.dark [class*="bg-green-50"] {
+    html.dark [class*="bg-green-50/"] {
         background-color: rgba(5, 46, 22, 0.4) !important;
     }
 
@@ -855,9 +859,9 @@
         color: #86efac !important;
     }
 
-    /* Purple shades */
+    /* Purple shades (preserve bg-purple-500!) */
     html.dark .bg-purple-50,
-    html.dark [class*="bg-purple-50"] {
+    html.dark [class*="bg-purple-50/"] {
         background-color: rgba(46, 16, 101, 0.3) !important;
     }
 
@@ -911,7 +915,8 @@
         color: #818cf8 !important;
     }
 
-    html.dark [class*="bg-indigo-50"] {
+    html.dark .bg-indigo-50,
+    html.dark [class*="bg-indigo-50/"] {
         background-color: rgba(49, 46, 129, 0.3) !important;
     }
 
@@ -920,7 +925,8 @@
         color: #2dd4bf !important;
     }
 
-    html.dark [class*="bg-teal-50"] {
+    html.dark .bg-teal-50,
+    html.dark [class*="bg-teal-50/"] {
         background-color: rgba(13, 74, 67, 0.3) !important;
     }
 
@@ -960,7 +966,7 @@
     }
 
     html.dark ::placeholder {
-        color: #64748b !important;
+        color: #7c8ea6 !important;
     }
 
     /* Table */
@@ -998,22 +1004,31 @@
         border-color: #334155 !important;
     }
 
-    /* Glassmorphism / backdrop elements */
+    /* Glassmorphism / backdrop elements (do not turn modal overlays or login glass cards opaque) */
     html.dark .glass,
-    html.dark [class*="backdrop-blur"] {
+    html.dark [class*="backdrop-blur"]:not(.fixed):not(.login-glass-card):not(.login-logo-box) {
         background: rgba(30, 41, 59, 0.95) !important;
         border-color: #334155 !important;
     }
 
-    /* Gradient backgrounds override */
-    html.dark [class*="bg-gradient-to"] {
+    /* Gradient backgrounds override (preserve bg-clip-text gradient text!) */
+    html.dark [class*="bg-gradient-to"]:not(.bg-clip-text) {
         background: #1e293b !important;
     }
 
-    /* But keep gradient buttons intact */
-    html.dark button[class*="bg-gradient-to"],
-    html.dark a[class*="bg-gradient-to"] {
+    /* But keep gradient buttons intact (respect non-blue colors!) */
+    html.dark button[class*="bg-gradient-to"]:not([class*="from-emerald"]):not([class*="from-green"]):not([class*="from-red"]):not([class*="from-amber"]),
+    html.dark a[class*="bg-gradient-to"]:not([class*="from-emerald"]):not([class*="from-green"]):not([class*="from-red"]):not([class*="from-amber"]) {
         background: linear-gradient(to right, #2563eb, #4f46e5) !important;
+    }
+
+    html.dark button[class*="bg-gradient-to"][class*="from-emerald"],
+    html.dark button[class*="bg-gradient-to"][class*="from-green"] {
+        background: linear-gradient(to right, #059669, #0d9488) !important;
+    }
+
+    html.dark button[class*="bg-gradient-to"][class*="from-amber"] {
+        background: linear-gradient(to right, #d97706, #ea580c) !important;
     }
 
     html.dark .btn-ripple[class*="from-blue"] {
@@ -1080,7 +1095,7 @@
     }
 
     /* Fix the main content gradient background */
-    html.dark .bg-gradient-to-br {
+    html.dark .bg-gradient-to-br:not(.bg-clip-text) {
         background: #0f172a !important;
     }
 
@@ -1282,5 +1297,93 @@
         transform: scale(0.85) !important;
     }
 
+    /* ===== Anti-Flash Pre-Paint saat Refresh di /login ===== */
+    html.is-login-route #initial-loading-screen {
+        display: none !important;
+    }
+
+    html.is-login-route aside,
+    html.is-login-route main,
+    html.is-login-route .mobile-bottom-nav {
+        visibility: hidden !important;
+    }
+
+    html.is-login-route #login-landing-screen {
+        display: flex !important;
+    }
+
+    /* ===== Landing / Split-Screen Login Theme Polish (Light & Dark) ===== */
+    #login-landing-screen .login-hero-bg {
+        background: radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.22), transparent 42%),
+                    radial-gradient(circle at 86% 82%, rgba(99, 102, 241, 0.28), transparent 46%),
+                    linear-gradient(135deg, #0f172a 0%, #172554 52%, #1e1b4b 100%) !important;
+    }
+
+    html.dark #login-landing-screen .login-hero-bg {
+        background: radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.16), transparent 42%),
+                    radial-gradient(circle at 84% 78%, rgba(16, 185, 129, 0.14), transparent 45%),
+                    radial-gradient(circle at 60% 25%, rgba(99, 102, 241, 0.2), transparent 48%),
+                    linear-gradient(135deg, #050a18 0%, #0b1633 55%, #111330 100%) !important;
+    }
+
+    #login-landing-screen .login-accent-text {
+        background: linear-gradient(90deg, #7dd3fc 0%, #bfdbfe 48%, #6ee7b7 100%) !important;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        color: transparent !important;
+    }
+
+    #login-landing-screen .login-glass-card,
+    html.dark #login-landing-screen .login-glass-card {
+        background-color: rgba(255, 255, 255, 0.07) !important;
+        border-color: rgba(255, 255, 255, 0.14) !important;
+        backdrop-filter: blur(12px);
+    }
+
+    #login-landing-screen .login-glass-item,
+    html.dark #login-landing-screen .login-glass-item {
+        background-color: rgba(15, 23, 42, 0.45) !important;
+        border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    #login-landing-screen .login-logo-box,
+    html.dark #login-landing-screen .login-logo-box {
+        background-color: rgba(255, 255, 255, 0.12) !important;
+        border-color: rgba(255, 255, 255, 0.22) !important;
+    }
+
+    #login-landing-screen .login-shield-badge,
+    html.dark #login-landing-screen .login-shield-badge {
+        background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+        box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.45) !important;
+    }
+
+    html.dark #login-landing-screen .login-panel-bg {
+        background-color: #0b1120 !important;
+        border-color: #1e293b !important;
+    }
+
+    html.dark #login-landing-screen .login-panel-bg input {
+        background-color: #111c33 !important;
+        border-color: #263653 !important;
+        color: #f8fafc !important;
+    }
+
+    html.dark #login-landing-screen .login-panel-bg input:focus {
+        border-color: #3b82f6 !important;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22) !important;
+    }
+
+    html.dark #login-landing-screen .login-guest-btn {
+        background-color: #111c33 !important;
+        border-color: #263653 !important;
+        color: #e2e8f0 !important;
+    }
+
+    html.dark #login-landing-screen .login-guest-btn:hover {
+        background-color: #172542 !important;
+        border-color: #3b82f6 !important;
+    }
 
 </style>

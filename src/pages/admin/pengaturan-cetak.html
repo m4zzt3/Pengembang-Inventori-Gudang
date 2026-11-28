@@ -1,0 +1,259 @@
+        <!-- Admin: Pengaturan Cetak -->
+        <div x-show="currentPage === 'admin-pengaturan-cetak'" class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6"
+            style="display: none;">
+            <div class="max-w-5xl mx-auto space-y-6">
+                <!-- Header Banner -->
+                <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-indigo-900/10 relative overflow-hidden">
+                    <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+                    <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                            <div class="inline-flex items-center gap-2 px-3 py-1 bg-white/20 rounded-full text-xs font-semibold backdrop-blur-md mb-3">
+                                <i class="fas fa-sliders-h text-amber-300"></i>
+                                <span>Konfigurasi Dokumen</span>
+                            </div>
+                            <h2 class="text-2xl sm:text-3xl font-black tracking-tight">Pengaturan Cetak & Tanda Tangan</h2>
+                            <p class="text-sm text-blue-100 mt-1.5 max-w-2xl leading-relaxed">
+                                Kelola identitas Kop Surat Puskesmas, data Kepala Puskesmas (Mengetahui), dan Petugas Gudang Farmasi yang akan dicetak pada seluruh dokumen SBBK, Rekapitulasi, dan Laporan.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 self-stretch sm:self-auto">
+                            <button @click="resetSettingsFormToDefault()"
+                                type="button"
+                                class="btn-ripple bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition backdrop-blur-md flex items-center justify-center gap-2 flex-1 sm:flex-none">
+                                <i class="fas fa-undo"></i>
+                                <span>Reset Default</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Form Input (Col 7) -->
+                    <div class="lg:col-span-7 space-y-6">
+                        <!-- Card: Kop Surat -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100/80 dark:border-slate-700/80 p-6">
+                            <div class="flex items-center gap-3 mb-5 border-b border-gray-100 dark:border-slate-700/70 pb-3">
+                                <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-base">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-extrabold text-gray-800 dark:text-slate-100">Identitas Kop Surat</h3>
+                                    <p class="text-xs text-gray-400 dark:text-slate-400">Teks kop resmi pada bagian atas lembar cetak</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                        Pemerintah Kabupaten / Kota
+                                    </label>
+                                    <input type="text" x-model="settingsForm.pemerintahKabupaten"
+                                        class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                        placeholder="Contoh: PEMERINTAH KABUPATEN BOJONEGORO">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                        Nama Instansi / Dinas
+                                    </label>
+                                    <input type="text" x-model="settingsForm.dinasKesehatan"
+                                        class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                        placeholder="Contoh: DINAS KESEHATAN">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                        Nama Puskesmas
+                                    </label>
+                                    <input type="text" x-model="settingsForm.namaPuskesmas"
+                                        class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-semibold"
+                                        placeholder="Contoh: PUSKESMAS SEKAR">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                        Alamat Lengkap Puskesmas
+                                    </label>
+                                    <input type="text" x-model="settingsForm.alamatPuskesmas"
+                                        class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                        placeholder="Contoh: Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Kepala Puskesmas -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100/80 dark:border-slate-700/80 p-6">
+                            <div class="flex items-center gap-3 mb-5 border-b border-gray-100 dark:border-slate-700/70 pb-3">
+                                <div class="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-base">
+                                    <i class="fas fa-user-tie"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-extrabold text-gray-800 dark:text-slate-100">Kepala Puskesmas (Mengetahui)</h3>
+                                    <p class="text-xs text-gray-400 dark:text-slate-400">Identitas pejabat yang mengetahui / menandatangani laporan</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                        Nama Lengkap & Gelar Kepala Puskesmas <span class="text-red-500">*</span>
+                                    </label>
+                                    <input type="text" x-model="settingsForm.namaKepalaPuskesmas"
+                                        class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm font-bold focus:bg-white dark:focus:bg-slate-700 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                                        placeholder="Contoh: SUKIR, S.Kep, Ns,. M.M">
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                            NIP Kepala Puskesmas
+                                        </label>
+                                        <input type="text" x-model="settingsForm.nipKepalaPuskesmas"
+                                            class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all font-mono"
+                                            placeholder="Contoh: 19730601 199503 1 004">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                            Jabatan / Titel Tanda Tangan
+                                        </label>
+                                        <input type="text" x-model="settingsForm.jabatanKepalaPuskesmas"
+                                            class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                                            placeholder="Contoh: Kepala Puskesmas">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Petugas Gudang Farmasi -->
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100/80 dark:border-slate-700/80 p-6">
+                            <div class="flex items-center gap-3 mb-5 border-b border-gray-100 dark:border-slate-700/70 pb-3">
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base">
+                                    <i class="fas fa-user-shield"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-extrabold text-gray-800 dark:text-slate-100">Petugas Gudang Farmasi (Yang Menyerahkan)</h3>
+                                    <p class="text-xs text-gray-400 dark:text-slate-400">Identitas pengelola obat yang mengeluarkan barang / membuat laporan</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                        Nama Lengkap Petugas Farmasi <span class="text-red-500">*</span>
+                                    </label>
+                                    <input type="text" x-model="settingsForm.namaPetugas"
+                                        class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm font-bold focus:bg-white dark:focus:bg-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                                        placeholder="Contoh: TEGUH BUDIONO">
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                            NIP Petugas (Opsional)
+                                        </label>
+                                        <input type="text" x-model="settingsForm.nipPetugas"
+                                            class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-mono"
+                                            placeholder="Kosongkan jika bukan PNS / PPPK">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                            Jabatan Petugas
+                                        </label>
+                                        <input type="text" x-model="settingsForm.jabatanPetugas"
+                                            class="w-full border border-gray-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-slate-700/50 text-gray-800 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                                            placeholder="Contoh: Petugas Gudang Farmasi">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Submit Button -->
+                        <div class="flex items-center justify-end gap-3 pt-2">
+                            <button @click="saveSettingsAction()" :disabled="isSavingSettings"
+                                type="button"
+                                class="btn-ripple bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-7 py-3 rounded-2xl text-sm font-bold hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-500/25 transition active:scale-95 transform-gpu flex items-center gap-2">
+                                <i x-show="!isSavingSettings" class="fas fa-save"></i>
+                                <i x-show="isSavingSettings" class="fas fa-circle-notch fa-spin"></i>
+                                <span x-text="isSavingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Cetak'"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Preview Card (Col 5) -->
+                    <div class="lg:col-span-5">
+                        <div class="sticky top-6 space-y-4">
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100/80 dark:border-slate-700/80 p-5">
+                                <div class="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-slate-700/70 pb-3">
+                                    <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
+                                        <i class="fas fa-eye text-blue-500"></i>
+                                        <span>Live Preview Cetak</span>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 text-[10px] font-bold">
+                                        Real-time
+                                    </span>
+                                </div>
+
+                                <!-- Paper Simulator -->
+                                <div class="bg-white text-black p-5 rounded-xl border border-gray-200 shadow-inner text-[11px] font-serif leading-tight">
+                                    <!-- Kop Preview -->
+                                    <div class="flex items-center justify-between border-b-2 border-black pb-2 mb-3">
+                                        <div class="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-[10px] font-sans font-bold text-gray-400 border border-gray-200 flex-shrink-0">
+                                            LOGO
+                                        </div>
+                                        <div class="flex-grow text-center px-2">
+                                            <h4 class="font-bold text-[11px] uppercase tracking-tight" x-text="settingsForm.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'"></h4>
+                                            <h5 class="font-bold text-[10px] uppercase" x-text="settingsForm.dinasKesehatan || 'DINAS KESEHATAN'"></h5>
+                                            <h5 class="font-bold text-[10px] uppercase text-emerald-800" x-text="settingsForm.namaPuskesmas || 'PUSKESMAS SEKAR'"></h5>
+                                            <p class="text-[8px] text-gray-600 font-sans" x-text="settingsForm.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'"></p>
+                                        </div>
+                                        <div class="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-[10px] font-sans font-bold text-gray-400 border border-gray-200 flex-shrink-0">
+                                            LOGO
+                                        </div>
+                                    </div>
+
+                                    <!-- Mock Title & Body -->
+                                    <div class="text-center my-3">
+                                        <div class="font-bold underline text-[11px] uppercase">SURAT BUKTI BARANG KELUAR (SBBK)</div>
+                                        <div class="text-[9px] text-gray-500 font-sans">No. SBBK/202609/001 • Tanggal: 08/09/2026</div>
+                                    </div>
+
+                                    <div class="my-3 border border-gray-300 rounded p-1.5 bg-gray-50/50 text-[9px] font-sans text-gray-500 text-center">
+                                        [ ... Area Tabel Daftar Obat & Rincian Stok Keluar ... ]
+                                    </div>
+
+                                    <!-- Signature Preview -->
+                                    <div class="mt-4 pt-2 border-t border-dashed border-gray-300">
+                                        <div class="grid grid-cols-2 gap-2 text-center text-[10px]">
+                                            <div>
+                                                <div>Mengetahui,</div>
+                                                <div class="font-semibold" x-text="settingsForm.jabatanKepalaPuskesmas || 'Kepala Puskesmas'"></div>
+                                                <div class="h-10"></div>
+                                                <div class="font-bold underline" x-text="settingsForm.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'"></div>
+                                                <div class="text-[9px]" x-text="settingsForm.nipKepalaPuskesmas ? ('NIP. ' + settingsForm.nipKepalaPuskesmas) : ''"></div>
+                                            </div>
+                                            <div>
+                                                <div class="font-semibold" x-text="settingsForm.jabatanPetugas || 'Petugas Gudang Farmasi'"></div>
+                                                <div class="h-12"></div>
+                                                <div class="font-bold underline" x-text="settingsForm.namaPetugas || 'TEGUH BUDIONO'"></div>
+                                                <div class="text-[9px]" x-show="settingsForm.nipPetugas" x-text="'NIP. ' + settingsForm.nipPetugas"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 p-3 rounded-xl bg-blue-50/60 dark:bg-slate-700/40 border border-blue-100 dark:border-slate-600/50 text-xs text-gray-600 dark:text-slate-300 space-y-1.5">
+                                    <p class="font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                                        <i class="fas fa-info-circle"></i>
+                                        <span>Informasi Penggunaan:</span>
+                                    </p>
+                                    <ul class="list-disc list-inside space-y-1 text-[11px] text-gray-500 dark:text-slate-400 pl-1">
+                                        <li>Perubahan akan langsung berlaku saat mencetak SBBK, Rekapitulasi SBBK, Laporan Penerimaan, dan Laporan Stok.</li>
+                                        <li>Tersimpan aman di database spreadsheet sistem (Sheet <code class="font-mono bg-white dark:bg-slate-800 px-1 py-0.5 rounded border border-gray-200 dark:border-slate-600 text-[10px]">Settings</code>).</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>

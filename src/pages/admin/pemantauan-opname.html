@@ -1,0 +1,263 @@
+        <!-- Admin Pemantauan Stok Opname Jejaring -->
+        <div x-show="currentPage === 'admin-pemantauan-opname'" x-cloak
+            class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
+            <template x-if="currentPage === 'admin-pemantauan-opname'">
+                <div class="max-w-7xl mx-auto space-y-4">
+
+                    <!-- PEMANTAUAN STOK OPNAME JEJARING -->
+                    <div class="space-y-4">
+                        <!-- Monitoring Header Card -->
+                        <div
+                            class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                            <div>
+                                <h3
+                                    class="font-extrabold text-gray-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
+                                    <i class="fas fa-clipboard-check text-emerald-500"></i> Pemantauan Status Stok
+                                    Opname Jejaring
+                                </h3>
+                                <p class="text-xs text-gray-400 dark:text-slate-400 mt-0.5">Monitoring kelengkapan
+                                    pelaksanaan opname obat per unit jejaring desa dalam 1 bulan</p>
+                            </div>
+                            <div class="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
+                                <!-- Search Desa -->
+                                <div class="relative flex-1 md:w-48">
+                                    <input type="text" x-model.debounce.300ms="searchMonitoringJejaring"
+                                        placeholder="Cari desa..."
+                                        class="w-full border-gray-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm border focus:ring-emerald-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 outline-none shadow-sm">
+                                    <button x-show="searchMonitoringJejaring" @click="searchMonitoringJejaring = ''"
+                                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
+                                </div>
+                                <!-- Month Picker -->
+                                <div
+                                    class="flex items-center bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 shadow-sm">
+                                    <i class="fas fa-calendar-alt text-gray-400 text-xs mr-2"></i>
+                                    <input type="month" x-model="filterBulanMonitoringOpname"
+                                        @change="fetchAdminOpnameStatus(filterBulanMonitoringOpname)"
+                                        class="text-xs font-bold text-gray-700 dark:text-slate-200 outline-none bg-transparent cursor-pointer">
+                                </div>
+                                <!-- Refresh Button -->
+                                <button @click="fetchAdminOpnameStatus()" :disabled="isLoadingOpnameStatus"
+                                    class="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-emerald-200/60 dark:border-emerald-800/40 disabled:opacity-50">
+                                    <i class="fas fa-sync-alt" :class="isLoadingOpnameStatus ? 'fa-spin' : ''"></i>
+                                    Refresh
+                                </button>
+                                <!-- Cetak Button -->
+                                <button @click="printStatusOpnameJejaring()"
+                                    class="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-blue-500/20 active:scale-95 transform-gpu cursor-pointer">
+                                    <i class="fas fa-print text-sm"></i>
+                                    <span>Cetak</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Stat Cards for Opname Monitoring -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span
+                                        class="text-[10px] font-extrabold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Total
+                                        Jejaring</span>
+                                    <div class="text-2xl font-black text-gray-800 dark:text-slate-100 mt-1"
+                                        x-text="statsMonitoringOpname.total"></div>
+                                </div>
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span
+                                        class="text-[10px] font-extrabold text-green-600 dark:text-green-400 uppercase tracking-wider block">Sudah
+                                        Opname</span>
+                                    <div class="text-2xl font-black text-green-700 dark:text-green-300 mt-1"
+                                        x-text="statsMonitoringOpname.sudah"></div>
+                                </div>
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-green-50 dark:bg-green-950/50 text-green-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-check-circle"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span
+                                        class="text-[10px] font-extrabold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Belum
+                                        Opname</span>
+                                    <div class="text-2xl font-black text-rose-700 dark:text-rose-300 mt-1"
+                                        x-text="statsMonitoringOpname.belum"></div>
+                                </div>
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-exclamation-circle"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <span
+                                        class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Kelengkapan</span>
+                                    <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1"
+                                        x-text="statsMonitoringOpname.persen + '%'"></div>
+                                </div>
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-500 flex items-center justify-center text-lg">
+                                    <i class="fas fa-chart-pie"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Monitoring Status Table -->
+                        <div
+                            class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs text-gray-600 dark:text-slate-300">
+                                    <thead
+                                        class="bg-slate-100 dark:bg-slate-900/80 text-gray-700 dark:text-slate-200 uppercase font-extrabold border-b border-gray-200 dark:border-slate-700">
+                                        <tr>
+                                            <th class="px-4 py-3.5 text-center w-12">No</th>
+                                            <th class="px-4 py-3.5">Nama Jejaring / Desa</th>
+                                            <th class="px-4 py-3.5 text-center">Tanggal Opname</th>
+                                            <th class="px-4 py-3.5 text-center">Status Bulan Ini</th>
+                                            <th class="px-4 py-3.5 text-center">Item Obat</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100 dark:divide-slate-700/60">
+                                        <template x-for="(item, idx) in filteredOpnameStatusList" :key="'ops_' + idx">
+                                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                                                <td class="px-4 py-3.5 text-center font-bold text-gray-400"
+                                                    x-text="idx + 1"></td>
+                                                <td class="px-4 py-3.5">
+                                                    <div class="font-extrabold text-gray-800 dark:text-slate-100 text-sm uppercase"
+                                                        x-text="item.namaDesa"></div>
+                                                    <div class="text-[10px] text-gray-400"
+                                                        x-text="'Kode: ' + (item.kodeDesa || '—') + ' | User: ' + (item.username || '—')">
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-3.5 text-center font-semibold text-gray-600 dark:text-slate-300"
+                                                    x-text="item.terakhirOpname"></td>
+                                                <td class="px-4 py-3.5 text-center">
+                                                    <template x-if="item.sudahOpnameBulanIni">
+                                                        <span
+                                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300 border border-green-200/60">
+                                                            <i class="fas fa-check-circle"></i> Sudah Opname
+                                                        </span>
+                                                    </template>
+                                                    <template x-if="!item.sudahOpnameBulanIni">
+                                                        <span
+                                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/60">
+                                                            <i class="fas fa-exclamation-circle"></i> Belum Opname
+                                                        </span>
+                                                    </template>
+                                                </td>
+                                                <td
+                                                    class="px-4 py-3.5 text-center font-bold text-gray-700 dark:text-slate-200">
+                                                    <span x-text="item.opnameItemCount || 0"></span> Obat
+                                                </td>
+                                            </tr>
+                                        </template>
+
+                                        <tr x-show="isLoadingOpnameStatus">
+                                            <td colspan="5"
+                                                class="p-10 text-center text-emerald-600 dark:text-emerald-400 font-bold">
+                                                <i
+                                                    class="fas fa-spinner fa-spin text-3xl mb-3 block text-emerald-500"></i>
+                                                Memuat status opname seluruh jejaring...
+                                            </td>
+                                        </tr>
+
+                                        <tr x-show="!isLoadingOpnameStatus && filteredOpnameStatusList.length === 0">
+                                            <td colspan="5" class="p-12 text-center text-gray-400 dark:text-slate-500">
+                                                <i
+                                                    class="fas fa-search text-3xl mb-3 block text-gray-300 dark:text-slate-600"></i>
+                                                Tidak ada jejaring yang sesuai.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Modal Detail Riwayat Opname Jejaring -->
+        <div x-show="modalDetailOpnameJejaring.show" x-cloak
+            class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <div @click.away="modalDetailOpnameJejaring.show = false"
+                class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700 max-w-3xl w-full overflow-hidden space-y-0">
+                <!-- Modal Header -->
+                <div
+                    class="p-5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center justify-between">
+                    <div>
+                        <h3 class="font-extrabold text-base sm:text-lg flex items-center gap-2">
+                            <i class="fas fa-history"></i> Riwayat Stok Opname - <span
+                                x-text="modalDetailOpnameJejaring.namaDesa"></span>
+                        </h3>
+                        <p class="text-xs text-emerald-100 mt-0.5"
+                            x-text="'Terakhir Opname: ' + (modalDetailOpnameJejaring.date || '—')"></p>
+                    </div>
+                    <button @click="modalDetailOpnameJejaring.show = false"
+                        class="text-emerald-100 hover:text-white transition text-lg leading-none">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <!-- Modal Body -->
+                <div class="p-5 max-h-[60vh] overflow-y-auto space-y-3">
+                    <div x-show="modalDetailOpnameJejaring.isLoading"
+                        class="p-10 text-center text-emerald-600 dark:text-emerald-400 font-bold">
+                        <i class="fas fa-spinner fa-spin text-3xl mb-2 block"></i>
+                        Memuat riwayat opname...
+                    </div>
+
+                    <div x-show="!modalDetailOpnameJejaring.isLoading && modalDetailOpnameJejaring.items.length === 0"
+                        class="p-8 text-center text-gray-400">
+                        Belum ada riwayat stok opname tercatat untuk desa ini.
+                    </div>
+
+                    <div x-show="!modalDetailOpnameJejaring.isLoading && modalDetailOpnameJejaring.items.length > 0"
+                        class="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700">
+                        <table class="w-full text-left text-xs text-gray-600 dark:text-slate-300 whitespace-nowrap">
+                            <thead class="bg-slate-100 dark:bg-slate-900 font-bold uppercase text-[10px]">
+                                <tr>
+                                    <th class="px-3 py-2">Tanggal</th>
+                                    <th class="px-3 py-2">Nama Obat</th>
+                                    <th class="px-3 py-2 text-center">Fisik APBD</th>
+                                    <th class="px-3 py-2 text-center">Fisik JKN</th>
+                                    <th class="px-3 py-2">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-slate-700">
+                                <template x-for="(r, idx) in modalDetailOpnameJejaring.items" :key="idx">
+                                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+                                        <td class="px-3 py-2 font-medium" x-text="r['Tanggal'] || '—'"></td>
+                                        <td class="px-3 py-2 font-extrabold uppercase text-gray-800 dark:text-slate-200"
+                                            x-text="r['Nama Obat'] || '—'"></td>
+                                        <td class="px-3 py-2 text-center font-bold text-green-700 dark:text-green-400"
+                                            x-text="r['Stok Nyata APBD'] || 0"></td>
+                                        <td class="px-3 py-2 text-center font-bold text-purple-700 dark:text-purple-400"
+                                            x-text="r['Stok Nyata JKN'] || 0"></td>
+                                        <td class="px-3 py-2 text-gray-500" x-text="r['Keterangan'] || '—'"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div
+                    class="p-4 bg-gray-50 dark:bg-slate-900 border-t border-gray-100 dark:border-slate-700 flex justify-end">
+                    <button @click="modalDetailOpnameJejaring.show = false"
+                        class="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-xl text-xs font-bold hover:bg-gray-300 transition">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>

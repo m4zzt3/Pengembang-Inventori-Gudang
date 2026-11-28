@@ -931,11 +931,17 @@ function clearDataCache(specificSheet) {
         allKeys.forEach(function (k) { cache.remove(k); });
     }
 
-    // Clear current month opname status cache
+    // Clear current & previous month opname status cache (V5 + legacy keys)
     const now = new Date();
     const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    cache.remove("GF_JEJ_OPNAME_STATUS_CURRENT");
-    cache.remove("GF_JEJ_OPNAME_STATUS_" + currentMonth);
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevMonth = prevDate.getFullYear() + '-' + String(prevDate.getMonth() + 1).padStart(2, '0');
+    cache.removeAll([
+        "GF_JEJ_OPNAME_STATUS_CURRENT",
+        "GF_JEJ_OPNAME_STATUS_" + currentMonth,
+        "GF_JEJ_OPNAME_STATUS_V5_" + currentMonth,
+        "GF_JEJ_OPNAME_STATUS_V5_" + prevMonth
+    ]);
 }
 
 // Fungsi helper: Kurangi stok dari Rincian Batch di Inventori Obat

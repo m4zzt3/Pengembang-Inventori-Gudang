@@ -1,0 +1,409 @@
+    <!-- Modal Login -->
+    <div x-show="showLogin" class="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center modal-backdrop"
+        x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" style="display: none;">
+        <div class="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl transform transition animate-fade-in-scale"
+            @click.away="showLogin = false">
+            <div class="text-center mb-8">
+                <div
+                    class="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-inner">
+                    <i class="fas fa-shield-alt text-3xl text-blue-600"></i>
+                </div>
+                <h3 class="text-2xl font-extrabold text-gray-800 tracking-tight">Login</h3>
+                <p class="text-gray-400 text-sm mt-2">Silakan masuk untuk menggunakan sistem</p>
+            </div>
+
+            <form @submit.prevent="loginAction" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">Username</label>
+                    <div class="relative">
+                        <i class="fas fa-user absolute left-4 top-3.5 text-gray-400"></i>
+                        <input type="text" x-model="loginData.username" required
+                            class="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 bg-gray-50/50 text-gray-800 transition outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-4 top-3.5 text-gray-400"></i>
+                        <input type="password" x-model="loginData.password" required
+                            class="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 bg-gray-50/50 text-gray-800 transition outline-none">
+                    </div>
+                </div>
+                <div class="pt-2">
+                    <button type="submit" :disabled="isLoading"
+                        class="btn-ripple w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold py-3 px-4 rounded-xl hover:from-blue-700 hover:to-indigo-700 transition duration-200 shadow-lg shadow-blue-500/25 active:scale-[0.98] disabled:opacity-75 disabled:cursor-not-allowed">
+                        <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-sign-in-alt'"></i>
+                        <span x-text="isLoading ? 'Memproses...' : 'Masuk'"></span>
+                    </button>
+                </div>
+            </form>
+            <button @click="showLogin = false"
+                class="absolute top-5 right-5 text-gray-300 hover:text-gray-500 transition-colors w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Form Obat -->
+    <div x-show="modalObat.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-start justify-center backdrop-blur-sm overflow-y-auto py-10"
+        style="display: none;">
+        <div class="bg-white rounded-xl w-full max-w-4xl shadow-2xl relative">
+            <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-800"
+                    x-text="modalObat.data.id ? 'Edit Obat' : 'Tambah Obat Baru'"></h3>
+                <button @click="modalObat.show = false" class="text-gray-400 hover:text-gray-600"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div x-show="modalObat.data.id && modalObat.data.sisaStok !== undefined"
+                    class="grid grid-cols-3 gap-3 bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-2">
+                    <div>
+                        <p class="text-[10px] text-blue-600 font-bold uppercase tracking-wider mb-1">Total Sisa Stok</p>
+                        <p class="text-base font-bold text-gray-800" x-text="modalObat.data.sisaStok"></p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-blue-600 font-bold uppercase tracking-wider mb-1">Batch Terdekat</p>
+                        <p class="text-sm font-bold text-gray-800 line-clamp-1"
+                            x-text="modalObat.data.nearestBatch || '-'"></p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-blue-600 font-bold uppercase tracking-wider mb-1">ED Terdekat</p>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="text-sm font-bold"
+                                :class="isExpired(modalObat.data.nearestED) ? 'text-red-600' : 'text-blue-600'"
+                                x-text="modalObat.data.nearestED && modalObat.data.nearestED !== '-' ? formatDisplayED(modalObat.data.nearestED) : '-'"></span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                x-show="modalObat.data.nearestSumber && modalObat.data.nearestSumber !== '-'"
+                                :class="modalObat.data.nearestSumber === 'APBD' ? 'bg-green-50 text-green-600 border border-green-100 dark:bg-green-950/30 dark:text-green-400' : 'bg-purple-50 text-purple-600 border border-purple-100 dark:bg-purple-950/30 dark:text-purple-400'"
+                                x-text="modalObat.data.nearestSumber"></span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Obat</label>
+                    <input type="text" x-model="modalObat.data.nama"
+                        class="w-full border px-3 py-2 rounded focus:ring-blue-500 focus:border-blue-500 uppercase"
+                        placeholder="Ketik Nama Obat">
+                </div>
+                <div class="flex space-x-4">
+                    <div class="w-1/2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Satuan</label>
+                        <input type="text" list="satuanList" x-model="modalObat.data.satuan"
+                            class="w-full border px-3 py-2 rounded bg-white focus:ring-blue-500 focus:border-blue-500 uppercase"
+                            placeholder="Ketik Satuan">
+                        <datalist id="satuanList">
+                            <option value="TABLET"></option>
+                            <option value="KAPSUL"></option>
+                            <option value="KAPLET"></option>
+                            <option value="BOTOL"></option>
+                            <option value="AMPUL"></option>
+                            <option value="VIAL"></option>
+                            <option value="TUBE"></option>
+                            <option value="BOX"></option>
+                            <option value="STRIP"></option>
+                        </datalist>
+                    </div>
+                    <div class="w-1/2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Kategori Obat</label>
+                        <input type="text" list="kategoriListDatalist" x-model="modalObat.data.kategori"
+                            class="w-full border px-3 py-2 rounded bg-white focus:ring-blue-500 focus:border-blue-500 uppercase"
+                            placeholder="Contoh: OBAT BEBAS, ALKES">
+                        <datalist id="kategoriListDatalist">
+                            <template x-for="kat in kategoriList" :key="kat">
+                                <option :value="kat"></option>
+                            </template>
+                        </datalist>
+                    </div>
+                </div>
+                <div class="flex space-x-4">
+                    <div class="w-1/2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Stok Awal APBD</label>
+                        <input type="number" x-model="modalObat.data.stokAPBD" min="0"
+                            :readonly="modalObat.data.rincianStok && modalObat.data.rincianStok.length > 0"
+                            class="w-full border px-3 py-2 rounded focus:ring-blue-500 focus:border-blue-500"
+                            :class="(modalObat.data.rincianStok && modalObat.data.rincianStok.length > 0) ? 'bg-gray-100' : ''">
+                    </div>
+                    <div class="w-1/3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Stok Awal JKN</label>
+                        <input type="number" x-model="modalObat.data.stokJKN" min="0"
+                            :readonly="modalObat.data.rincianStok && modalObat.data.rincianStok.length > 0"
+                            class="w-full border px-3 py-2 rounded focus:ring-blue-500 focus:border-blue-500"
+                            :class="(modalObat.data.rincianStok && modalObat.data.rincianStok.length > 0) ? 'bg-gray-100' : ''">
+                    </div>
+                </div>
+
+                <!-- Rincian Detail Stok (Batch & ED) -->
+                <div class="mt-4 border rounded-xl p-4 bg-gray-50 border-gray-200">
+                    <div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-200">
+                        <label class="block text-sm font-bold text-gray-700">Rincian Detail Stok (Batch & ED)</label>
+                        <button type="button" @click="tambahRincianStok()"
+                            class="bg-blue-100 text-blue-700 hover:bg-blue-200 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors">
+                            <i class="fas fa-plus mr-1"></i> Tambah Batch/ED
+                        </button>
+                    </div>
+                    <div class="flex gap-2 mb-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                        <div class="w-full md:w-20">Stok</div>
+                        <div class="w-full md:w-24">Sumber</div>
+                        <div class="w-full md:w-auto flex-1">No. Batch</div>
+                        <div class="w-full md:w-auto flex-1">Tgl Kadaluarsa (ED)</div>
+                        <div class="w-8"></div>
+                    </div>
+                    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        <template x-for="(detail, index) in modalObat.data.rincianStok" :key="index">
+                            <div
+                                class="flex flex-wrap md:flex-nowrap gap-2 items-center bg-white p-2 rounded-lg border shadow-sm">
+                                <input type="number" x-model="detail.jumlah" @input="hitungTotalStokDariRincian()"
+                                    placeholder="Jumlah"
+                                    class="w-full md:w-20 border px-2 py-1.5 rounded text-sm focus:ring-blue-500 focus:border-blue-500"
+                                    min="0">
+                                <select x-model="detail.sumber" @change="hitungTotalStokDariRincian()"
+                                    class="w-full md:w-24 border px-2 py-1.5 rounded text-sm focus:ring-blue-500 focus:border-blue-500 font-medium"
+                                    :class="detail.sumber === 'APBD' ? 'text-green-700' : 'text-purple-700'">
+                                    <option value="APBD">APBD</option>
+                                    <option value="JKN">JKN</option>
+                                </select>
+                                <input type="text" x-model="detail.batch" placeholder="No. Batch"
+                                    class="w-full md:flex-1 border px-2 py-1.5 rounded text-sm focus:ring-blue-500 focus:border-blue-500">
+                                <input type="date" x-model="detail.ed"
+                                    class="w-full md:flex-1 border px-2 py-1.5 rounded text-sm focus:ring-blue-500 focus:border-blue-500">
+                                <button type="button" @click="hapusRincianStok(index); hitungTotalStokDariRincian()"
+                                    class="text-red-500 hover:bg-red-50 p-2 rounded shrink-0 transition-colors"
+                                    title="Hapus Rincian">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <div x-show="!modalObat.data.rincianStok || modalObat.data.rincianStok.length === 0"
+                            class="text-sm text-gray-500 text-center py-4 bg-white rounded-lg border border-dashed">
+                            Belum ada rincian Batch & ED.<br><span class="text-xs text-gray-400">Gunakan fitur ini jika
+                                ingin mendata sisa stok dengan Batch/ED berbeda.</span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan Tambahan</label>
+                    <textarea x-model="modalObat.data.keterangan" rows="2"
+                        class="w-full border px-3 py-2 rounded focus:ring-blue-500 focus:border-blue-500"></textarea>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
+                <button @click="modalObat.show = false"
+                    class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
+                <button @click="simpanObatAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center transition">
+                    <i class="fas mr-1.5" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Validasi Permintaan -->
+    <div x-show="modalValidasi.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-2.5 sm:p-4"
+        style="display: none;">
+        <div class="bg-white rounded-2xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[92vh]">
+            <div class="px-4 py-3.5 sm:px-6 sm:py-4 border-b bg-gray-50 rounded-t-2xl flex justify-between items-center gap-3 shrink-0">
+                <h3 class="text-base sm:text-lg font-bold text-gray-800 leading-snug min-w-0 truncate">Validasi Permintaan: <span
+                        x-text="modalValidasi.reqData['Unit/Jejaring']" class="text-blue-600"></span></h3>
+                <button @click="modalValidasi.show = false"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 shrink-0"><i
+                        class="fas fa-times"></i></button>
+            </div>
+
+            <div class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden w-full flex-1 bg-white">
+                <div class="bg-blue-50 border border-blue-100 p-3 sm:p-4 rounded-xl mb-4 sm:mb-6 flex items-start space-x-2.5 sm:space-x-3">
+                    <i class="fas fa-info-circle text-blue-500 mt-0.5 shrink-0"></i>
+                    <p class="text-xs sm:text-sm text-blue-800 leading-relaxed">Tentukan jumlah obat yang akan <b>diberikan</b> berdasarkan sisa
+                        stok. Stok Inventori akan terpotong secara otomatis sebesar jumlah 'Diberikan' setelah Anda
+                        menyimpan validasi ini.</p>
+                </div>
+
+                <!-- Desktop Table View -->
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600 border-collapse">
+                        <thead class="bg-gray-100 text-gray-700">
+                            <tr>
+                                <th class="p-3 border-b">Nama Obat (Satuan)</th>
+                                <th class="p-3 border-b text-center w-32">Stok (A/J)</th>
+                                <th class="p-3 border-b text-center w-28">Diminta</th>
+                                <th class="p-3 border-b text-center w-28">Diberikan</th>
+                                <th class="p-3 border-b text-center">Batch & ED</th>
+                                <th class="p-3 border-b text-center w-32">Sumber</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(item, index) in modalValidasi.items" :key="index">
+                                <tr class="border-b hover:bg-gray-50">
+                                    <td class="p-3">
+                                        <div class="font-medium text-gray-800" x-text="item.namaObat"></div>
+                                        <div class="text-xs text-gray-500" x-text="'Satuan: ' + item.satuan"></div>
+                                    </td>
+                                    <td class="p-3 text-center text-xs">
+                                        <div class="flex flex-col items-center space-y-1">
+                                            <span class="bg-green-50 text-green-700 px-2 py-0.5 rounded border"
+                                                title="Stok APBD"
+                                                x-text="'A: ' + getStokSaatIni(item.idObat, 'APBD')"></span>
+                                            <span class="bg-purple-50 text-purple-700 px-2 py-0.5 rounded border"
+                                                title="Stok JKN" x-text="'J: ' + getStokSaatIni(item.idObat, 'JKN')"></span>
+                                        </div>
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <span class="font-bold text-red-600" x-text="item.jumlah"></span>
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <input type="number" x-model="item.pemberian" min="0"
+                                            :max="getStokSaatIni(item.idObat, item.sumberDana)"
+                                            class="w-full text-center border-gray-300 rounded shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-2 py-1.5 border"
+                                            placeholder="0">
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <div class="relative w-full">
+                                            <select x-model="item.noBatch" @change="onBatchChange(item)"
+                                                x-init="$watch('item.noBatch', val => $nextTick(() => { $el.value = val }))"
+                                                class="w-full text-xs border-gray-300 rounded shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-2 py-2 border">
+                                                <option value="">-- Pilih Batch & ED --</option>
+                                                <template x-for="b in (item._batches || [])"
+                                                    :key="b.batch + b.ed + b.sumber">
+                                                    <option :value="b.batch"
+                                                        x-text="b.batch + ' (Exp: ' + formatDisplayED(b.ed) + ') [' + b.sumber + '] — Stok: ' + (b.jumlah ?? 0) + (b.batch === item.noBatch && b.sumber === (item.sumberDana || 'APBD') ? ' ★' : '')">
+                                                    </option>
+                                                </template>
+                                                <template
+                                                    x-if="(item._batches || []).length === 0 && (!item.noBatch || item.noBatch === '-')">
+                                                    <option value="-">Tanpa Batch / ED (-)</option>
+                                                </template>
+                                            </select>
+                                            <template x-if="item.noBatch && item.noBatch !== '-'">
+                                                <div class="text-[10px] mt-1 text-gray-500 flex justify-between px-1">
+                                                    <span>Stok Batch: <strong class="text-blue-600"
+                                                            x-text="getBatchStock(item.namaObat, item.noBatch, item.sumberDana) ?? 0"></strong></span>
+                                                    <span x-show="isExpired(item.ed)"
+                                                        class="text-red-500 font-bold">EXPIRED!</span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <div
+                                            class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-1 w-full min-w-[100px] shrink-0">
+                                            <button type="button"
+                                                @click="selectNearestBatch(item, 'APBD'); item.pemberian = item.jumlah > getStokSaatIni(item.idObat, item.sumberDana) ? getStokSaatIni(item.idObat, item.sumberDana) : item.jumlah"
+                                                :class="item.sumberDana === 'APBD' ? 'bg-green-500 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+                                                class="flex-1 rounded-md px-1.5 py-1 text-xs font-bold transition outline-none">APBD</button>
+                                            <button type="button"
+                                                @click="selectNearestBatch(item, 'JKN'); item.pemberian = item.jumlah > getStokSaatIni(item.idObat, item.sumberDana) ? getStokSaatIni(item.idObat, item.sumberDana) : item.jumlah"
+                                                :class="item.sumberDana === 'JKN' ? 'bg-purple-500 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+                                                class="flex-1 rounded-md px-1.5 py-1 text-xs font-bold transition outline-none">JKN</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobile Card List View -->
+                <div class="md:hidden space-y-3">
+                    <template x-for="(item, index) in modalValidasi.items" :key="'mv_' + index">
+                        <div class="rounded-2xl border border-gray-200 bg-gray-50/70 p-3.5 space-y-3">
+                            <!-- Header Obat + Stok A/J -->
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-bold text-sm text-gray-800 break-words leading-snug" x-text="item.namaObat"></div>
+                                    <div class="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                                        <span x-text="'Satuan: ' + (item.satuan || '-')"></span>
+                                        <span>•</span>
+                                        <span>Diminta: <strong class="text-red-600" x-text="item.jumlah"></strong></span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0 text-[11px] font-bold">
+                                    <span class="bg-green-50 text-green-700 px-2 py-0.5 rounded-md border border-green-200/70"
+                                        title="Stok APBD" x-text="'A: ' + getStokSaatIni(item.idObat, 'APBD')"></span>
+                                    <span class="bg-purple-50 text-purple-700 px-2 py-0.5 rounded-md border border-purple-200/70"
+                                        title="Stok JKN" x-text="'J: ' + getStokSaatIni(item.idObat, 'JKN')"></span>
+                                </div>
+                            </div>
+
+                            <!-- Input Diberikan + Pilihan Sumber Dana -->
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Diberikan</label>
+                                    <input type="number" x-model="item.pemberian" min="0"
+                                        :max="getStokSaatIni(item.idObat, item.sumberDana)"
+                                        class="w-full text-center font-bold text-sm border-gray-300 rounded-xl shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border outline-none"
+                                        placeholder="0">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Sumber Dana</label>
+                                    <div class="flex items-center rounded-xl border border-gray-200 bg-white p-1 h-[38px]">
+                                        <button type="button"
+                                            @click="selectNearestBatch(item, 'APBD'); item.pemberian = item.jumlah > getStokSaatIni(item.idObat, item.sumberDana) ? getStokSaatIni(item.idObat, item.sumberDana) : item.jumlah"
+                                            :class="item.sumberDana === 'APBD' ? 'bg-green-500 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+                                            class="flex-1 h-full rounded-lg text-xs font-bold transition outline-none">APBD</button>
+                                        <button type="button"
+                                            @click="selectNearestBatch(item, 'JKN'); item.pemberian = item.jumlah > getStokSaatIni(item.idObat, item.sumberDana) ? getStokSaatIni(item.idObat, item.sumberDana) : item.jumlah"
+                                            :class="item.sumberDana === 'JKN' ? 'bg-purple-500 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+                                            class="flex-1 h-full rounded-lg text-xs font-bold transition outline-none">JKN</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dropdown Batch & ED Full Width -->
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Batch &amp; ED</label>
+                                <select x-model="item.noBatch" @change="onBatchChange(item)"
+                                    x-init="$watch('item.noBatch', val => $nextTick(() => { $el.value = val }))"
+                                    class="w-full text-xs border-gray-300 rounded-xl shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2.5 border outline-none">
+                                    <option value="">-- Pilih Batch &amp; ED --</option>
+                                    <template x-for="b in (item._batches || [])"
+                                        :key="'m_' + b.batch + b.ed + b.sumber">
+                                        <option :value="b.batch"
+                                            x-text="b.batch + ' (Exp: ' + formatDisplayED(b.ed) + ') [' + b.sumber + '] — Stok: ' + (b.jumlah ?? 0) + (b.batch === item.noBatch && b.sumber === (item.sumberDana || 'APBD') ? ' ★' : '')">
+                                        </option>
+                                    </template>
+                                    <template
+                                        x-if="(item._batches || []).length === 0 && (!item.noBatch || item.noBatch === '-')">
+                                        <option value="-">Tanpa Batch / ED (-)</option>
+                                    </template>
+                                </select>
+                                <template x-if="item.noBatch && item.noBatch !== '-'">
+                                    <div class="text-[11px] mt-1.5 text-gray-500 flex justify-between px-1">
+                                        <span>Stok Batch: <strong class="text-blue-600"
+                                                x-text="getBatchStock(item.namaObat, item.noBatch, item.sumberDana) ?? 0"></strong></span>
+                                        <span x-show="isExpired(item.ed)"
+                                            class="text-red-500 font-bold">EXPIRED!</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Footer Aksi Responsif -->
+            <div class="px-4 py-3.5 sm:px-6 sm:py-4 border-t bg-gray-50 rounded-b-2xl flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 shrink-0">
+                <div class="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
+                    <button @click="modalValidasi.show = false"
+                        class="px-4 py-2.5 sm:py-2 border border-gray-200 rounded-xl sm:rounded-lg text-gray-600 bg-white hover:bg-gray-100 text-xs sm:text-sm font-semibold whitespace-nowrap transition">Batal</button>
+                    <button @click="tolakValidasiAction()" :disabled="isLoading"
+                        :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                        class="px-4 py-2.5 sm:py-2 bg-red-600 text-white rounded-xl sm:rounded-lg hover:bg-red-700 text-xs sm:text-sm font-semibold flex items-center justify-center whitespace-nowrap transition">
+                        <i class="fas fa-ban mr-1.5"></i>
+                        <span>Tolak</span>
+                        <span class="hidden sm:inline ml-1">Permintaan</span>
+                    </button>
+                </div>
+                <button @click="simpanValidasiAction()" :disabled="isLoading"
+                    :class="{'opacity-60 cursor-not-allowed': isLoading}"
+                    class="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-green-600 text-white rounded-xl sm:rounded-lg hover:bg-green-700 text-xs sm:text-sm font-bold flex items-center justify-center whitespace-nowrap shadow-sm transition">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-check-double'"></i>
+                    <span x-text="isLoading ? 'Memproses...' : 'Konfirmasi Validasi'"></span>
+                </button>
+            </div>
+        </div>
+    </div>

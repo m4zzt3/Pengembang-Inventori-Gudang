@@ -1,0 +1,100 @@
+    <!-- Hidden Print Area for Semua Rekap SBBK -->
+    <div id="print-rekap-sbbk"
+        style="display: none; padding: 40px; background: white !important; color: black !important; font-family: 'Times New Roman', serif;">
+        <style>
+            #print-rekap-sbbk,
+            #print-rekap-sbbk * {
+                background: white !important;
+                background-color: white !important;
+                color: black !important;
+            }
+
+            #print-rekap-sbbk table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+                margin-bottom: 30px;
+                font-size: 14px;
+            }
+
+            #print-rekap-sbbk th,
+            #print-rekap-sbbk td {
+                border: 1px solid black !important;
+                padding: 8px;
+            }
+
+            #print-rekap-sbbk thead th {
+                font-weight: bold !important;
+                text-align: center;
+            }
+        </style>
+
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab"
+                    style="width: 100%; height: auto;">
+            </div>
+            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;"
+                    x-text="appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'">PEMERINTAH KABUPATEN BOJONEGORO</h1>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;"
+                    x-text="appSettings.dinasKesehatan || 'DINAS KESEHATAN'">DINAS KESEHATAN</h2>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;"
+                    x-text="appSettings.namaPuscesmas || appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'">PUSKESMAS SEKAR</h2>
+                <p style="margin: 0; font-size: 12px;"
+                    x-text="appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+            </div>
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4"
+                    alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h3
+                style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0; text-transform: uppercase;">
+                LAPORAN DISTRIBUSI OBAT</h3>
+            <p id="print-judul-bulan" style="margin: 5px 0 0 0; font-size: 14px;"></p>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 50px;">No</th>
+                    <th>Tanggal</th>
+                    <th>Tujuan / Unit</th>
+                    <th>Jenis Obat</th>
+                    <th>Total Item Keluar</th>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="(group, gIndex) in filteredGroupedStokKeluar" :key="gIndex">
+                    <tr>
+                        <td style="text-align: center;" x-text="gIndex + 1"></td>
+                        <td style="text-align: center;" x-text="group.tanggal"></td>
+                        <td x-text="group.unitTujuan || '-'"></td>
+                        <td style="text-align: center;" x-text="group.obatList.length + ' Macam'"></td>
+                        <td style="text-align: center;" x-text="group.totalItems + ' Pcs'"></td>
+                    </tr>
+                </template>
+                <tr x-show="filteredGroupedStokKeluar.length === 0">
+                    <td colspan="5" style="text-align: center; padding: 20px;">Tidak ada data rekap SBBK</td>
+                </tr>
+            </tbody>
+        </table>
+        <table style="width: 100%; border: none !important; margin-top: 40px; font-size: 14px;">
+            <tr>
+                <td style="text-align: center; width: 50%; border: none !important;">
+                    Mengetahui,<br><span x-text="appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'"></span><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;" x-text="appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'"></span><br>
+                    <span x-text="appSettings.nipKepalaPuskesmas ? ('NIP. ' + appSettings.nipKepalaPuskesmas) : ''"></span>
+                </td>
+                <td style="text-align: center; width: 50%; border: none !important;">
+                    <span x-text="appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'"></span>,<br><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;" x-text="appSettings.namaPetugas || 'TEGUH BUDIONO'"></span>
+                    <template x-if="appSettings.nipPetugas">
+                        <div><span x-text="'NIP. ' + appSettings.nipPetugas"></span></div>
+                    </template>
+                </td>
+            </tr>
+        </table>
+    </div>

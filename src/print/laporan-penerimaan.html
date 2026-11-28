@@ -1,0 +1,124 @@
+    <!-- Hidden Print Area for Laporan Penerimaan Obat -->
+    <div id="print-laporan-penerimaan"
+        style="display: none; padding: 40px; background: white !important; color: black !important; font-family: 'Times New Roman', serif;">
+        <style>
+            #print-laporan-penerimaan,
+            #print-laporan-penerimaan * {
+                background: white !important;
+                background-color: white !important;
+                color: black !important;
+            }
+
+            #print-laporan-penerimaan table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+                margin-bottom: 30px;
+                font-size: 13px;
+            }
+
+            #print-laporan-penerimaan th,
+            #print-laporan-penerimaan td {
+                border: 1px solid black !important;
+                padding: 6px 8px;
+            }
+
+            #print-laporan-penerimaan thead th {
+                font-weight: bold !important;
+                text-align: center;
+                background-color: #f0f0f0 !important;
+            }
+        </style>
+
+        <!-- Kop Surat Resmi -->
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab"
+                    style="width: 100%; height: auto;">
+            </div>
+            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;"
+                    x-text="appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'">PEMERINTAH KABUPATEN BOJONEGORO</h1>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;"
+                    x-text="appSettings.dinasKesehatan || 'DINAS KESEHATAN'">DINAS KESEHATAN</h2>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;"
+                    x-text="appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'">PUSKESMAS SEKAR</h2>
+                <p style="margin: 0; font-size: 12px;"
+                    x-text="appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+            </div>
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4"
+                    alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+            </div>
+        </div>
+
+        <!-- Judul Laporan -->
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h3 style="font-size: 16px; font-weight: bold; text-transform: uppercase; margin: 0;">
+                LAPORAN PENERIMAAN / STOK MASUK OBAT (<span x-text="activeTabPenerimaan"></span>)
+            </h3>
+            <p style="font-size: 13px; margin-top: 5px; font-weight: bold;" x-text="getPeriodeLaporanPenerimaanText()">
+            </p>
+        </div>
+
+        <!-- Tabel Cetak -->
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 30px;">No</th>
+                    <th>Nama Obat</th>
+                    <th style="width: 70px;">Jumlah</th>
+                    <th style="width: 90px;">Harga (Rp)</th>
+                    <th style="width: 100px;">Total (Rp)</th>
+                    <th style="width: 90px;">No. Batch</th>
+                    <th style="width: 80px;">ED</th>
+                    <th style="width: 80px;">Tanggal</th>
+                    <th>Penyedia</th>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="item in filteredLaporanPenerimaan" :key="'print_' + item.id + '_' + item.no">
+                    <tr>
+                        <td style="text-align: center;" x-text="item.no"></td>
+                        <td x-text="item.namaObat"></td>
+                        <td style="text-align: center;" x-text="item.jumlah"></td>
+                        <td style="text-align: right;" x-text="item.harga.toLocaleString('id-ID')"></td>
+                        <td style="text-align: right;" x-text="item.total.toLocaleString('id-ID')"></td>
+                        <td style="text-align: center;" x-text="item.noBatch"></td>
+                        <td style="text-align: center;" x-text="item.ed"></td>
+                        <td style="text-align: center;" x-text="item.tanggal"></td>
+                        <td x-text="item.penyedia"></td>
+                    </tr>
+                </template>
+            </tbody>
+            <tfoot>
+                <tr style="font-weight: bold;">
+                    <td colspan="2" style="text-align: right;">TOTAL:</td>
+                    <td style="text-align: center;" x-text="statsLaporanPenerimaan.totalJumlah.toLocaleString('id-ID')">
+                    </td>
+                    <td></td>
+                    <td style="text-align: right;" x-text="statsLaporanPenerimaan.totalNominal.toLocaleString('id-ID')">
+                    </td>
+                    <td colspan="4"></td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <!-- Tanda Tangan Official -->
+        <table style="width: 100%; border: none !important; margin-top: 40px; font-size: 14px;">
+            <tr>
+                <td style="text-align: center; width: 50%; border: none !important;">
+                    Mengetahui,<br><span x-text="appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'"></span><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;" x-text="appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'"></span><br>
+                    <span x-text="appSettings.nipKepalaPuskesmas ? ('NIP. ' + appSettings.nipKepalaPuskesmas) : ''"></span>
+                </td>
+                <td style="text-align: center; width: 50%; border: none !important;">
+                    <span x-text="appSettings.jabatanPetugas || 'Petugas Gudang Farmasi'"></span>,<br><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;" x-text="appSettings.namaPetugas || 'TEGUH BUDIONO'"></span>
+                    <template x-if="appSettings.nipPetugas">
+                        <div><span x-text="'NIP. ' + appSettings.nipPetugas"></span></div>
+                    </template>
+                </td>
+            </tr>
+        </table>
+    </div>

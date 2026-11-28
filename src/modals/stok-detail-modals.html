@@ -1,0 +1,789 @@
+    <!-- Modal Kartu Stok -->
+    <div x-show="modalKartuStok.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-2.5 sm:p-4"
+        style="display: none;">
+        <div class="bg-white rounded-2xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[92vh]">
+            <div class="px-4 py-3.5 sm:px-6 sm:py-4 border-b bg-gray-50 flex justify-between items-center gap-3 rounded-t-2xl shrink-0">
+                <h3 class="font-bold text-sm sm:text-base text-gray-800 leading-snug min-w-0">Kartu Stok: <span
+                        x-text="modalKartuStok.obat ? modalKartuStok.obat['Nama Obat'] : ''" class="text-blue-600"></span></h3>
+                <button @click="modalKartuStok.show = false"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 shrink-0"><i
+                        class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden w-full flex-1 bg-white">
+                <div class="mb-3 sm:mb-4 flex items-center justify-between gap-2">
+                    <p class="text-xs sm:text-sm font-medium text-gray-700">Periode Kegiatan: <span class="font-bold text-blue-600"
+                            x-text="modalKartuStok.filterBulan"></span></p>
+                    <span class="text-[11px] font-semibold text-gray-400"
+                        x-text="modalKartuStok.riwayat.length + ' transaksi'"></span>
+                </div>
+
+                <!-- Desktop Table View -->
+                <div class="hidden md:block border rounded-xl overflow-hidden shadow-sm overflow-x-auto">
+                    <table class="w-full min-w-[800px] text-left text-sm text-gray-600 mb-0">
+                        <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                            <tr>
+                                <th class="px-4 py-3 border-b whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-3 border-b whitespace-nowrap">Jenis Transaksi</th>
+                                <th class="px-4 py-3 border-b whitespace-nowrap">Sumber / Tujuan</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">Masuk</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">Keluar</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">Sumber Dana</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(trx, idx) in modalKartuStok.riwayat" :key="idx">
+                                <tr class="border-b hover:bg-gray-50">
+                                    <td class="px-4 py-3 whitespace-nowrap" x-text="trx.tanggal"></td>
+                                    <td class="px-4 py-3 font-semibold text-gray-800">
+                                        <span
+                                            :class="(trx.jenis || '').includes('Masuk') ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'"
+                                            class="px-2 py-1 rounded text-xs font-bold" x-text="trx.jenis"></span>
+                                    </td>
+                                    <td class="px-4 py-3 text-gray-800" x-text="trx.sumberTujuan"></td>
+                                    <td class="px-4 py-3 text-center text-green-600 font-bold text-base"
+                                        x-text="(trx.jenis || '').includes('Masuk') ? trx.jumlah : '-'"></td>
+                                    <td class="px-4 py-3 text-center text-red-600 font-bold text-base"
+                                        x-text="(trx.jenis || '').includes('Keluar') ? trx.jumlah : '-'"></td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span
+                                            :class="trx.sumberDana === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                            class="px-2 py-1 rounded text-xs font-bold" x-text="trx.sumberDana"></span>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="modalKartuStok.riwayat.length === 0">
+                                <td colspan="6" class="px-6 py-8 text-center text-gray-500 bg-white">
+                                    <p>Tidak ada riwayat transaksi pada periode ini.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobile Card List View -->
+                <div class="md:hidden space-y-2.5">
+                    <template x-for="(trx, idx) in modalKartuStok.riwayat" :key="'mks_' + idx">
+                        <div class="rounded-xl border border-gray-200/80 bg-gray-50/70 p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center flex-wrap gap-1.5 min-w-0">
+                                    <span class="text-xs font-bold text-gray-700" x-text="trx.tanggal"></span>
+                                    <span
+                                        :class="(trx.jenis || '').includes('Masuk') ? 'text-green-700 bg-green-100' : 'text-red-700 bg-red-100'"
+                                        class="px-2 py-0.5 rounded-md text-[10px] font-bold" x-text="trx.jenis"></span>
+                                </div>
+                                <span
+                                    :class="trx.sumberDana === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                    class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0" x-text="trx.sumberDana"></span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <p class="text-xs font-semibold text-gray-800 break-words flex-1 leading-snug"
+                                    x-text="trx.sumberTujuan"></p>
+                                <span
+                                    :class="(trx.jenis || '').includes('Masuk') ? 'text-green-600' : 'text-red-600'"
+                                    class="text-base font-extrabold whitespace-nowrap shrink-0"
+                                    x-text="((trx.jenis || '').includes('Masuk') ? '+' : '-') + (parseInt(trx.jumlah) || 0).toLocaleString('id-ID')"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <div x-show="modalKartuStok.riwayat.length === 0"
+                        class="rounded-xl border border-dashed border-gray-200 py-8 px-4 text-center text-xs text-gray-500">
+                        Tidak ada riwayat transaksi pada periode ini.
+                    </div>
+                </div>
+            </div>
+            <div class="px-4 py-3 sm:px-6 sm:py-4 border-t bg-gray-50 rounded-b-2xl flex justify-end shrink-0">
+                <button @click="modalKartuStok.show = false"
+                    class="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-gray-600 text-white rounded-xl sm:rounded-lg hover:bg-gray-700 text-xs sm:text-sm font-semibold shadow-sm transition flex items-center justify-center">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Jumlah Permintaan (Minta Obat) -->
+    <div x-show="modalMintaObat.show" x-cloak
+        x-transition:enter="transition ease-out duration-100"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition ease-in duration-75"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        class="fixed inset-0 bg-slate-900/50 z-[80] flex items-center justify-center p-4 overflow-y-auto"
+        style="display: none;">
+        <div @click.away="modalMintaObat.show = false"
+            class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 dark:border-slate-700 relative flex flex-col gap-4 transform-gpu">
+
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-700 pb-3">
+                <div class="flex items-center space-x-2.5">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                        <i class="fas fa-cart-plus text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-gray-800 dark:text-slate-100 text-base leading-tight">Jumlah
+                            Permintaan</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-400">Masukkan jumlah obat yang ingin diminta</p>
+                    </div>
+                </div>
+                <button type="button" @click="modalMintaObat.show = false"
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 transition">
+                    <i class="fas fa-times text-base"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div
+                    class="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40">
+                    <h4 class="font-bold text-gray-800 dark:text-slate-200 text-sm uppercase leading-snug"
+                        x-text="modalMintaObat.obat ? modalMintaObat.obat.nama : ''"></h4>
+                    <div
+                        class="mt-1 flex items-center justify-between text-xs text-gray-500 dark:text-slate-400 font-medium">
+                        <span>Satuan: <strong class="text-blue-600 dark:text-blue-400 uppercase"
+                                x-text="modalMintaObat.obat ? modalMintaObat.obat.satuan : ''"></strong></span>
+                        <span>Tersedia: <strong class="text-green-600 dark:text-green-400 font-bold"
+                                x-text="modalMintaObat.maxStok"></strong></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label
+                        class="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider mb-2">Jumlah
+                        Permintaan</label>
+                    <div
+                        class="flex items-center border border-gray-300 dark:border-slate-600 rounded-xl overflow-hidden bg-white dark:bg-slate-900 focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 h-12 shadow-sm">
+                        <button type="button"
+                            @click="if(!modalMintaObat.jumlah || modalMintaObat.jumlah <= 1) { modalMintaObat.jumlah = ''; } else if(modalMintaObat.jumlah > 1) { modalMintaObat.jumlah--; }"
+                            class="w-12 h-full bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200 font-extrabold text-xl transition border-r border-gray-200 dark:border-slate-700 flex items-center justify-center active:scale-95 transform-gpu">-</button>
+                        <input type="number" x-ref="inputMintaQty" x-model="modalMintaObat.jumlah" min="1"
+                            :max="modalMintaObat.maxStok" placeholder="0" @focus="$event.target.select()"
+                            @keydown.enter="confirmMintaObat()"
+                            class="w-full text-center text-lg font-black text-gray-800 dark:text-slate-100 bg-transparent border-none outline-none focus:ring-0 placeholder:text-gray-300 dark:placeholder:text-slate-600">
+                        <button type="button"
+                            @click="if(!modalMintaObat.jumlah) { modalMintaObat.jumlah = 1; } else if(modalMintaObat.jumlah < modalMintaObat.maxStok) { modalMintaObat.jumlah++; }"
+                            class="w-12 h-full bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200 font-extrabold text-xl transition border-l border-gray-200 dark:border-slate-700 flex items-center justify-center active:scale-95 transform-gpu">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-gray-100 dark:border-slate-700">
+                <button type="button" @click="modalMintaObat.show = false"
+                    class="px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition">
+                    Batal
+                </button>
+                <button type="button" @click="confirmMintaObat()"
+                    class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/20 hover:shadow-lg transition flex items-center">
+                    <i class="fas fa-cart-plus mr-2"></i> Masukkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Riwayat Masuk (Riwayat Penuh) -->
+    <div x-show="modalRiwayatMasuk.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-2.5 sm:p-4"
+        style="display: none;">
+        <div class="bg-white rounded-2xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[92vh]">
+            <div class="px-4 py-3.5 sm:px-6 sm:py-4 border-b bg-gray-50 flex justify-between items-center gap-3 rounded-t-2xl shrink-0">
+                <h3 class="font-bold text-sm sm:text-base text-gray-800 leading-snug min-w-0">Riwayat Masuk (Semua Waktu): <span
+                        x-text="modalRiwayatMasuk.obat ? modalRiwayatMasuk.obat['Nama Obat'] : ''"
+                        class="text-blue-600"></span></h3>
+                <button @click="modalRiwayatMasuk.show = false"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 shrink-0"><i
+                        class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden w-full flex-1 bg-white">
+                <!-- Desktop Table View -->
+                <div class="hidden md:block border rounded-xl overflow-hidden shadow-sm overflow-x-auto">
+                    <table class="w-full min-w-[900px] text-left text-sm text-gray-600 mb-0">
+                        <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                            <tr>
+                                <th class="px-4 py-3 border-b whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-3 border-b whitespace-nowrap">Sumber / Keterangan</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">Jumlah</th>
+                                <th class="px-4 py-3 border-b text-right whitespace-nowrap">Harga</th>
+                                <th class="px-4 py-3 border-b text-right whitespace-nowrap">Total</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">No. Batch</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">ED</th>
+                                <th class="px-4 py-3 border-b text-center whitespace-nowrap">Sumber Dana</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(trx, idx) in modalRiwayatMasuk.riwayat" :key="idx">
+                                <tr class="border-b hover:bg-gray-50">
+                                    <td class="px-4 py-3 whitespace-nowrap" x-text="trx.tanggal"></td>
+                                    <td class="px-4 py-3 text-gray-800" x-text="trx.sumberTujuan"></td>
+                                    <td class="px-4 py-3 text-center text-green-600 font-bold text-base"
+                                        x-text="trx.jumlah"></td>
+                                    <td class="px-4 py-3 text-right"
+                                        x-text="'Rp ' + (parseNumberSafe(trx.harga)).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                    </td>
+                                    <td class="px-4 py-3 text-right text-gray-700 font-bold"
+                                        x-text="'Rp ' + ((parseNumberSafe(trx.jumlah)) * (parseNumberSafe(trx.harga))).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                    </td>
+                                    <td class="px-4 py-3 text-center text-gray-600" x-text="trx['No. Batch'] || '-'">
+                                    </td>
+                                    <td class="px-4 py-3 text-center text-gray-600" x-text="trx['ED'] || '-'"></td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span
+                                            :class="trx.sumberDana === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                            class="px-2 py-1 rounded text-xs font-bold" x-text="trx.sumberDana"></span>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="modalRiwayatMasuk.riwayat.length === 0">
+                                <td colspan="8" class="px-6 py-8 text-center text-gray-500 bg-white">
+                                    <p>Tidak ada riwayat stok masuk untuk obat ini.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tfoot x-show="modalRiwayatMasuk.riwayat.length > 0"
+                            class="bg-gray-50 border-t-2 font-bold text-gray-800">
+                            <!-- APBD Total -->
+                            <tr class="text-green-800 bg-green-50/50">
+                                <td colspan="2" class="px-4 py-2 text-right uppercase text-[10px]">Total APBD</td>
+                                <td class="px-4 py-2 text-center text-sm"
+                                    x-text="modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'APBD').reduce((sum, item) => sum + (parseNumberSafe(item.jumlah)), 0)">
+                                </td>
+                                <td class="px-4 py-2 text-right"></td>
+                                <td class="px-4 py-2 text-right text-sm"
+                                    x-text="'Rp ' + modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'APBD').reduce((sum, item) => sum + ((parseNumberSafe(item.jumlah)) * (parseNumberSafe(item.harga))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                </td>
+                                <td colspan="3"></td>
+                            </tr>
+                            <!-- JKN Total -->
+                            <tr class="text-purple-800 bg-purple-50/50">
+                                <td colspan="2" class="px-4 py-2 text-right uppercase text-[10px]">Total JKN</td>
+                                <td class="px-4 py-2 text-center text-sm"
+                                    x-text="modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'JKN').reduce((sum, item) => sum + (parseNumberSafe(item.jumlah)), 0)">
+                                </td>
+                                <td class="px-4 py-2 text-right"></td>
+                                <td class="px-4 py-2 text-right text-sm"
+                                    x-text="'Rp ' + modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'JKN').reduce((sum, item) => sum + ((parseNumberSafe(item.jumlah)) * (parseNumberSafe(item.harga))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                </td>
+                                <td colspan="3"></td>
+                            </tr>
+                            <!-- Grand Total -->
+                            <tr class="border-t">
+                                <td colspan="2" class="px-4 py-3 text-right uppercase text-xs">Total Keseluruhan</td>
+                                <td class="px-4 py-3 text-center text-green-700 text-base"
+                                    x-text="modalRiwayatMasuk.riwayat.reduce((sum, item) => sum + (parseNumberSafe(item.jumlah)), 0)">
+                                </td>
+                                <td class="px-4 py-3 text-right"></td>
+                                <td class="px-4 py-3 text-right text-gray-800"
+                                    x-text="'Rp ' + modalRiwayatMasuk.riwayat.reduce((sum, item) => sum + ((parseNumberSafe(item.jumlah)) * (parseNumberSafe(item.harga))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                </td>
+                                <td colspan="3" class="px-4 py-3"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Mobile Card List View -->
+                <div class="md:hidden space-y-3">
+                    <!-- Ringkasan Total (APBD / JKN / Keseluruhan) -->
+                    <div x-show="modalRiwayatMasuk.riwayat.length > 0"
+                        class="rounded-xl border border-gray-200 overflow-hidden text-xs">
+                        <div class="px-3 py-2 bg-green-50/70 flex items-center justify-between gap-2 text-green-800">
+                            <span class="font-bold uppercase text-[10px]">Total APBD</span>
+                            <div class="text-right font-bold">
+                                <span x-text="modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'APBD').reduce((sum, item) => sum + (parseNumberSafe(item.jumlah)), 0).toLocaleString('id-ID')"></span>
+                                <span class="mx-1 opacity-50">•</span>
+                                <span x-text="'Rp ' + modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'APBD').reduce((sum, item) => sum + ((parseNumberSafe(item.jumlah)) * (parseNumberSafe(item.harga))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                            </div>
+                        </div>
+                        <div class="px-3 py-2 bg-purple-50/70 flex items-center justify-between gap-2 text-purple-800 border-t border-gray-100">
+                            <span class="font-bold uppercase text-[10px]">Total JKN</span>
+                            <div class="text-right font-bold">
+                                <span x-text="modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'JKN').reduce((sum, item) => sum + (parseNumberSafe(item.jumlah)), 0).toLocaleString('id-ID')"></span>
+                                <span class="mx-1 opacity-50">•</span>
+                                <span x-text="'Rp ' + modalRiwayatMasuk.riwayat.filter(i => i.sumberDana === 'JKN').reduce((sum, item) => sum + ((parseNumberSafe(item.jumlah)) * (parseNumberSafe(item.harga))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                            </div>
+                        </div>
+                        <div class="px-3 py-2.5 bg-gray-100 flex items-center justify-between gap-2 text-gray-800 border-t border-gray-200">
+                            <span class="font-extrabold uppercase text-[10px]">Total Keseluruhan</span>
+                            <div class="text-right font-extrabold">
+                                <span class="text-green-700" x-text="modalRiwayatMasuk.riwayat.reduce((sum, item) => sum + (parseNumberSafe(item.jumlah)), 0).toLocaleString('id-ID')"></span>
+                                <span class="mx-1 opacity-40">•</span>
+                                <span x-text="'Rp ' + modalRiwayatMasuk.riwayat.reduce((sum, item) => sum + ((parseNumberSafe(item.jumlah)) * (parseNumberSafe(item.harga))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Kartu Riwayat Masuk -->
+                    <template x-for="(trx, idx) in modalRiwayatMasuk.riwayat" :key="'mrm_' + idx">
+                        <div class="rounded-xl border border-gray-200/80 bg-gray-50/70 p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-bold text-gray-700" x-text="trx.tanggal"></span>
+                                    <span
+                                        :class="trx.sumberDana === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                        class="px-2 py-0.5 rounded-md text-[10px] font-bold" x-text="trx.sumberDana"></span>
+                                </div>
+                                <span class="text-base font-extrabold text-green-600 whitespace-nowrap"
+                                    x-text="'+' + (parseNumberSafe(trx.jumlah)).toLocaleString('id-ID')"></span>
+                            </div>
+                            <p class="text-xs font-semibold text-gray-800 break-words leading-snug"
+                                x-text="trx.sumberTujuan"></p>
+                            <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-gray-200/70 text-[11px]">
+                                <div>
+                                    <span class="text-gray-400 block text-[10px]">Harga &amp; Total</span>
+                                    <span class="text-gray-600"
+                                        x-text="'Rp ' + (parseNumberSafe(trx.harga)).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                                    <span class="block font-bold text-gray-800"
+                                        x-text="'Rp ' + ((parseNumberSafe(trx.jumlah)) * (parseNumberSafe(trx.harga))).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-gray-400 block text-[10px]">Batch &amp; ED</span>
+                                    <span class="text-gray-700 font-medium block truncate" x-text="trx['No. Batch'] || '-'"></span>
+                                    <span class="text-amber-600 font-semibold" x-text="'ED: ' + (trx['ED'] || '-')"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div x-show="modalRiwayatMasuk.riwayat.length === 0"
+                        class="rounded-xl border border-dashed border-gray-200 py-8 px-4 text-center text-xs text-gray-500">
+                        Tidak ada riwayat stok masuk untuk obat ini.
+                    </div>
+                </div>
+            </div>
+            <div class="px-4 py-3 sm:px-6 sm:py-4 border-t bg-gray-50 rounded-b-2xl flex justify-end shrink-0">
+                <button @click="modalRiwayatMasuk.show = false"
+                    class="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-gray-600 text-white rounded-xl sm:rounded-lg hover:bg-gray-700 text-xs sm:text-sm font-semibold shadow-sm transition flex items-center justify-center">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Stok (Masuk/Keluar) -->
+    <div x-show="modalDetailStok.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-2.5 sm:p-4"
+        style="display: none;">
+        <div class="bg-white rounded-2xl w-full max-w-6xl shadow-2xl relative flex flex-col max-h-[92vh]">
+            <div class="px-4 py-3.5 sm:px-6 sm:py-4 border-b bg-gray-50 flex justify-between items-center gap-3 rounded-t-2xl shrink-0">
+                <h3 class="font-bold text-sm sm:text-base text-gray-800 truncate" x-text="modalDetailStok.title"></h3>
+                <button @click="modalDetailStok.show = false"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 shrink-0"><i
+                        class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden w-full flex-1 bg-white">
+                <div
+                    class="mb-4 flex flex-col sm:flex-row justify-between text-xs sm:text-sm text-gray-700 bg-gray-50 p-3.5 sm:p-4 rounded-xl border">
+                    <div>
+                        <span class="font-bold block mb-1 text-gray-500 text-[11px] uppercase tracking-wider">Tanggal Transaksi</span>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-gray-800" x-text="modalDetailStok.currentGroup?.tanggal || '-'"></span>
+                            <button type="button"
+                                x-show="modalDetailStok.isKeluar && isLoggedIn && loginData.role === 'admin' && modalDetailStok.currentGroup && modalDetailStok.currentGroup.allIds && modalDetailStok.currentGroup.allIds.length"
+                                @click="bukaModalUbahTanggalKeluar()"
+                                class="w-6 h-6 flex items-center justify-center text-orange-500 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded transition-colors"
+                                title="Ubah Tanggal Transaksi">
+                                <i class="fas fa-calendar-day text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-2.5 sm:mt-0 text-left sm:text-right">
+                        <span class="font-bold block mb-1 text-gray-500 text-[11px] uppercase tracking-wider"
+                            x-text="currentPage === 'jejaring-sbbk' ? 'Penerima (Unit Jejaring)' : (modalDetailStok.isKeluar ? 'Unit Tujuan' : 'Penyedia / Keterangan')"></span>
+                        <span class="font-bold text-gray-800 break-words"
+                            x-text="modalDetailStok.currentGroup?.keterangan || modalDetailStok.currentGroup?.unitTujuan || '-'"></span>
+                    </div>
+                </div>
+
+                <!-- Desktop Table View -->
+                <div class="hidden md:block border rounded-xl overflow-x-auto shadow-sm">
+                    <table class="w-full min-w-[640px] text-left text-sm text-gray-600 mb-0">
+                        <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                            <tr>
+                                <th class="px-4 py-3 border-b">Nama Obat</th>
+                                <th class="px-4 py-3 border-b text-center">Jumlah</th>
+                                <th class="px-4 py-3 border-b text-right" x-show="!modalDetailStok.isKeluar">Harga</th>
+                                <th class="px-4 py-3 border-b text-right" x-show="!modalDetailStok.isKeluar">Total</th>
+                                <th class="px-4 py-3 border-b text-center">No. Batch</th>
+                                <th class="px-4 py-3 border-b text-center">ED</th>
+                                <th class="px-4 py-3 border-b text-center">Sumber Dana</th>
+                                <th class="px-4 py-3 border-b text-center" x-show="isLoggedIn && loginData.role === 'admin'">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(obat, idx) in modalDetailStok.items" :key="idx">
+                                <tr class="border-b hover:bg-gray-50">
+                                    <td class="px-4 py-3 font-semibold text-gray-800" x-text="obat['Nama Obat']"></td>
+                                    <td class="px-4 py-3 text-center text-blue-600 font-bold text-base"
+                                        x-text="obat['Jumlah']"></td>
+                                    <td class="px-4 py-3 text-right" x-show="!modalDetailStok.isKeluar"
+                                        x-text="'Rp ' + (parseNumberSafe(obat['Harga'])).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                    </td>
+                                    <td class="px-4 py-3 text-right font-bold text-gray-700"
+                                        x-show="!modalDetailStok.isKeluar"
+                                        x-text="'Rp ' + ((parseNumberSafe(obat['Jumlah'])) * (parseNumberSafe(obat['Harga']))).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                    </td>
+                                    <td class="px-4 py-3 text-center text-gray-600" x-text="obat['No. Batch'] || '-'">
+                                    </td>
+                                    <td class="px-4 py-3 text-center text-gray-600" x-text="obat['ED'] || '-'"></td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span
+                                            :class="obat['Sumber Dana'] === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                            class="px-2 py-1 rounded text-xs font-bold"
+                                            x-text="obat['Sumber Dana']"></span>
+                                    </td>
+                                    <td class="px-4 py-3 text-center" x-show="isLoggedIn && loginData.role === 'admin'">
+                                        <div class="flex items-center justify-center gap-1.5">
+                                            <button @click="modalDetailStok.isKeluar ? openModalEditItemStokKeluar(obat) : openModalEditItemStokMasuk(obat)"
+                                                class="w-7 h-7 flex items-center justify-center text-orange-500 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded transition-colors"
+                                                title="Edit Item Obat Ini">
+                                                <i class="fas fa-edit text-xs"></i>
+                                            </button>
+                                            <button @click="modalDetailStok.isKeluar ? hapusItemStokKeluar(obat) : hapusItemStokMasuk(obat)"
+                                                class="w-7 h-7 flex items-center justify-center text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded transition-colors"
+                                                title="Hapus Item Obat Ini">
+                                                <i class="fas fa-trash-alt text-xs"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot x-show="!modalDetailStok.isKeluar" class="bg-gray-100 border-t">
+                            <tr>
+                                <td colspan="5" class="px-4 py-3 text-right text-gray-700 font-bold">Total Keseluruhan:
+                                </td>
+                                <td class="px-4 py-3 text-right text-blue-700 font-bold text-base whitespace-nowrap"
+                                    x-text="'Rp ' + modalDetailStok.items.reduce((sum, item) => sum + ((parseNumberSafe(item['Jumlah'])) * (parseNumberSafe(item['Harga']))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                                </td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Mobile Card List View -->
+                <div class="md:hidden space-y-2.5">
+                    <template x-for="(obat, idx) in modalDetailStok.items" :key="'mds_' + idx">
+                        <div class="rounded-xl border border-gray-200/80 bg-gray-50/70 p-3 space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <h4 class="font-bold text-xs sm:text-sm text-gray-800 break-words leading-snug flex-1"
+                                    x-text="obat['Nama Obat']"></h4>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span
+                                        :class="obat['Sumber Dana'] === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                        class="px-2 py-0.5 rounded-md text-[10px] font-bold"
+                                        x-text="obat['Sumber Dana']"></span>
+                                    <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-extrabold text-xs"
+                                        x-text="(parseNumberSafe(obat['Jumlah'])).toLocaleString('id-ID')"></span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-gray-600">
+                                <span>Batch: <strong class="text-gray-800" x-text="obat['No. Batch'] || '-'"></strong></span>
+                                <span>ED: <strong class="text-amber-600" x-text="obat['ED'] || '-'"></strong></span>
+                            </div>
+
+                            <div x-show="!modalDetailStok.isKeluar"
+                                class="flex items-center justify-between pt-1.5 border-t border-gray-200/70 text-[11px]">
+                                <span class="text-gray-500"
+                                    x-text="'Harga: Rp ' + (parseNumberSafe(obat['Harga'])).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                                <span class="font-bold text-emerald-700"
+                                    x-text="'Rp ' + ((parseNumberSafe(obat['Jumlah'])) * (parseNumberSafe(obat['Harga']))).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                            </div>
+
+                            <div x-show="isLoggedIn && loginData.role === 'admin'"
+                                class="flex items-center gap-2 pt-1.5 border-t border-gray-200/70">
+                                <button @click="modalDetailStok.isKeluar ? openModalEditItemStokKeluar(obat) : openModalEditItemStokMasuk(obat)"
+                                    class="flex-1 py-1.5 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200/70 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                    <i class="fas fa-edit text-[11px]"></i>
+                                    <span>Edit</span>
+                                </button>
+                                <button @click="modalDetailStok.isKeluar ? hapusItemStokKeluar(obat) : hapusItemStokMasuk(obat)"
+                                    class="flex-1 py-1.5 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/70 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                    <i class="fas fa-trash-alt text-[11px]"></i>
+                                    <span>Hapus</span>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Total Keseluruhan Mobile (Khusus Stok Masuk) -->
+                    <div x-show="!modalDetailStok.isKeluar && modalDetailStok.items.length > 0"
+                        class="rounded-xl bg-gray-100 border border-gray-200 px-3.5 py-2.5 flex items-center justify-between text-xs font-bold">
+                        <span class="text-gray-700 uppercase text-[11px]">Total Keseluruhan</span>
+                        <span class="text-blue-700 text-sm font-extrabold"
+                            x-text="'Rp ' + modalDetailStok.items.reduce((sum, item) => sum + ((parseNumberSafe(item['Jumlah'])) * (parseNumberSafe(item['Harga']))), 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Aksi Responsif -->
+            <div
+                class="px-4 py-3.5 sm:px-6 sm:py-4 border-t bg-gray-50 rounded-b-2xl flex flex-col sm:flex-row sm:justify-end shrink-0 gap-2 sm:gap-3">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <!-- Cetak Bukti (Khusus Keluar/SBBK) -->
+                    <button x-show="modalDetailStok.isKeluar && modalDetailStok.currentGroup"
+                        @click="printStokKeluar(modalDetailStok.currentGroup)"
+                        class="flex-1 sm:flex-initial px-4 py-2.5 sm:py-2 bg-emerald-600 text-white rounded-xl sm:rounded-lg hover:bg-emerald-700 text-xs sm:text-sm font-semibold shadow-sm active:scale-95 transform-gpu transition flex items-center justify-center whitespace-nowrap">
+                        <i class="fas fa-print mr-1.5"></i> Cetak Bukti
+                    </button>
+
+                    <!-- Tombol Hapus Muncul Hanya Untuk Admin -->
+                    <button
+                        x-show="!modalDetailStok.isKeluar && modalDetailStok.currentGroup && isLoggedIn && loginData.role === 'admin'"
+                        @click="modalDetailStok.show = false; hapusStokMasuk(modalDetailStok.currentGroup.allIds)"
+                        class="flex-1 sm:flex-initial px-4 py-2.5 sm:py-2 bg-red-600 text-white rounded-xl sm:rounded-lg hover:bg-red-700 text-xs sm:text-sm font-semibold shadow-sm active:scale-95 transform-gpu transition flex items-center justify-center whitespace-nowrap">
+                        <i class="fas fa-trash-alt mr-1.5"></i> Hapus Semua
+                    </button>
+                    <button
+                        x-show="modalDetailStok.isKeluar && modalDetailStok.currentGroup && isLoggedIn && loginData.role === 'admin'"
+                        @click="modalDetailStok.show = false; hapusStokKeluar(modalDetailStok.currentGroup.allIds)"
+                        class="flex-1 sm:flex-initial px-4 py-2.5 sm:py-2 bg-red-600 text-white rounded-xl sm:rounded-lg hover:bg-red-700 text-xs sm:text-sm font-semibold shadow-sm active:scale-95 transform-gpu transition flex items-center justify-center whitespace-nowrap">
+                        <i class="fas fa-trash-alt mr-1.5"></i> Hapus Semua
+                    </button>
+                </div>
+
+                <button @click="modalDetailStok.show = false"
+                    class="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-gray-600 text-white rounded-xl sm:rounded-lg hover:bg-gray-700 text-xs sm:text-sm font-semibold shadow-sm active:scale-95 transform-gpu transition flex items-center justify-center">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edit Single Item Stok Masuk -->
+    <div x-show="modalEditItemMasuk.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[75] flex items-center justify-center backdrop-blur-sm p-4"
+        style="display: none;">
+        <div class="bg-white rounded-xl w-full max-w-lg shadow-2xl relative flex flex-col animate-fade-in-scale max-h-[90vh] overflow-y-auto"
+            @click.away="modalEditItemMasuk.show = false">
+            <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
+                        <i class="fas fa-boxes text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-base">Edit Item Stok Masuk</h3>
+                        <p class="text-xs text-gray-500">Perbarui item penerimaan obat ini tanpa merombak transaksi lain</p>
+                    </div>
+                </div>
+                <button @click="modalEditItemMasuk.show = false" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Info Obat & Penyedia -->
+                <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 space-y-1">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Nama Obat</span>
+                        <span class="text-xs text-gray-500 font-medium" x-text="modalEditItemMasuk.keterangan ? 'Penyedia: ' + modalEditItemMasuk.keterangan : ''"></span>
+                    </div>
+                    <p class="font-extrabold text-gray-800 text-base" x-text="modalEditItemMasuk.namaObat"></p>
+                    <div class="text-xs text-gray-500 flex gap-4 pt-1">
+                        <span>Stok Live (APBD): <strong class="text-green-600" x-text="getStokSaatIni(modalEditItemMasuk.idObat, 'APBD')"></strong></span>
+                        <span>(JKN): <strong class="text-purple-600" x-text="getStokSaatIni(modalEditItemMasuk.idObat, 'JKN')"></strong></span>
+                    </div>
+                </div>
+
+                <!-- Input Jumlah & Sumber Dana -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Jumlah Masuk <span class="text-red-500">*</span></label>
+                        <input type="number" x-model="modalEditItemMasuk.jumlah" min="1"
+                            class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm font-bold text-gray-800"
+                            placeholder="Jumlah">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Sumber Dana <span class="text-red-500">*</span></label>
+                        <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-1 w-full h-[42px]">
+                            <button type="button" @click="modalEditItemMasuk.sumberDana = 'APBD'"
+                                :class="modalEditItemMasuk.sumberDana === 'APBD' ? 'bg-green-500 text-white shadow hover:bg-green-600' : 'text-gray-500 hover:text-gray-700'"
+                                class="flex-1 rounded-md h-full text-xs font-bold transition outline-none">APBD</button>
+                            <button type="button" @click="modalEditItemMasuk.sumberDana = 'JKN'"
+                                :class="modalEditItemMasuk.sumberDana === 'JKN' ? 'bg-purple-500 text-white shadow hover:bg-purple-600' : 'text-gray-500 hover:text-gray-700'"
+                                class="flex-1 rounded-md h-full text-xs font-bold transition outline-none">JKN</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Harga & Total -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Harga Beli / Satuan (Rp)</label>
+                        <input type="number" x-model="modalEditItemMasuk.harga" min="0" step="any"
+                            class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm"
+                            placeholder="Harga satuan">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Total Harga (Rp)</label>
+                        <div class="w-full bg-gray-100 rounded-lg px-3.5 py-2.5 border border-gray-200 text-sm font-bold text-gray-800 flex items-center h-[42px]"
+                            x-text="'Rp ' + ((parseInt(modalEditItemMasuk.jumlah) || 0) * (parseFloat(modalEditItemMasuk.harga) || 0)).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- No Batch & ED -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">No. Batch</label>
+                        <input type="text" x-model="modalEditItemMasuk.noBatch"
+                            class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm"
+                            placeholder="Nomor Batch (Opsional)">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Expired Date (ED)</label>
+                        <input type="date" x-model="modalEditItemMasuk.ed"
+                            class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
+                <button @click="modalEditItemMasuk.show = false"
+                    class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-100 font-medium text-sm transition">Batal</button>
+                <button @click="simpanEditItemStokMasukAction()" :disabled="isLoading"
+                    class="px-5 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-medium text-sm flex items-center shadow-sm active:scale-95 transition disabled:opacity-60">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edit Single Item Stok Keluar -->
+    <div x-show="modalEditItemKeluar.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[75] flex items-center justify-center backdrop-blur-sm p-4"
+        style="display: none;">
+        <div class="bg-white rounded-xl w-full max-w-lg shadow-2xl relative flex flex-col animate-fade-in-scale max-h-[90vh] overflow-y-auto">
+            <div class="px-6 py-4 border-b bg-gray-50 flex justify-between items-center rounded-t-xl shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                        <i class="fas fa-edit text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-base">Edit Item Stok Keluar</h3>
+                        <p class="text-xs text-gray-500">Perbarui item obat ini tanpa mengubah data item lain</p>
+                    </div>
+                </div>
+                <button @click="modalEditItemKeluar.show = false" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Info Obat & Tujuan -->
+                <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 space-y-1">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Nama Obat</span>
+                        <span class="text-xs text-gray-500 font-medium" x-text="modalEditItemKeluar.unitTujuan ? 'Tujuan: ' + modalEditItemKeluar.unitTujuan : ''"></span>
+                    </div>
+                    <p class="font-extrabold text-gray-800 text-base" x-text="modalEditItemKeluar.namaObat"></p>
+                    <div class="text-xs text-gray-500 flex gap-4 pt-1">
+                        <span>Stok Live (APBD): <strong class="text-green-600" x-text="getStokSaatIni(modalEditItemKeluar.idObat, 'APBD')"></strong></span>
+                        <span>(JKN): <strong class="text-purple-600" x-text="getStokSaatIni(modalEditItemKeluar.idObat, 'JKN')"></strong></span>
+                    </div>
+                </div>
+
+                <!-- Input Jumlah & Sumber Dana -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Jumlah Keluar <span class="text-red-500">*</span></label>
+                        <input type="number" x-model="modalEditItemKeluar.jumlah" min="1"
+                            class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm font-bold text-gray-800"
+                            placeholder="Jumlah">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1.5">Sumber Dana <span class="text-red-500">*</span></label>
+                        <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-1 w-full h-[42px]">
+                            <button type="button" @click="modalEditItemKeluar.sumberDana = 'APBD'"
+                                :class="modalEditItemKeluar.sumberDana === 'APBD' ? 'bg-green-500 text-white shadow hover:bg-green-600' : 'text-gray-500 hover:text-gray-700'"
+                                class="flex-1 rounded-md h-full text-xs font-bold transition outline-none">APBD</button>
+                            <button type="button" @click="modalEditItemKeluar.sumberDana = 'JKN'"
+                                :class="modalEditItemKeluar.sumberDana === 'JKN' ? 'bg-purple-500 text-white shadow hover:bg-purple-600' : 'text-gray-500 hover:text-gray-700'"
+                                class="flex-1 rounded-md h-full text-xs font-bold transition outline-none">JKN</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dropdown No Batch & ED -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="block text-sm font-semibold text-gray-700">No. Batch & Expired Date</label>
+                        <span class="text-xs text-blue-600 font-medium" x-show="modalEditItemKeluar.ed">
+                            ED: <strong class="text-gray-800" x-text="formatDisplayED(modalEditItemKeluar.ed)"></strong>
+                        </span>
+                    </div>
+                    <select x-model="modalEditItemKeluar.selectedBatchKey" @change="onBatchChangeEditItem()"
+                        id="selectEditItemBatch"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm font-medium">
+                        <template x-for="b in (modalEditItemKeluar._batches || [])" :key="b.key">
+                            <option :value="b.key" :selected="b.key === modalEditItemKeluar.selectedBatchKey"
+                                x-text="(b.batch && b.batch !== '-' ? b.batch : 'Tanpa Batch') + ' (Exp: ' + (formatDisplayED(b.ed) !== '-' ? formatDisplayED(b.ed) : 'Tidak ada ED') + ') [' + b.sumber + ']' + (b.jumlah !== undefined ? ' — Stok: ' + b.jumlah : '')">
+                            </option>
+                        </template>
+                    </select>
+                    <div class="mt-1.5 flex justify-between text-xs text-gray-500 px-1" x-show="modalEditItemKeluar.noBatch && modalEditItemKeluar.noBatch !== '-'">
+                        <span>Stok Batch Tersedia: <strong class="text-blue-600" x-text="getBatchStock(modalEditItemKeluar.namaObat, modalEditItemKeluar.noBatch, modalEditItemKeluar.sumberDana, modalEditItemKeluar._batches) ?? 0"></strong></span>
+                        <span x-show="isExpired(modalEditItemKeluar.ed)" class="text-red-500 font-bold">EXPIRED!</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
+                <button @click="modalEditItemKeluar.show = false"
+                    class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-100 font-medium text-sm transition">Batal</button>
+                <button @click="simpanEditItemStokKeluarAction()" :disabled="isLoading"
+                    class="px-5 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-medium text-sm flex items-center shadow-sm active:scale-95 transition disabled:opacity-60">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ubah Tanggal Transaksi Keluar -->
+    <div x-show="modalUbahTanggalKeluar.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[75] flex items-center justify-center backdrop-blur-sm p-4"
+        style="display: none;">
+        <div class="bg-white rounded-xl w-full max-w-sm shadow-2xl relative flex flex-col animate-fade-in-scale">
+            <div class="px-5 py-4 border-b bg-gray-50 flex justify-between items-center rounded-t-xl shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                        <i class="fas fa-calendar-alt text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-base">Ubah Tanggal Transaksi</h3>
+                    </div>
+                </div>
+                <button @click="modalUbahTanggalKeluar.show = false" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 space-y-1">
+                    <p class="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Tujuan / Unit</p>
+                    <p class="font-bold text-gray-800 text-sm" x-text="modalUbahTanggalKeluar.unitTujuan"></p>
+                    <p class="text-[10px] text-gray-500 mt-1">
+                        Jumlah Item: <span class="font-bold text-gray-700" x-text="modalUbahTanggalKeluar.allIds.length"></span>
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1.5">Tanggal Baru <span class="text-red-500">*</span></label>
+                    <input type="date" x-model="modalUbahTanggalKeluar.tanggalBaru"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3.5 py-2.5 border text-sm font-bold text-gray-800">
+                    <p class="text-xs text-gray-500 mt-2">
+                        Perubahan tanggal ini <b>tidak akan mempengaruhi jumlah stok</b> obat. Tanggal lama: <span x-text="modalUbahTanggalKeluar.tanggalLama"></span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-5 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
+                <button @click="modalUbahTanggalKeluar.show = false"
+                    class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-100 font-medium text-sm transition">Batal</button>
+                <button @click="simpanUbahTanggalKeluarAction()" :disabled="isLoading"
+                    class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-medium text-sm flex items-center shadow-sm active:scale-95 transition disabled:opacity-60">
+                    <i class="fas mr-2" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
+                </button>
+            </div>
+        </div>
+    </div>

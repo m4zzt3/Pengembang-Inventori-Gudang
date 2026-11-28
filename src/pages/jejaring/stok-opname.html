@@ -1,0 +1,328 @@
+            <!-- Stok Opname Page (untuk Jejaring) -->
+            <div x-show="currentPage === 'stok-opname'" x-cloak
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <template x-if="currentPage === 'stok-opname'">
+                    <div class="max-w-6xl mx-auto space-y-4">
+
+                        <!-- Banner Peringatan & Statistik Stok Opname di Bagian Atas -->
+                        <div class="space-y-3">
+                            <!-- Notice Banner -->
+                            <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-amber-50/90 to-orange-50 dark:from-amber-950/40 dark:via-amber-900/30 dark:to-orange-950/40 border border-amber-200/90 dark:border-amber-700/60 shadow-sm flex items-start justify-between gap-4">
+                                <div class="flex items-start gap-3.5">
+                                    <div class="w-10 h-10 rounded-2xl bg-amber-500/15 dark:bg-amber-500/25 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0 mt-0.5 shadow-sm">
+                                        <i class="fas fa-exclamation-triangle"></i>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h4 class="text-xs sm:text-sm font-extrabold text-amber-950 dark:text-amber-200 tracking-tight">
+                                                PERINGATAN: Seluruh Obat Tersedia WAJIB Diisi
+                                            </h4>
+                                            <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-md bg-amber-200/80 text-amber-900 dark:bg-amber-800/80 dark:text-amber-200">
+                                                Wajib Opname
+                                            </span>
+                                        </div>
+                                        <p class="text-[11px] sm:text-xs text-amber-900/80 dark:text-amber-300/90 leading-relaxed max-w-3xl">
+                                            Semua obat yang memiliki stok di sistem (<strong class="text-amber-950 dark:text-amber-100 font-bold">Obat Tersedia</strong>) <strong class="text-amber-950 dark:text-amber-100">wajib diisi</strong> nilai fisik nyatanya (<span class="font-bold text-emerald-700 dark:text-emerald-400">Real APBD & Real JKN</span>), meskipun jumlah stoknya masih sama / tidak berubah. Setelah lengkap, klik <strong class="font-black text-emerald-700 dark:text-emerald-300">"Simpan Opname"</strong> untuk menyimpan ke database.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Stat Cards Grid: Obat Tersedia & Progres Pengisian -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <!-- Card 1: Total Obat Tersedia -->
+                                <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center text-base shrink-0">
+                                        <i class="fas fa-boxes"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-400 truncate">Obat Tersedia</p>
+                                        <p class="text-base sm:text-lg font-black text-gray-800 dark:text-slate-100 leading-tight">
+                                            <span x-text="totalObatTersediaOpname"></span> <span class="text-xs font-semibold text-gray-400">item</span>
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Card 2: Sudah Diisi -->
+                                <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base shrink-0">
+                                        <i class="fas fa-circle-check"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-400 truncate">Sudah Diisi</p>
+                                        <p class="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 leading-tight">
+                                            <span x-text="totalObatTersediaFilled"></span> <span class="text-xs font-semibold text-gray-400">item</span>
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Card 3: Belum Diisi (Sisa) -->
+                                <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
+                                        :class="(totalObatTersediaOpname - totalObatTersediaFilled) > 0 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'">
+                                        <i class="fas" :class="(totalObatTersediaOpname - totalObatTersediaFilled) > 0 ? 'fa-hourglass-half' : 'fa-check-double'"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-400 truncate">Belum Diisi</p>
+                                        <p class="text-base sm:text-lg font-black leading-tight"
+                                            :class="(totalObatTersediaOpname - totalObatTersediaFilled) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'">
+                                            <span x-text="Math.max(0, totalObatTersediaOpname - totalObatTersediaFilled)"></span> <span class="text-xs font-semibold text-gray-400">item</span>
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Card 4: Status Kelengkapan -->
+                                <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-gray-100 dark:border-slate-700/80 shadow-sm flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
+                                        :class="(totalObatTersediaOpname > 0 && totalObatTersediaFilled >= totalObatTersediaOpname) ? 'bg-emerald-500 text-white' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'">
+                                        <i class="fas" :class="(totalObatTersediaOpname > 0 && totalObatTersediaFilled >= totalObatTersediaOpname) ? 'fa-thumbs-up' : 'fa-clipboard-list'"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-400 truncate">Status Opname</p>
+                                        <p class="text-xs sm:text-sm font-extrabold leading-tight truncate"
+                                            :class="(totalObatTersediaOpname > 0 && totalObatTersediaFilled >= totalObatTersediaOpname) ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'"
+                                            x-text="(totalObatTersediaOpname > 0 && totalObatTersediaFilled >= totalObatTersediaOpname) ? 'Siap Disimpan' : (totalObatTersediaOpname === 0 ? 'Tidak Ada Stok' : 'Perlu Dilengkapi')">
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Utama Tabel Stok Opname -->
+                        <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden relative">
+                            <!-- Toolbar Sticky -->
+                            <div class="sticky top-0 z-20 p-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white flex flex-col gap-3 shadow-sm">
+                                <!-- Baris 1: Cari Obat + Filter -->
+                                <div class="flex items-center gap-2 w-full flex-wrap">
+                                    <h3 class="hidden md:block font-extrabold text-gray-800 text-sm whitespace-nowrap mr-1">
+                                        Stok Opname</h3>
+                                    <div class="relative flex-1 min-w-[10rem]">
+                                        <input type="text" x-model.debounce.300ms="searchOpname"
+                                            placeholder="Cari obat..."
+                                            class="w-full border-gray-300 rounded-lg text-xs sm:text-sm border focus:ring-blue-500 px-3 pr-8 py-1.5 text-gray-700 bg-white shadow-sm hover:border-blue-400 outline-none">
+                                        <button x-show="searchOpname" @click="searchOpname = ''"
+                                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
+                                            <i class="fas fa-times text-sm"></i>
+                                        </button>
+                                    </div>
+                                    <select x-model="filterStokOpname"
+                                        class="border-gray-300 rounded-lg text-xs border focus:ring-emerald-500 px-2 py-1.5 text-gray-700 font-semibold bg-white shadow-sm cursor-pointer hover:border-emerald-400 outline-none w-36 sm:w-40 shrink-0">
+                                        <option value="semua">Semua Status</option>
+                                        <option value="tersedia">Obat Tersedia</option>
+                                        <option value="kosong">Obat Kosong</option>
+                                        <option value="diopname">Sudah Diopname</option>
+                                        <option value="belum_diopname">Belum Diopname</option>
+                                    </select>
+                                    <select x-model="filterKategoriOpname"
+                                        class="border-gray-300 rounded-lg text-xs border focus:ring-blue-500 px-2 py-1.5 text-gray-700 font-semibold bg-white shadow-sm cursor-pointer hover:border-blue-400 outline-none w-36 sm:w-40 shrink-0">
+                                        <option value="semua">Semua Kategori</option>
+                                        <template x-for="kat in kategoriList" :key="kat">
+                                            <option :value="kat" x-text="kat"></option>
+                                        </template>
+                                        <option value="tanpa_kategori">Tanpa Kategori</option>
+                                    </select>
+                                </div>
+                                <!-- Baris 2: Aksi -->
+                                <div class="flex items-center gap-2 w-full flex-wrap">
+                                    <button @click="printBlangkoOpname()"
+                                        class="px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 rounded-xl transition flex items-center gap-1 active:scale-95 border border-blue-200 dark:border-blue-800 shrink-0">
+                                        <i class="fas fa-print"></i> Cetak Blangko
+                                    </button>
+                                    <button @click="resetOpname()"
+                                        class="px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 dark:bg-slate-700 dark:text-slate-300 rounded-xl transition flex items-center gap-1 active:scale-95 shrink-0">
+                                        <i class="fas fa-rotate-left"></i> Reset
+                                    </button>
+                                    <span class="text-xs text-gray-400 hidden lg:inline shrink-0 ml-auto">
+                                        <i class="fas fa-calendar mr-1"></i>
+                                        <span
+                                            x-text="new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'})"></span>
+                                    </span>
+                                    <button @click="simpanOpname()" :disabled="isLoading"
+                                        class="md:ml-auto px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl text-sm font-bold hover:from-emerald-600 hover:to-teal-700 shadow-md transition flex items-center gap-2 disabled:opacity-50 active:scale-95 shrink-0">
+                                        <i class="fas" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                                        <span x-text="isLoading ? 'Menyimpan...' : 'Simpan Opname'"></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <template x-if="!isMobile">
+                                <div class="overflow-x-auto relative" style="max-height: calc(100vh - 180px); overflow-y: auto;">
+                                    <table class="w-full text-left text-xs text-gray-600 whitespace-nowrap">
+                                        <thead class="bg-gray-100 text-gray-700 uppercase sticky top-0 z-10 shadow-sm">
+                                            <tr>
+                                                <th
+                                                    class="px-4 py-3 text-left bg-gray-50 border-r border-gray-200 min-w-[20rem] md:min-w-[24rem]">
+                                                    Nama Obat</th>
+                                                <th class="px-3 py-3 text-center w-28 max-w-[7rem]">Satuan</th>
+                                                <th class="px-3 py-3 text-center text-green-700 bg-green-50">Stok APBD
+                                                </th>
+                                                <th class="px-3 py-3 text-center text-emerald-700 bg-emerald-50">Real
+                                                    APBD
+                                                </th>
+                                                <th
+                                                    class="px-3 py-3 text-center text-emerald-800 bg-emerald-100/50 border-r border-gray-200">
+                                                    Selisih</th>
+                                                <th class="px-3 py-3 text-center text-purple-700 bg-purple-50">Stok JKN
+                                                </th>
+                                                <th class="px-3 py-3 text-center text-teal-700 bg-teal-50">Real JKN</th>
+                                                <th
+                                                    class="px-3 py-3 text-center text-teal-800 bg-teal-100/50 border-r border-gray-200">
+                                                    Selisih</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="(item, i) in filteredListOpname" :key="'op_' + i">
+                                                <tr class="border-b hover:bg-gray-50 transition-colors"
+                                                    :class="isOpnameItemFilled(item) ? 'bg-amber-50/50' : ''">
+                                                    <td
+                                                        class="px-4 py-2.5 bg-white border-r border-gray-50 uppercase min-w-[20rem] md:min-w-[24rem]">
+                                                        <div class="font-bold text-gray-800 leading-snug whitespace-normal"
+                                                            x-text="item.nama" :title="item.nama"></div>
+                                                        <div x-show="item.kategori" class="mt-0.5">
+                                                            <span class="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100/50" x-text="item.kategori"></span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-3 py-2 text-center text-gray-500 uppercase w-28">
+                                                        <div class="line-clamp-2 leading-tight whitespace-normal max-w-[7rem] mx-auto text-center text-[10px] sm:text-xs font-semibold"
+                                                            x-text="item.satuan" :title="item.satuan"></div>
+                                                    </td>
+
+                                                    <!-- APBD -->
+                                                    <td class="px-2 py-2 text-center font-bold text-green-700 bg-green-50/30"
+                                                        x-text="item.stokAPBD || 0"></td>
+                                                    <td class="px-2 py-2 text-center">
+                                                        <input type="number" x-model="item.realAPBD" min="0"
+                                                            class="w-16 text-center border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition"
+                                                            :class="item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined ? 'bg-emerald-50 border-emerald-300' : 'bg-gray-50'"
+                                                            placeholder="0">
+                                                    </td>
+                                                    <td class="px-2 py-2 text-center font-bold border-r border-gray-200"
+                                                        x-text="getSelisihText(item.stokAPBD, item.realAPBD)"
+                                                        :class="getSelisihClass(item.stokAPBD, item.realAPBD)">
+                                                    </td>
+
+                                                    <!-- JKN -->
+                                                    <td class="px-2 py-2 text-center font-bold text-purple-700 bg-purple-50/30"
+                                                        x-text="item.stokJKN || 0"></td>
+                                                    <td class="px-2 py-2 text-center">
+                                                        <input type="number" x-model="item.realJKN" min="0"
+                                                            class="w-16 text-center border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition"
+                                                            :class="item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined ? 'bg-teal-50 border-teal-300' : 'bg-gray-50'"
+                                                            placeholder="0">
+                                                    </td>
+                                                    <td class="px-2 py-2 text-center font-bold"
+                                                        x-text="getSelisihText(item.stokJKN, item.realJKN)"
+                                                        :class="getSelisihClass(item.stokJKN, item.realJKN)">
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                            <tr x-show="filteredListOpname.length === 0">
+                                                <td colspan="8" class="px-4 py-12 text-center text-gray-500">
+                                                    <i class="fas fa-box-open text-3xl mb-3 text-gray-300"></i>
+                                                    <p>Tidak ada data obat.</p>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </template>
+
+                            <template x-if="isMobile">
+                                <div
+                                    class="p-3 space-y-3 bg-gray-50/50 dark:bg-slate-900/30 border-t border-gray-100 dark:border-slate-800">
+                                    <template x-for="(item, i) in filteredListOpname" :key="'m_op_' + i">
+                                        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border transition flex flex-col gap-3 shadow-sm"
+                                            :class="isOpnameItemFilled(item) ? 'border-amber-300 dark:border-amber-600/50 bg-amber-50/30 dark:bg-amber-950/20' : 'border-gray-200 dark:border-slate-700/80'">
+
+                                            <!-- Top: Name & Satuan -->
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="w-full">
+                                                    <h4 class="font-extrabold text-gray-800 dark:text-slate-200 text-sm uppercase leading-snug break-words"
+                                                        x-text="item.nama"></h4>
+                                                    <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                                                        <span
+                                                            class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100/50 break-words whitespace-normal leading-tight inline-block max-w-full"
+                                                            x-text="item.satuan"></span>
+                                                        <span x-show="item.kategori"
+                                                            class="text-[10px] font-semibold tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600"
+                                                            x-text="item.kategori"></span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- APBD & JKN Inputs Grid -->
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <!-- APBD Box -->
+                                                <div
+                                                    class="p-3 rounded-xl bg-green-50/70 dark:bg-green-950/20 border border-green-200/70 dark:border-green-800/40 flex flex-col gap-1.5">
+                                                    <div class="flex items-center justify-between">
+                                                        <span
+                                                            class="text-[10px] font-extrabold text-green-700 dark:text-green-400 uppercase tracking-wider">APBD</span>
+                                                        <span class="text-xs font-bold text-gray-500">Stok: <strong
+                                                                class="text-green-700 dark:text-green-400"
+                                                                x-text="item.stokAPBD || 0"></strong></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2">
+                                                        <div class="flex-1">
+                                                            <label
+                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Fisik
+                                                                (Real)</label>
+                                                            <input type="number" x-model="item.realAPBD" min="0"
+                                                                placeholder="0"
+                                                                class="w-full text-center border rounded-lg px-2 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition"
+                                                                :class="item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-extrabold' : 'bg-white border-gray-300 text-gray-700'">
+                                                        </div>
+                                                        <div class="w-20 text-right">
+                                                            <label
+                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Selisih</label>
+                                                            <span class="text-xs font-extrabold block"
+                                                                x-text="getSelisihText(item.stokAPBD, item.realAPBD)"
+                                                                :class="getSelisihClass(item.stokAPBD, item.realAPBD)"></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <!-- JKN Box -->
+                                                <div
+                                                    class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-800/40 flex flex-col gap-1.5">
+                                                    <div class="flex items-center justify-between">
+                                                        <span
+                                                            class="text-[10px] font-extrabold text-purple-700 dark:text-purple-400 uppercase tracking-wider">JKN</span>
+                                                        <span class="text-xs font-bold text-gray-500">Stok: <strong
+                                                                class="text-purple-700 dark:text-purple-400"
+                                                                x-text="item.stokJKN || 0"></strong></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2">
+                                                        <div class="flex-1">
+                                                            <label
+                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Fisik
+                                                                (Real)</label>
+                                                            <input type="number" x-model="item.realJKN" min="0"
+                                                                placeholder="0"
+                                                                class="w-full text-center border rounded-lg px-2 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition"
+                                                                :class="item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined ? 'bg-teal-50 border-teal-400 text-teal-900 font-extrabold' : 'bg-white border-gray-300 text-gray-700'">
+                                                        </div>
+                                                        <div class="w-20 text-right">
+                                                            <label
+                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Selisih</label>
+                                                            <span class="text-xs font-extrabold block"
+                                                                x-text="getSelisihText(item.stokJKN, item.realJKN)"
+                                                                :class="getSelisihClass(item.stokJKN, item.realJKN)"></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <div x-show="filteredListOpname.length === 0"
+                                        class="text-center py-12 text-sm text-gray-400 dark:text-slate-500">
+                                        <i
+                                            class="fas fa-box-open text-3xl mb-3 text-gray-300 dark:text-slate-700 block"></i>
+                                        Tidak ada data obat.
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>

@@ -1,8 +1,7 @@
-const CACHE_NAME = 'gudang-farmasi-v9';
+const CACHE_NAME = 'gudang-farmasi-v13';
 const ASSETS = [
   '/',
   '/index.html',
-  '/apotek.html',
   '/manifest.json',
   '/logo-192.png',
   '/logo-512.png'
@@ -41,16 +40,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Network-first for HTML / navigation requests so updates appear immediately on refresh
+  // Network-first for HTML / navigation requests (SPA routes like /dashboard, /inventori, /admin/*)
   if (e.request.mode === 'navigate' || e.request.destination === 'document') {
     e.respondWith(
       fetch(e.request).then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
         }
         return networkResponse;
-      }).catch(() => caches.match(e.request))
+      }).catch(() => caches.match('/index.html'))
     );
     return;
   }

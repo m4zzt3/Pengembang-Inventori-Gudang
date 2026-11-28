@@ -1,0 +1,450 @@
+    <!-- ===== LANDING / SPLIT-SCREEN LOGIN PAGE ===== -->
+    <div id="login-landing-screen" x-data="{ selectedLandingInfo: null, mobileLoginOpen: false }"
+        @keydown.escape.window="selectedLandingInfo = null; mobileLoginOpen = false"
+        x-show="!isLoggedIn && showLandingLogin" x-cloak
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        class="fixed inset-0 z-[200] flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden"
+        :class="isDarkMode ? 'bg-slate-950' : 'bg-white'"
+        style="display: none;">
+
+        <!-- SISI KIRI (~72-75% di desktop, 100% di mobile): Identitas, Statistik & Informasi Gudang Farmasi -->
+        <section
+            class="login-hero-bg relative min-h-full lg:min-h-0 lg:h-full lg:flex-1 lg:w-[72%] xl:w-[74%] flex flex-col justify-between gap-4 p-5 sm:p-8 lg:px-10 lg:py-6 xl:px-14 xl:py-8 text-white overflow-x-hidden lg:overflow-y-auto shrink-0 lg:shrink">
+
+            <!-- Dekorasi Cahaya & Grid Halus -->
+            <div class="pointer-events-none absolute inset-0 overflow-hidden">
+                <div class="absolute inset-0 opacity-[0.06]"
+                    style="background-image: radial-gradient(rgba(255,255,255,0.85) 1px, transparent 1px); background-size: 26px 26px;">
+                </div>
+            </div>
+
+            <!-- Baris Atas: Logo & Identitas Instansi (+ Tombol Masuk & Tema khusus Mobile) -->
+            <div class="relative z-10 flex items-center justify-between gap-3">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="login-logo-box w-11 h-11 sm:w-14 sm:h-14 rounded-2xl backdrop-blur-md border p-1.5 flex items-center justify-center shadow-lg shrink-0">
+                        <img src="/logo-192.png" alt="Logo Gudang Farmasi"
+                            class="w-full h-full object-contain rounded-xl"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="hidden w-full h-full items-center justify-center text-blue-300 text-xl">
+                            <i class="fas fa-pills"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-blue-300">UPTD Puskesmas Sekar</p>
+                        <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+                            Gudang Farmasi
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Badge Desktop -->
+                <div
+                    class="hidden lg:inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-semibold backdrop-blur-sm">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Layanan Terintegrasi</span>
+                </div>
+
+                <!-- Tombol Aksi Mobile/Tablet (< lg): Tema + Masuk -->
+                <div class="flex lg:hidden items-center gap-2 shrink-0">
+                    <button type="button" @click="toggleDarkMode()"
+                        class="login-glass-card w-9 h-9 rounded-xl border flex items-center justify-center text-white/90 active:scale-90 transition"
+                        title="Ubah Tema Mode">
+                        <i class="fas text-sm" :class="isDarkMode ? 'fa-sun text-yellow-300' : 'fa-moon text-sky-200'"></i>
+                    </button>
+                    <button type="button" @click="mobileLoginOpen = true"
+                        class="btn-ripple px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-bold shadow-lg shadow-blue-500/30 flex items-center gap-1.5 active:scale-95 transition">
+                        <i class="fas fa-sign-in-alt"></i>
+                        <span>Masuk</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Konten Tengah: Headline + Tombol CTA Mobile + Ringkasan + Papan Informasi -->
+            <div class="relative z-10 flex-1 min-h-0 flex flex-col justify-center py-2 max-w-3xl gap-4 xl:gap-5">
+                <div class="shrink-0">
+                    <span
+                        class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider mb-2.5 sm:mb-3">
+                        <i class="fas fa-hospital-user text-xs"></i>
+                        <span>Sistem Informasi Manajemen Logistik Obat</span>
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl xl:text-[2.35rem] font-extrabold tracking-tight leading-[1.15] text-white">
+                        Pengelolaan Stok Obat &amp; Jejaring yang
+                        <span class="login-accent-text bg-clip-text">
+                            Cepat, Akurat &amp; Transparan
+                        </span>
+                    </h2>
+                    <p class="mt-2.5 text-xs sm:text-sm xl:text-base text-slate-300 leading-relaxed max-w-2xl">
+                        Pantau ketersediaan obat APBD &amp; JKN, kelola distribusi SBBK, pantau tanggal kadaluarsa (ED),
+                        hingga stok opname Pustu &amp; Polindes secara real-time dalam satu sistem.
+                    </p>
+
+                    <!-- Tombol CTA Cepat Khusus Mobile/Tablet (< lg) -->
+                    <div class="flex lg:hidden flex-wrap items-center gap-2.5 mt-4">
+                        <button type="button" @click="mobileLoginOpen = true"
+                            class="btn-ripple flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 active:scale-95 transition">
+                            <i class="fas fa-sign-in-alt"></i>
+                            <span>Masuk ke Sistem</span>
+                        </button>
+                        <button type="button" @click="enterGuestMode()"
+                            class="login-glass-card flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 active:scale-95 transition hover:bg-white/15">
+                            <i class="fas fa-book-open text-sky-300"></i>
+                            <span>Katalog Publik</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5 Kartu Metrik Ringkas (Live dari Database) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3">
+                    <div class="login-glass-card rounded-2xl border p-3.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-blue-200/90">Item Obat</span>
+                            <i class="fas fa-capsules text-sky-300 text-xs"></i>
+                        </div>
+                        <p class="text-xl sm:text-2xl font-extrabold text-white mt-1.5"
+                            x-text="getInventoriStats().totalItem"></p>
+                    </div>
+                    <div class="login-glass-card rounded-2xl border p-3.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/90">Tersedia</span>
+                            <i class="fas fa-check-circle text-emerald-300 text-xs"></i>
+                        </div>
+                        <p class="text-xl sm:text-2xl font-extrabold text-emerald-300 mt-1.5"
+                            x-text="getInventoriStats().tersedia"></p>
+                    </div>
+                    <div class="login-glass-card rounded-2xl border p-3.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-indigo-200/90">Permintaan</span>
+                            <i class="fas fa-clipboard-list text-indigo-300 text-xs"></i>
+                        </div>
+                        <p class="text-xl sm:text-2xl font-extrabold text-white mt-1.5"
+                            x-text="getPermintaanStats().total"></p>
+                    </div>
+                    <div class="login-glass-card rounded-2xl border p-3.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-200/90">Menunggu</span>
+                            <i class="fas fa-hourglass-half text-amber-300 text-xs"></i>
+                        </div>
+                        <p class="text-xl sm:text-2xl font-extrabold text-amber-300 mt-1.5"
+                            x-text="getPermintaanStats().pending"></p>
+                    </div>
+                    <div class="login-glass-card rounded-2xl border p-3.5 col-span-2 sm:col-span-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-teal-200/90">Selesai</span>
+                            <i class="fas fa-check-double text-teal-300 text-xs"></i>
+                        </div>
+                        <p class="text-xl sm:text-2xl font-extrabold text-teal-300 mt-1.5"
+                            x-text="getPermintaanStats().selesai"></p>
+                    </div>
+                </div>
+
+                <!-- Papan Pengumuman Terbaru (Live dari Sheet Informasi — klik untuk baca penuh) -->
+                <div x-show="informasiList && informasiList.length > 0"
+                    class="login-glass-card rounded-2xl border p-3.5 sm:p-4 flex flex-col min-h-0 gap-2.5">
+                    <div class="flex items-center justify-between gap-2 shrink-0">
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
+                            <i class="fas fa-bullhorn"></i>
+                            <span>Informasi &amp; Pengumuman Terbaru</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400"
+                            x-text="informasiList.length + ' info • klik untuk detail'"></span>
+                    </div>
+                    <div class="space-y-2 max-h-44 lg:max-h-[24vh] overflow-y-auto pr-1">
+                        <template x-for="info in informasiList" :key="info['ID Info'] || info['Judul']">
+                            <button type="button" @click="selectedLandingInfo = info"
+                                class="login-glass-item w-full text-left rounded-xl border px-3.5 py-2.5 transition cursor-pointer hover:border-sky-300/50 hover:bg-slate-900/70 group">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="text-xs sm:text-sm font-bold text-white truncate group-hover:text-sky-200 transition"
+                                        x-text="info['Judul']"></h3>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <span class="text-[10px] font-semibold text-blue-200 bg-blue-500/20 px-2 py-0.5 rounded-full"
+                                            x-text="info['Tanggal']"></span>
+                                        <i class="fas fa-expand-alt text-[10px] text-slate-400 group-hover:text-sky-300 transition"></i>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-slate-300 mt-1 line-clamp-2 whitespace-pre-line"
+                                    x-text="info['Isi']"></p>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Highlight Fitur (tampil jika belum ada pengumuman) -->
+                <div x-show="!informasiList || informasiList.length === 0"
+                    class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="login-glass-card rounded-xl border p-3.5">
+                        <i class="fas fa-boxes-stacked text-sky-300 text-base mb-2 block"></i>
+                        <p class="text-xs font-bold text-white">Stok APBD &amp; JKN</p>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Rekap masuk, keluar, dan kartu stok otomatis.</p>
+                    </div>
+                    <div class="login-glass-card rounded-xl border p-3.5">
+                        <i class="fas fa-network-wired text-emerald-300 text-base mb-2 block"></i>
+                        <p class="text-xs font-bold text-white">Portal Jejaring</p>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Permintaan obat &amp; stok opname bulanan desa.</p>
+                    </div>
+                    <div class="login-glass-card rounded-xl border p-3.5">
+                        <i class="fas fa-bell text-amber-300 text-base mb-2 block"></i>
+                        <p class="text-xs font-bold text-white">Pantauan ED</p>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Pengingat dini obat kadaluarsa &amp; ED terdekat.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Identitas -->
+            <div class="relative z-10 shrink-0 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10 text-[11px] text-slate-400">
+                <span>&copy; <span x-text="new Date().getFullYear()"></span> Gudang Farmasi UPTD Puskesmas Sekar</span>
+                <span class="text-slate-400/90">Dinas Kesehatan • Sistem Inventori Farmasi</span>
+            </div>
+        </section>
+
+        <!-- SISI KANAN (~25-28% di desktop, min 380px): Panel Login Desktop -->
+        <section
+            class="login-panel-bg relative hidden lg:flex lg:h-full lg:overflow-y-auto w-full lg:w-[28%] xl:w-[26%] lg:min-w-[380px] flex-col justify-between p-6 sm:p-8 lg:p-8 border-l shrink-0"
+            :class="isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-gray-100 text-gray-800'">
+
+            <!-- Baris Atas Kanan: Toggle Tema -->
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-widest"
+                    :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Portal Akses</span>
+                <button type="button" @click="toggleDarkMode()"
+                    class="w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-90"
+                    :class="isDarkMode ? 'bg-slate-800 text-yellow-400 hover:bg-slate-700' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'"
+                    title="Ubah Tema Mode">
+                    <i class="fas text-sm" :class="isDarkMode ? 'fa-sun' : 'fa-moon'"></i>
+                </button>
+            </div>
+
+            <!-- Form Login -->
+            <div class="my-8 lg:my-auto w-full max-w-sm mx-auto">
+                <div class="mb-7">
+                    <div
+                        class="login-shield-badge w-12 h-12 rounded-2xl text-white flex items-center justify-center text-xl mb-4">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <h2 class="text-2xl font-extrabold tracking-tight"
+                        :class="isDarkMode ? 'text-white' : 'text-gray-900'">Selamat Datang</h2>
+                    <p class="text-xs sm:text-sm mt-1.5"
+                        :class="isDarkMode ? 'text-slate-400' : 'text-gray-500'">
+                        Masuk menggunakan akun Admin Gudang atau Jejaring Anda.
+                    </p>
+                </div>
+
+                <form @submit.prevent="loginAction" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider mb-1.5"
+                            :class="isDarkMode ? 'text-slate-300' : 'text-gray-600'">Username</label>
+                        <div class="relative">
+                            <i class="fas fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"
+                                :class="isDarkMode ? 'text-slate-400' : 'text-gray-400'"></i>
+                            <input type="text" x-model="loginData.username" required autocomplete="username"
+                                placeholder="Masukkan username"
+                                class="w-full pl-10 pr-4 py-3 text-sm rounded-xl border outline-none transition focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                                :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-gray-50/70 border-gray-200 text-gray-800 placeholder-gray-400'">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider mb-1.5"
+                            :class="isDarkMode ? 'text-slate-300' : 'text-gray-600'">Password</label>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"
+                                :class="isDarkMode ? 'text-slate-400' : 'text-gray-400'"></i>
+                            <input :type="showLandingPwd ? 'text' : 'password'" x-model="loginData.password" required
+                                autocomplete="current-password" placeholder="Masukkan password"
+                                class="w-full pl-10 pr-11 py-3 text-sm rounded-xl border outline-none transition focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                                :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-gray-50/70 border-gray-200 text-gray-800 placeholder-gray-400'">
+                            <button type="button" @click="showLandingPwd = !showLandingPwd"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 focus:outline-none"
+                                :title="showLandingPwd ? 'Sembunyikan Password' : 'Lihat Password'">
+                                <i class="fas text-sm" :class="showLandingPwd ? 'fa-eye-slash' : 'fa-eye'"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" :disabled="isLoading"
+                            class="btn-ripple w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition duration-200 shadow-lg shadow-blue-500/25 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                            <i class="fas" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-sign-in-alt'"></i>
+                            <span x-text="isLoading ? 'Memproses...' : 'Masuk ke Sistem'"></span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Divider + Akses Publik -->
+                <div class="my-6 flex items-center gap-3">
+                    <div class="flex-1 h-px" :class="isDarkMode ? 'bg-slate-800' : 'bg-gray-200'"></div>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider"
+                        :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">atau</span>
+                    <div class="flex-1 h-px" :class="isDarkMode ? 'bg-slate-800' : 'bg-gray-200'"></div>
+                </div>
+
+                <button type="button" @click="enterGuestMode()"
+                    class="login-guest-btn w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold border transition flex items-center justify-center gap-2 active:scale-[0.98]"
+                    :class="isDarkMode ? 'border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800' : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'">
+                    <i class="fas fa-book-open text-blue-500"></i>
+                    <span>Lihat Katalog &amp; SBBK Publik</span>
+                </button>
+            </div>
+
+            <!-- Footer Kanan -->
+            <div class="text-center pt-4 border-t" :class="isDarkMode ? 'border-slate-800' : 'border-gray-100'">
+                <p class="text-[11px] leading-relaxed" :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">
+                    Admin Gudang &amp; Jejaring Pustu/Polindes masuk melalui satu pintu yang sama.
+                </p>
+            </div>
+        </section>
+
+        <!-- Popup Modal Login Khusus Mobile / Tablet (< lg) -->
+        <div x-show="mobileLoginOpen" x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            @click.self="mobileLoginOpen = false"
+            class="fixed inset-0 z-[240] lg:hidden bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            style="display: none;">
+            <div x-show="mobileLoginOpen"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 translate-y-6 sm:scale-95"
+                x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                class="login-panel-bg w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border p-6 sm:p-7 relative"
+                :class="isDarkMode ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-gray-200 text-gray-800'">
+
+                <!-- Handle bar kecil di HP -->
+                <div class="w-10 h-1 rounded-full mx-auto mb-4 sm:hidden"
+                    :class="isDarkMode ? 'bg-slate-700' : 'bg-gray-200'"></div>
+
+                <button type="button" @click="mobileLoginOpen = false"
+                    class="absolute top-5 right-5 w-8 h-8 rounded-xl flex items-center justify-center transition"
+                    :class="isDarkMode ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'">
+                    <i class="fas fa-times"></i>
+                </button>
+
+                <div class="flex items-center gap-3 mb-5">
+                    <div class="login-shield-badge w-11 h-11 rounded-2xl text-white flex items-center justify-center text-lg shrink-0">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold tracking-tight"
+                            :class="isDarkMode ? 'text-white' : 'text-gray-900'">Masuk ke Sistem</h3>
+                        <p class="text-xs" :class="isDarkMode ? 'text-slate-400' : 'text-gray-500'">
+                            Admin Gudang &amp; Jejaring Pustu/Polindes
+                        </p>
+                    </div>
+                </div>
+
+                <form @submit.prevent="loginAction" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider mb-1.5"
+                            :class="isDarkMode ? 'text-slate-300' : 'text-gray-600'">Username</label>
+                        <div class="relative">
+                            <i class="fas fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"
+                                :class="isDarkMode ? 'text-slate-400' : 'text-gray-400'"></i>
+                            <input type="text" x-model="loginData.username" required autocomplete="username"
+                                placeholder="Masukkan username"
+                                class="w-full pl-10 pr-4 py-3 text-sm rounded-xl border outline-none transition focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                                :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-gray-50/70 border-gray-200 text-gray-800 placeholder-gray-400'">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider mb-1.5"
+                            :class="isDarkMode ? 'text-slate-300' : 'text-gray-600'">Password</label>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"
+                                :class="isDarkMode ? 'text-slate-400' : 'text-gray-400'"></i>
+                            <input :type="showLandingPwd ? 'text' : 'password'" x-model="loginData.password" required
+                                autocomplete="current-password" placeholder="Masukkan password"
+                                class="w-full pl-10 pr-11 py-3 text-sm rounded-xl border outline-none transition focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                                :class="isDarkMode ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-gray-50/70 border-gray-200 text-gray-800 placeholder-gray-400'">
+                            <button type="button" @click="showLandingPwd = !showLandingPwd"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 focus:outline-none">
+                                <i class="fas text-sm" :class="showLandingPwd ? 'fa-eye-slash' : 'fa-eye'"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-1">
+                        <button type="submit" :disabled="isLoading"
+                            class="btn-ripple w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-lg shadow-blue-500/25 active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2">
+                            <i class="fas" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-sign-in-alt'"></i>
+                            <span x-text="isLoading ? 'Memproses...' : 'Masuk ke Sistem'"></span>
+                        </button>
+                    </div>
+                </form>
+
+                <button type="button" @click="mobileLoginOpen = false; enterGuestMode()"
+                    class="login-guest-btn w-full mt-3 py-2.5 px-4 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-2"
+                    :class="isDarkMode ? 'border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800' : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'">
+                    <i class="fas fa-book-open text-blue-500"></i>
+                    <span>Lihat Katalog &amp; SBBK Publik</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Popup Modal Detail Informasi Penuh -->
+        <div x-show="selectedLandingInfo" x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            @click.self="selectedLandingInfo = null"
+            class="fixed inset-0 z-[250] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+            style="display: none;">
+            <div x-show="selectedLandingInfo"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                class="w-full max-w-xl rounded-2xl shadow-2xl border overflow-hidden flex flex-col max-h-[85vh]"
+                :class="isDarkMode ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-gray-200 text-gray-800'">
+                <!-- Header Popup -->
+                <div class="px-5 py-4 border-b flex items-start justify-between gap-3"
+                    :class="isDarkMode ? 'border-slate-800 bg-slate-900' : 'border-gray-100 bg-slate-50/70'">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <span
+                                class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                                :class="isDarkMode ? 'bg-blue-900/50 text-blue-300' : 'bg-blue-50 text-blue-600'">
+                                <i class="fas fa-bullhorn text-[10px]"></i>
+                                <span>Pengumuman</span>
+                            </span>
+                            <span class="text-[11px] font-semibold"
+                                :class="isDarkMode ? 'text-slate-400' : 'text-gray-500'"
+                                x-text="selectedLandingInfo ? selectedLandingInfo['Tanggal'] : ''"></span>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-extrabold leading-snug break-words"
+                            :class="isDarkMode ? 'text-white' : 'text-gray-900'"
+                            x-text="selectedLandingInfo ? selectedLandingInfo['Judul'] : ''"></h3>
+                    </div>
+                    <button type="button" @click="selectedLandingInfo = null"
+                        class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition"
+                        :class="isDarkMode ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <!-- Isi Lengkap Informasi -->
+                <div class="p-5 overflow-y-auto flex-1">
+                    <div class="text-sm leading-relaxed whitespace-pre-wrap break-words"
+                        :class="isDarkMode ? 'text-slate-200' : 'text-gray-700'"
+                        x-text="selectedLandingInfo ? selectedLandingInfo['Isi'] : ''"></div>
+                </div>
+
+                <!-- Footer Popup -->
+                <div class="px-5 py-3 border-t flex justify-end"
+                    :class="isDarkMode ? 'border-slate-800 bg-slate-900/80' : 'border-gray-100 bg-slate-50/60'">
+                    <button type="button" @click="selectedLandingInfo = null"
+                        class="px-4 py-2 rounded-xl text-xs font-bold transition"
+                        :class="isDarkMode ? 'bg-slate-800 hover:bg-slate-700 text-slate-200' : 'bg-gray-200/80 hover:bg-gray-300 text-gray-800'">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>

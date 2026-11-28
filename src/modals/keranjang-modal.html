@@ -1,0 +1,114 @@
+    <!-- Floating Cart Button -->
+    <button x-show="currentPage === 'jejaring-inventori'"
+        @click="if (!isLoggedIn) { Swal.fire({ icon: 'warning', title: 'Wajib Login', text: 'Anda harus login terlebih dahulu untuk mengakses keranjang dan mengajukan permintaan obat!', confirmButtonText: '<i class=\'fas fa-sign-in-alt mr-2\'></i>Login Sekarang', confirmButtonColor: '#059669', showCancelButton: true, cancelButtonText: 'Batal' }).then((result) => { if (result.isConfirmed) { openLoginModal(); } }); } else { if(loginData.role==='jejaring') { publicCartUnitName=loginData.currentNama; } isCartModalOpen = true; }"
+        x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-50"
+        x-transition:enter-end="opacity-100 scale-100"
+        class="fab-pulse fixed bottom-24 right-6 md:bottom-6 bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl w-16 h-16 shadow-xl shadow-blue-500/30 hover:shadow-2xl hover:shadow-blue-500/40 hover:scale-110 active:scale-95 transform-gpu transition duration-200 z-40 flex items-center justify-center"
+        style="display: none;">
+        <i class="fas fa-shopping-cart text-xl"></i>
+        <span x-show="publicCart.length > 0" x-transition
+            class="absolute -top-1 -right-1 bg-red-500 text-white text-[11px] font-bold w-6 h-6 rounded-full flex items-center justify-center border-2 border-white shadow-lg badge-pulse"
+            x-text="publicCart.length">
+        </span>
+    </button>
+
+    <!-- Modal Keranjang Permintaan -->
+    <div x-show="isCartModalOpen"
+        class="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center modal-backdrop p-4"
+        x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" style="display: none;">
+        <div
+            class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl relative flex flex-col max-h-[90vh] animate-fade-in-scale">
+            <div
+                class="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50 flex justify-between items-center rounded-t-2xl shrink-0">
+                <h3 class="font-extrabold text-gray-800 text-lg flex items-center"><i
+                        class="fas fa-shopping-cart mr-3 text-blue-600"></i>
+                    Keranjang Permintaan</h3>
+                <button @click="isCartModalOpen = false"
+                    class="text-gray-300 hover:text-gray-500 w-8 h-8 rounded-full hover:bg-white/80 flex items-center justify-center transition"><i
+                        class="fas fa-times text-xl"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto w-full flex-1 bg-white">
+                <div class="mb-5 bg-blue-50 p-4 rounded-lg border border-blue-100">
+                    <label class="block text-sm font-bold text-blue-900 mb-1">Nama Unit / Jejaring / Pimpinan Tim <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" x-model="publicCartUnitName" :disabled="loginData.role === 'jejaring'"
+                        @input="publicCartUnitName = $event.target.value.toUpperCase(); $event.target.value = publicCartUnitName"
+                        placeholder="Contoh: PUSTU DESA MAJU / TIM GAWAT DARURAT" style="text-transform: uppercase"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-4 py-2 border text-gray-800 outline-none disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed">
+                </div>
+
+                <div class="mb-3 flex justify-between items-end border-b pb-2">
+                    <h4 class="font-bold text-gray-800">Daftar Barang Terpilih</h4>
+                    <span class="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded"
+                        x-text="publicCart.length + ' Item'"></span>
+                </div>
+
+                <div class="space-y-3">
+                    <template x-for="(item, index) in publicCart" :key="item.idObat">
+                        <div
+                            class="flex items-center space-x-3 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:border-blue-200 hover:shadow-md transition duration-200 group">
+                            <div class="flex-1 min-w-0 pr-2">
+                                <h5 class="font-bold text-sm text-gray-800 break-words leading-tight"
+                                    x-text="item.namaObat || item.tempNamaObat"></h5>
+                                <div class="text-xs text-gray-500 mt-1.5 flex items-center flex-wrap gap-1"><span
+                                        class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full leading-none uppercase font-bold text-[10px]"
+                                        x-text="item.satuan"></span> <span class="text-gray-300">•</span> <span
+                                        class="text-gray-400">Tersedia: <span class="font-semibold text-gray-600"
+                                            x-text="item.maxStok"></span></span>
+                                </div>
+                            </div>
+                            <div class="w-36 shrink-0">
+                                <div
+                                    class="flex items-center border border-gray-200 rounded-xl bg-white overflow-hidden shadow-sm h-10 group-hover:border-blue-200 transition-colors">
+                                    <button type="button" @click="if(item.jumlah > 1) item.jumlah--"
+                                        class="px-3.5 h-full bg-gray-50 hover:bg-gray-100 text-gray-600 font-bold transition-colors border-r text-lg active:scale-90 transform-gpu">-</button>
+                                    <input type="number" x-model="item.jumlah" min="1" :max="item.maxStok"
+                                        @change="if(item.jumlah > item.maxStok) item.jumlah = item.maxStok; if(item.jumlah < 1) item.jumlah = 1;"
+                                        class="w-full text-center text-base py-1 font-bold border-none outline-none focus:ring-0 text-gray-800 bg-white m-0 p-0 h-full">
+                                    <button type="button" @click="if(item.jumlah < item.maxStok) item.jumlah++"
+                                        class="px-3.5 h-full bg-gray-50 hover:bg-gray-100 text-gray-600 font-bold transition-colors border-l text-lg active:scale-90 transform-gpu">+</button>
+                                </div>
+                            </div>
+                            <button type="button" @click="removeFromCart(index)"
+                                class="text-gray-300 hover:text-red-500 hover:bg-red-50 p-2.5 rounded-xl transition shrink-0 outline-none active:scale-90 transform-gpu border border-transparent hover:border-red-100"
+                                title="Hapus">
+                                <i class="fas fa-trash-alt text-sm"></i>
+                            </button>
+                        </div>
+                    </template>
+                    <div x-show="publicCart.length === 0"
+                        class="text-center py-12 text-gray-500 text-sm border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50 flex flex-col items-center">
+                        <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                            <i class="fas fa-cookie-bite text-3xl text-gray-300"></i>
+                        </div>
+                        <span class="font-semibold text-gray-600">Keranjang masih kosong</span>
+                        <span class="text-xs mt-1.5 text-gray-400">Pilih obat dari daftar inventori untuk
+                            ditambahkan.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div
+                class="px-6 py-4 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl flex justify-between items-center shrink-0">
+                <button @click="publicCart = []" x-show="publicCart.length > 0"
+                    class="text-red-500 hover:text-red-700 text-sm font-medium transition flex items-center hover:bg-red-50 px-3 py-1.5 rounded-lg active:scale-95 transform-gpu">
+                    <i class="fas fa-times-circle mr-1.5"></i> Kosongkan
+                </button>
+                <div x-show="publicCart.length === 0"></div>
+
+                <div class="flex space-x-3">
+                    <button @click="isCartModalOpen = false"
+                        class="px-5 py-2.5 bg-white border border-gray-200 rounded-xl text-gray-700 hover:bg-gray-50 font-medium text-sm transition shadow-sm active:scale-95 transform-gpu">Tutup</button>
+                    <button @click="submitPublicCart()" :disabled="isLoading || publicCart.length === 0"
+                        class="btn-ripple px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 font-bold text-sm shadow-lg shadow-blue-500/20 flex items-center transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 transform-gpu">
+                        <i class="fas"
+                            :class="{'fa-circle-notch fa-spin mr-2': isLoading, 'fa-paper-plane mr-2': !isLoading}"></i>
+                        <span x-text="isLoading ? 'Mengirim...' : 'Kirim Permintaan'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>

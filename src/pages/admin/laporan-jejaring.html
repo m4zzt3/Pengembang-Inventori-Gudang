@@ -1,0 +1,281 @@
+        <!-- Admin Laporan Stok Jejaring (Desktop Matrix & Monitoring Opname Tabs) -->
+        <div x-show="currentPage === 'admin-laporan-jejaring'" x-cloak
+            class="absolute inset-0 overflow-y-auto p-4 sm:p-6 pb-24 md:pb-6" style="display: none;">
+            <template x-if="currentPage === 'admin-laporan-jejaring'">
+                <div class="max-w-7xl mx-auto space-y-4">
+
+
+                    <!-- REKAP STOK SELURUH JEJARING -->
+                    <div class="space-y-4">
+                        <!-- Page Header Card -->
+                        <div
+                            class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                            <div>
+                                <h3
+                                    class="font-extrabold text-gray-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
+                                    <i class="fas fa-table-list text-emerald-500"></i> Laporan Rekap Stok Seluruh
+                                    Jejaring
+                                </h3>
+                                <p class="text-xs text-gray-400 dark:text-slate-400 mt-0.5">Matriks pemantauan stok
+                                    obat
+                                    (APBD & JKN) di seluruh unit jejaring puskesmas</p>
+                            </div>
+                            <div class="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
+                                <!-- Search -->
+                                <div class="relative flex-1 md:w-56">
+                                    <input type="text" x-model.debounce.300ms="searchLaporanSeluruhJejaring"
+                                        placeholder="Cari obat..."
+                                        class="w-full border-gray-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm border focus:ring-emerald-500 px-3 pr-8 py-2 text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 outline-none shadow-sm">
+                                    <button x-show="searchLaporanSeluruhJejaring"
+                                        @click="searchLaporanSeluruhJejaring = ''"
+                                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
+                                </div>
+                                <!-- Category Filter -->
+                                <select x-model="filterKategoriLaporanJejaring"
+                                    class="border-gray-300 dark:border-slate-700 rounded-xl text-xs border focus:ring-emerald-500 px-3 py-2 text-gray-700 dark:text-slate-200 font-medium bg-white dark:bg-slate-900 shadow-sm cursor-pointer outline-none">
+                                    <option value="semua">Semua Kategori</option>
+                                    <template x-for="kat in kategoriList" :key="kat">
+                                        <option :value="kat" x-text="kat"></option>
+                                    </template>
+                                    <option value="Tanpa Kategori">Tanpa Kategori / Lainnya</option>
+                                </select>
+                                <!-- Refresh Button -->
+                                <button @click="fetchAdminLaporanJejaring()" :disabled="isLoadingLaporanJejaring"
+                                    class="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-emerald-200/60 dark:border-emerald-800/40 disabled:opacity-50">
+                                    <i class="fas fa-sync-alt" :class="isLoadingLaporanJejaring ? 'fa-spin' : ''"></i>
+                                    Refresh
+                                </button>
+                                <!-- Export Excel Button -->
+                                <button @click="exportLaporanStokJejaring()"
+                                    class="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-500/20 active:scale-95 transform-gpu cursor-pointer">
+                                    <i class="fas fa-file-excel text-sm"></i>
+                                    <span>Export Excel</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Summary Stats Bar -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span
+                                    class="text-[10px] font-extrabold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Total
+                                    Unit Jejaring</span>
+                                <div class="text-xl font-black text-gray-800 dark:text-slate-100 mt-1"
+                                    x-text="jejaringList.length || 0"></div>
+                            </div>
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span
+                                    class="text-[10px] font-extrabold text-green-600 dark:text-green-400 uppercase tracking-wider block">Total
+                                    Stok APBD</span>
+                                <div class="text-xl font-black text-green-700 dark:text-green-300 mt-1"
+                                    x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAPBD || 0), 0).toLocaleString('id-ID')">
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span
+                                    class="text-[10px] font-extrabold text-purple-600 dark:text-purple-400 uppercase tracking-wider block">Total
+                                    Stok JKN</span>
+                                <div class="text-xl font-black text-purple-700 dark:text-purple-300 mt-1"
+                                    x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalJKN || 0), 0).toLocaleString('id-ID')">
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-700/80 shadow-sm">
+                                <span
+                                    class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Grand
+                                    Total Seluruhnya</span>
+                                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1"
+                                    x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAkhir || 0), 0).toLocaleString('id-ID')">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Main Wide Matrix Table -->
+                        <div
+                            class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/80 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table
+                                    class="w-full text-left text-xs text-gray-600 dark:text-slate-300 whitespace-nowrap">
+                                    <thead>
+                                        <!-- Tier 1 Header -->
+                                        <tr
+                                            class="bg-slate-100 dark:bg-slate-900/80 text-gray-700 dark:text-slate-200 uppercase font-extrabold border-b border-gray-200 dark:border-slate-700">
+                                            <th rowspan="2"
+                                                class="px-4 py-3 bg-slate-100 dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 min-w-[14rem]">
+                                                Nama Obat</th>
+                                            <th rowspan="2"
+                                                class="px-2 py-3 text-center border-r border-gray-200 dark:border-slate-700 max-w-[4.5rem] text-[10px]">
+                                                Satuan</th>
+
+                                            <!-- Gudang Farmasi Column Header (Gudang Utama) -->
+                                            <th colspan="2"
+                                                class="px-3 py-2 text-center border-r border-gray-200 dark:border-slate-700 bg-emerald-100/70 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 tracking-wider font-extrabold">
+                                                GUDANG FARMASI
+                                            </th>
+
+                                            <!-- Dynamic Columns per Jejaring -->
+                                            <template x-for="j in jejaringList" :key="j.id || j.namaDesa">
+                                                <th colspan="2"
+                                                    class="px-3 py-2 text-center border-r border-gray-200 dark:border-slate-700 bg-blue-50/70 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 tracking-wider">
+                                                    <span x-text="j.namaDesa"></span>
+                                                </th>
+                                            </template>
+
+                                            <!-- Total Columns -->
+                                            <th colspan="3"
+                                                class="px-4 py-2 text-center bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 tracking-wider font-black">
+                                                TOTAL KESELURUHAN
+                                            </th>
+                                        </tr>
+
+                                        <!-- Tier 2 Header -->
+                                        <tr
+                                            class="bg-slate-50 dark:bg-slate-900/50 text-gray-600 dark:text-slate-400 uppercase text-[10px] font-bold border-b border-gray-200 dark:border-slate-700">
+                                            <template x-for="(col, cIdx) in jejaringSubHeaders" :key="'sub_' + cIdx">
+                                                <th class="px-3 py-1.5 text-center font-bold w-16"
+                                                    :class="col.type === 'APBD' ? 'text-green-700 dark:text-green-400 bg-green-50/40 dark:bg-green-950/20' : 'text-purple-700 dark:text-purple-400 bg-purple-50/40 dark:bg-purple-950/20 border-r border-gray-200 dark:border-slate-700'"
+                                                    x-text="col.label"></th>
+                                            </template>
+                                            <th
+                                                class="px-3 py-1.5 text-center text-green-800 dark:text-green-300 bg-green-100/50 dark:bg-green-900/30 w-20">
+                                                TOTAL APBD</th>
+                                            <th
+                                                class="px-3 py-1.5 text-center text-purple-800 dark:text-purple-300 bg-purple-100/50 dark:bg-purple-900/30 w-20">
+                                                TOTAL JKN</th>
+                                            <th
+                                                class="px-3 py-1.5 text-center text-emerald-900 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-900/50 w-24">
+                                                TOTAL AKHIR</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="(row, idx) in flatGroupedLaporanRekapStokJejaring"
+                                            :key="'row_' + idx">
+                                            <tr
+                                                :class="row._isGroupHeader ? 'bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-200/70 dark:border-amber-900/40' : 'border-b border-gray-100 dark:border-slate-700/60 hover:bg-blue-50/30 dark:hover:bg-slate-700/40 transition'">
+                                                <!-- Category Header Row -->
+                                                <template x-if="row._isGroupHeader">
+                                                    <td :colspan="((jejaringList.length + 1) * 2) + 5"
+                                                        class="px-4 py-2 font-extrabold text-amber-900 dark:text-amber-300 uppercase tracking-wider text-xs">
+                                                        <div class="flex items-center gap-2">
+                                                            <i class="fas fa-folder-open text-amber-500"></i>
+                                                            <span x-text="row._groupKategori"></span>
+                                                            <span
+                                                                class="ml-auto text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-white/60 dark:bg-amber-900/40 rounded-full px-2 py-0.5">
+                                                                <span x-text="row._groupCount"></span> obat
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </template>
+
+                                                <!-- Medicine Row: Sticky Name Column -->
+                                                <template x-if="!row._isGroupHeader">
+                                                    <td
+                                                        class="px-4 py-2.5 font-bold text-gray-800 dark:text-slate-200 bg-white dark:bg-slate-800 border-r border-gray-150 dark:border-slate-700/80 uppercase">
+                                                        <div class="line-clamp-2 leading-tight whitespace-normal max-w-[15rem]"
+                                                            x-text="row.nama" :title="row.nama"></div>
+                                                    </td>
+                                                </template>
+
+                                                <!-- Medicine Row: Satuan Column -->
+                                                <template x-if="!row._isGroupHeader">
+                                                    <td class="px-2 py-2 text-center text-gray-500 dark:text-slate-400 border-r border-gray-100 dark:border-slate-700/60 text-[10px] max-w-[4.5rem] truncate uppercase"
+                                                        x-text="row.satuan" :title="row.satuan"></td>
+                                                </template>
+
+                                                <!-- Dynamic Stocks per Unit (Gudang & Jejaring) -->
+                                                <template x-if="!row._isGroupHeader">
+                                                    <template x-for="cell in (row.columns || [])" :key="cell.key">
+                                                        <td class="px-3 py-2.5 text-center font-bold"
+                                                            :class="cell.isAPBD ? (cell.hasStock ? 'text-green-700 dark:text-green-400' : 'text-gray-300 dark:text-slate-600') : (cell.hasStock ? 'text-purple-700 dark:text-purple-400 border-r border-gray-100 dark:border-slate-700/60' : 'text-gray-300 dark:text-slate-600 border-r border-gray-100 dark:border-slate-700/60')"
+                                                            x-text="cell.val"></td>
+                                                    </template>
+                                                </template>
+
+                                                <!-- Summary Columns -->
+                                                <template x-if="!row._isGroupHeader">
+                                                    <td class="px-3 py-2.5 text-center font-black text-green-800 dark:text-green-300 bg-green-50/30 dark:bg-green-950/10"
+                                                        x-text="row.totalAPBD || 0"></td>
+                                                </template>
+                                                <template x-if="!row._isGroupHeader">
+                                                    <td class="px-3 py-2.5 text-center font-black text-purple-800 dark:text-purple-300 bg-purple-50/30 dark:bg-purple-950/10"
+                                                        x-text="row.totalJKN || 0"></td>
+                                                </template>
+                                                <template x-if="!row._isGroupHeader">
+                                                    <td class="px-3 py-2.5 text-center font-black text-base bg-emerald-50 dark:bg-emerald-950/30"
+                                                        :class="row.totalAkhir > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-300 dark:text-slate-600'"
+                                                        x-text="row.totalAkhir || 0"></td>
+                                                </template>
+                                            </tr>
+                                        </template>
+
+                                        <tr x-show="isLoadingLaporanJejaring">
+                                            <td :colspan="((jejaringList.length + 1) * 2) + 5"
+                                                class="p-10 text-center text-emerald-600 dark:text-emerald-400 font-bold">
+                                                <i
+                                                    class="fas fa-spinner fa-spin text-3xl mb-3 block text-emerald-500"></i>
+                                                Memuat data rekap stok seluruh jejaring...
+                                            </td>
+                                        </tr>
+                                        <tr x-show="!isLoadingLaporanJejaring && laporanRekapStokJejaring.length === 0">
+                                            <td :colspan="((jejaringList.length + 1) * 2) + 5"
+                                                class="p-12 text-center text-gray-400 dark:text-slate-500">
+                                                <i
+                                                    class="fas fa-search text-3xl mb-3 block text-gray-300 dark:text-slate-600"></i>
+                                                Tidak ada data obat yang sesuai filter.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+
+                                    <!-- Table Summary Footer Row -->
+                                    <tfoot x-show="laporanRekapStokJejaring.length > 0"
+                                        class="bg-slate-100 dark:bg-slate-900 font-extrabold text-gray-800 dark:text-slate-100 border-t-2 border-gray-300 dark:border-slate-600">
+                                        <tr>
+                                            <td class="px-4 py-3 bg-slate-100 dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700"
+                                                colspan="2">
+                                                TOTAL SELURUH OBAT
+                                            </td>
+                                            <template x-for="(col, cIdx) in jejaringSubHeaders" :key="'foot_' + cIdx">
+                                                <td class="px-3 py-3 text-center"
+                                                    :class="col.type === 'APBD' ? 'text-green-700 dark:text-green-400' : 'text-purple-700 dark:text-purple-400 border-r border-gray-200 dark:border-slate-700'"
+                                                    x-text="col.type === 'APBD' ? laporanRekapStokJejaring.reduce((a, b) => a + ((b.perJejaring[col.desa] && b.perJejaring[col.desa].apbd) || 0), 0).toLocaleString('id-ID') : laporanRekapStokJejaring.reduce((a, b) => a + ((b.perJejaring[col.desa] && b.perJejaring[col.desa].jkn) || 0), 0).toLocaleString('id-ID')">
+                                                </td>
+                                            </template>
+                                            <td class="px-3 py-3 text-center text-green-800 dark:text-green-300 bg-green-100/60 dark:bg-green-950/40"
+                                                x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAPBD || 0), 0).toLocaleString('id-ID')">
+                                            </td>
+                                            <td class="px-3 py-3 text-center text-purple-800 dark:text-purple-300 bg-purple-100/60 dark:bg-purple-950/40"
+                                                x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalJKN || 0), 0).toLocaleString('id-ID')">
+                                            </td>
+                                            <td class="px-3 py-3 text-center text-emerald-700 dark:text-emerald-300 text-sm bg-emerald-100 dark:bg-emerald-950/60"
+                                                x-text="laporanRekapStokJejaring.reduce((a, b) => a + (b.totalAkhir || 0), 0).toLocaleString('id-ID')">
+                                            </td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            <!-- Data Summary (semua baris tampil, tanpa pagination) -->
+                            <div
+                                class="px-4 py-3 border-t border-gray-100 dark:border-slate-700/80 bg-gray-50/50 dark:bg-slate-800/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                                <div class="text-sm text-gray-500 dark:text-slate-400">
+                                    Total <span class="font-bold text-gray-800 dark:text-slate-200"
+                                        x-text="laporanRekapStokJejaring.length"></span> obat
+                                </div>
+                                <div class="text-sm text-gray-500 dark:text-slate-400 flex items-center gap-2">
+                                    <i class="fas fa-folder text-amber-500"></i>
+                                    <span class="font-bold text-gray-800 dark:text-slate-200"
+                                        x-text="flatGroupedLaporanRekapStokJejaring.filter(r => r._isGroupHeader).length"></span>
+                                    kategori
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </template>
+        </div>

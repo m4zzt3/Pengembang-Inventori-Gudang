@@ -3,6 +3,7 @@ node_modules/
 
 # Local build outputs
 dist/
+_backup/
 
 # IDE and temporary files
 .vscode/

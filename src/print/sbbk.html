@@ -1,0 +1,193 @@
+    <!-- Hidden Print Area for SBBK -->
+    <div id="print-section"
+        style="display: none; padding: 40px; background: white !important; color: black !important; font-family: 'Times New Roman', serif;">
+
+        <!-- Style overrides to force white background and black text in both light and dark mode -->
+        <style>
+            #print-section,
+            #print-section * {
+                background: white !important;
+                background-color: white !important;
+                color: black !important;
+            }
+
+            #print-section table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+                background-color: white !important;
+            }
+
+            #print-section td {
+                background-color: white !important;
+                border: none !important;
+                color: black !important;
+            }
+
+            #print-section .obat-table th,
+            #print-section .obat-table td {
+                border: 1px solid black !important;
+                background-color: white !important;
+            }
+
+            #print-section thead th {
+                background: white !important;
+                background-color: white !important;
+                color: black !important;
+                font-weight: bold !important;
+            }
+
+            #print-section .sumber-apbd {
+                color: #16a34a !important;
+                font-weight: bold !important;
+                background-color: white !important;
+            }
+
+            #print-section .sumber-jkn {
+                color: #9333ea !important;
+                font-weight: bold !important;
+                background-color: white !important;
+            }
+
+            #print-section .pemberian-qty {
+                color: #1e3a8a !important;
+                font-weight: bold !important;
+                background-color: white !important;
+            }
+        </style>
+
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 20px;">
+            <!-- Logo Kiri -->
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw" alt="Logo Pemkab"
+                    style="width: 100%; height: auto;">
+            </div>
+
+            <!-- Teks Tengah -->
+            <div style="flex-grow: 1; text-align: center; padding: 0 15px;">
+                <h1 style="font-size: 20px; font-weight: bold; margin: 0; line-height: 1.2;" x-text="appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO'">PEMERINTAH KABUPATEN
+                    BOJONEGORO</h1>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0; line-height: 1.2;" x-text="appSettings.dinasKesehatan || 'DINAS KESEHATAN'">DINAS KESEHATAN</h2>
+                <h2 style="font-size: 18px; font-weight: bold; margin: 2px 0 5px 0; line-height: 1.2;" x-text="appSettings.namaPuskesmas || 'PUSKESMAS SEKAR'">PUSKESMAS SEKAR
+                </h2>
+                <p style="margin: 0; font-size: 12px;" x-text="appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro'">Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro</p>
+            </div>
+
+            <!-- Logo Kanan -->
+            <div style="width: 80px; flex-shrink: 0;">
+                <img src="https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4"
+                    alt="Logo Bakti Husada" style="width: 100%; height: auto;">
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h3 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">SURAT BUKTI BARANG
+                KELUAR (SBBK)</h3>
+        </div>
+
+        <table style="width: 100%; margin-bottom: 20px; font-size: 14px;">
+            <tr>
+                <td style="width: 150px; padding: 4px 0; border: none !important;"><strong>No. Permintaan</strong></td>
+                <td style="width: 10px; border: none !important;">:</td>
+                <td x-text="printData['ID Permintaan']" style="border: none !important;"></td>
+
+                <td style="width: 100px; padding: 4px 0; border: none !important;"><strong>Tanggal</strong></td>
+                <td style="width: 10px; border: none !important;">:</td>
+                <td x-text="printData['Tanggal']" style="border: none !important;"></td>
+            </tr>
+            <tr>
+                <td style="padding: 4px 0; border: none !important;"><strong>Unit / Jejaring Tujuan</strong></td>
+                <td style="border: none !important;">:</td>
+                <td colspan="4" x-text="printData['Unit/Jejaring']" style="font-weight: bold; border: none !important;">
+                </td>
+            </tr>
+        </table>
+
+        <table class="obat-table"
+            style="width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 14px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+            <thead>
+                <tr>
+                    <th style="padding: 8px 4px; width: 30px; text-align: center;">No.</th>
+                    <th style="padding: 8px 4px; text-align: left; white-space: nowrap;">Nama Obat / Barang</th>
+                    <th style="padding: 8px 4px; width: 50px; text-align: center;">Satuan</th>
+                    <th style="padding: 8px 4px; width: 60px; text-align: center;">Jml Diminta</th>
+                    <th style="padding: 8px 4px; width: 65px; text-align: center;">Pemberian</th>
+                    <th style="padding: 8px 4px; width: 60px; text-align: center;">Sumber</th>
+                    <th style="padding: 8px 4px; width: 150px; text-align: center; white-space: nowrap;">No. Batch & ED
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-if="printData['Detail Obat (JSON)']">
+                    <template x-for="(item, index) in printData['Detail Obat (JSON)']" :key="index">
+                        <tr style="border: 1px solid black !important;">
+                            <!-- Category Header Row -->
+                            <template x-if="item._isCategoryHeader">
+                                <td colspan="7"
+                                    style="padding: 6px 8px; font-weight: bold; background-color: #f3f4f6 !important; font-size: 13px; text-transform: uppercase; border: 1px solid black !important;">
+                                    <span x-text="item.kategori"></span>
+                                    <span style="font-size: 11px; font-weight: normal; color: #555;"
+                                        x-text="' (' + item.count + ' obat)'"></span>
+                                </td>
+                            </template>
+
+                            <!-- Medicine Row -->
+                            <template x-if="!item._isCategoryHeader">
+                                <td style="padding: 6px 4px; text-align: center; border: 1px solid black !important;"
+                                    x-text="item.no || (index + 1)"></td>
+                            </template>
+                            <template x-if="!item._isCategoryHeader">
+                                <td style="padding: 6px 4px; font-weight: 500; font-size: 12px; white-space: nowrap; border: 1px solid black !important;"
+                                    x-text="item.namaObat"></td>
+                            </template>
+                            <template x-if="!item._isCategoryHeader">
+                                <td style="padding: 6px 4px; text-align: center; border: 1px solid black !important;"
+                                    x-text="item.satuan"></td>
+                            </template>
+                            <template x-if="!item._isCategoryHeader">
+                                <td style="padding: 6px 4px; text-align: center; border: 1px solid black !important;"
+                                    x-text="item.jumlah"></td>
+                            </template>
+                            <template x-if="!item._isCategoryHeader">
+                                <td class="pemberian-qty"
+                                    style="padding: 6px 4px; text-align: center; border: 1px solid black !important;"
+                                    x-text="item.pemberian !== undefined ? item.pemberian : ''"></td>
+                            </template>
+                            <template x-if="!item._isCategoryHeader">
+                                <td :class="item.sumberDana === 'APBD' ? 'sumber-apbd' : (item.sumberDana === 'JKN' ? 'sumber-jkn' : '')"
+                                    style="padding: 6px 4px; text-align: center; border: 1px solid black !important;"
+                                    x-text="item.sumberDana || ''"></td>
+                            </template>
+                            <template x-if="!item._isCategoryHeader">
+                                <td
+                                    style="padding: 6px 4px; font-size: 10px; text-align: center; white-space: nowrap; border: 1px solid black !important;">
+                                    <span x-text="item.noBatch || '-'"></span> / <span x-text="formatDisplayED(item.ed)"></span>
+                                </td>
+                            </template>
+                        </tr>
+                    </template>
+                </template>
+            </tbody>
+        </table>
+
+        <table style="width: 100%; border: none; margin-top: 30px; font-size: 14px; page-break-inside: avoid; break-inside: avoid;">
+            <tr>
+                <td style="text-align: center; width: 33%;">
+                    Mengetahui,<br><span x-text="appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas'">Kepala Puskesmas</span><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;" x-text="appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M'">SUKIR, S.Kep, Ns,. M.M</span><br>
+                    <span x-show="appSettings.nipKepalaPuskesmas" x-text="'NIP. ' + appSettings.nipKepalaPuskesmas">NIP. 19730601 199503 1 004</span>
+                </td>
+                <td style="text-align: center; width: 33%;">
+                    <span x-text="(appSettings.jabatanPetugas || 'Petugas Gudang Farmasi') + ','">Petugas Gudang Farmasi,</span><br><br><br><br><br>
+                    <span style="font-weight: bold; text-decoration: underline;" x-text="appSettings.namaPetugas || 'TEGUH BUDIONO'">TEGUH BUDIONO</span>
+                    <div x-show="appSettings.nipPetugas" style="font-size: 13px;" x-text="'NIP. ' + appSettings.nipPetugas"></div>
+                </td>
+                <td style="text-align: center; width: 33%;">
+                    Penerima Barang,<br>
+                    <span x-text="printData['Unit/Jejaring']"
+                        style="font-weight: bold; text-decoration: underline;"></span><br><br><br><br>
+                    (.............................................)
+                </td>
+            </tr>
+        </table>
+    </div>

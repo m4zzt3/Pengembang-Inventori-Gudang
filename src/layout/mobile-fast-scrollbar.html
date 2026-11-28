@@ -1,0 +1,22 @@
+        <!-- Mobile Fast Scrollbar Sidebar (only visible on admin-inventori page on mobile) -->
+        <div id="mobile-fast-scrollbar-container"
+            x-show="currentPage === 'admin-inventori' || currentPage === 'jejaring-inventori'" x-cloak
+            class="fixed right-1.5 top-20 bottom-[5.5rem] w-8 z-40 flex flex-col items-center justify-center md:hidden select-none"
+            style="touch-action: none;">
+
+            <!-- Draggable Track Area -->
+            <div id="mobile-fast-scrollbar" class="w-full h-full flex items-center justify-center cursor-pointer py-1"
+                @touchstart="handleFastScrollTouch($event)" @touchmove="handleFastScrollTouch($event)"
+                @mousedown="handleFastScrollMouse($event)">
+                <!-- Visual Track Line -->
+                <div class="w-1.5 h-full bg-gray-200/60 dark:bg-slate-700/60 rounded-full relative">
+                    <!-- Draggable Thumb -->
+                    <div id="fast-scroll-thumb"
+                        class="absolute w-4 h-12 left-1/2 -translate-x-1/2 bg-blue-600/90 dark:bg-blue-500/90 rounded-full shadow-lg border border-white/50 active:bg-blue-700 active:scale-95 transition-colors"
+                        style="top: 0px; touch-action: none;">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Bottom Navigation Bar removed in favor of floating bottom navbar -->

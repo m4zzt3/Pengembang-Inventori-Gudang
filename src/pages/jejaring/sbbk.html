@@ -1,0 +1,132 @@
+            <!-- Jejaring SBBK (Stok Masuk) Page -->
+            <div x-show="currentPage === 'jejaring-sbbk'" x-cloak
+                class="absolute inset-0 overflow-y-auto p-6 pb-24 md:pb-6" style="display: none;">
+                <template x-if="currentPage === 'jejaring-sbbk'">
+                    <div class="max-w-6xl mx-auto">
+                        <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                            <div
+                                class="p-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-white flex-wrap gap-2">
+                                <div class="flex space-x-2 items-center">
+                                    <h3 class="font-extrabold text-gray-800 text-sm hidden sm:block mr-2">Riwayat Stok
+                                        Masuk
+                                    </h3>
+                                    <div class="relative">
+                                        <input type="text" x-model.debounce.300ms="searchStokKeluar"
+                                            placeholder="Cari tanggal/unit..."
+                                            class="border-gray-200 rounded-xl px-3 pr-8 py-2 text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 w-48 sm:w-64 outline-none transition">
+                                        <button x-show="searchStokKeluar" @click="searchStokKeluar = ''"
+                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 leading-none">
+                                            <i class="fas fa-times text-sm"></i>
+                                        </button>
+                                    </div>
+                                    <input type="month" x-model="filterBulanStokKeluar"
+                                        class="border-gray-200 rounded-xl text-sm border focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 px-3 py-2 text-gray-700 bg-white shadow-sm outline-none w-40 transition">
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button @click="fetchData()"
+                                        class="px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-sm font-medium hover:bg-blue-100 transition flex items-center gap-1.5">
+                                        <i class="fas fa-sync-alt text-xs"></i> Refresh
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Desktop Table -->
+                            <div class="hidden sm:block overflow-x-auto">
+                                <table class="w-full text-left text-xs text-gray-600">
+                                    <thead class="bg-gray-100 text-gray-700 uppercase">
+                                        <tr>
+                                            <th class="px-4 py-3">Tanggal</th>
+                                            <th class="px-4 py-3">Pengirim</th>
+                                            <th class="px-4 py-3">Daftar Obat</th>
+                                            <th class="px-4 py-3 text-center">Jml Item</th>
+                                            <th class="px-4 py-3 text-center w-28">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="group in filteredGroupedStokKeluar"
+                                            :key="group.tanggal + group.unitTujuan">
+                                            <tr class="border-b hover:bg-gray-50">
+                                                <td class="px-4 py-3 font-medium whitespace-nowrap"
+                                                    x-text="group.tanggal">
+                                                </td>
+                                                <td class="px-4 py-3"
+                                                    x-text="group.pengirim || 'Gudang Farmasi Puskesmas Sekar'"></td>
+                                                <td class="px-4 py-3">
+                                                    <div class="max-h-12 overflow-y-auto text-xs">
+                                                        <template x-for="item in group.obatList"
+                                                            :key="item['ID Keluar']">
+                                                            <span class="block"
+                                                                x-text="item['Nama Obat'] + ' (' + item['Jumlah'] + ')'"></span>
+                                                        </template>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-3 text-center font-bold" x-text="group.totalItems">
+                                                </td>
+                                                <td class="px-4 py-3 text-center">
+                                                    <div class="flex justify-center space-x-1.5">
+                                                        <button
+                                                            @click="openModalDetailStok('Detail SBBK', group.obatList, group)"
+                                                            class="text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded text-xs font-medium"
+                                                            title="Detail">
+                                                            <i class="fas fa-eye"></i>
+                                                        </button>
+                                                        <button @click="printStokKeluar(group)"
+                                                            class="text-gray-600 bg-gray-100 hover:bg-gray-200 px-2.5 py-1.5 rounded text-xs font-medium"
+                                                            title="Cetak SBBK">
+                                                            <i class="fas fa-print"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <tr x-show="filteredGroupedStokKeluar.length === 0">
+                                            <td colspan="5" class="px-4 py-12 text-center text-gray-500">
+                                                <i class="fas fa-receipt text-3xl mb-3 text-gray-300 block"></i>
+                                                Tidak ada data stok masuk ditemukan untuk jejaring ini.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Mobile Cards -->
+                            <div class="block sm:hidden p-4 space-y-3">
+                                <template x-for="group in filteredGroupedStokKeluar"
+                                    :key="group.tanggal + group.unitTujuan">
+                                    <div @click="openModalDetailStok('Detail SBBK', group.obatList, group)"
+                                        class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm active:scale-[0.98] transition-transform cursor-pointer">
+                                        <div class="flex justify-between items-start mb-3">
+                                            <div>
+                                                <p class="text-xs font-bold text-gray-600" x-text="group.tanggal"></p>
+                                                <p class="text-xs text-gray-400 mt-0.5"
+                                                    x-text="'Pengirim: ' + (group.pengirim || 'Gudang Farmasi Puskesmas Sekar')">
+                                                </p>
+                                            </div>
+                                            <span
+                                                class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full"
+                                                x-text="group.totalItems + ' item'"></span>
+                                        </div>
+                                        <div class="border-t border-gray-50 pt-2">
+                                            <template x-for="item in group.obatList.slice(0, 3)"
+                                                :key="item['ID Keluar']">
+                                                <p class="text-xs text-gray-600 flex justify-between">
+                                                    <span x-text="item['Nama Obat']"></span>
+                                                    <span class="font-bold" x-text="item['Jumlah']"></span>
+                                                </p>
+                                            </template>
+                                            <p x-show="group.obatList.length > 3"
+                                                class="text-xs text-blue-500 font-bold mt-1">+<span
+                                                    x-text="group.obatList.length - 3"></span> lainnya</p>
+                                        </div>
+                                    </div>
+                                </template>
+                                <div x-show="filteredGroupedStokKeluar.length === 0"
+                                    class="text-center py-12 text-gray-500 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+                                    <i class="fas fa-receipt text-3xl mb-3 text-gray-300 block"></i>
+                                    Tidak ada data stok masuk ditemukan.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>

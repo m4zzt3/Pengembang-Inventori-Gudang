@@ -1,0 +1,202 @@
+    <!-- Sidebar -->
+    <aside
+        :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0', isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100']"
+        class="w-64 shrink-0 border-r shadow-xl flex flex-col transition-transform duration-300 ease-in-out transform-gpu z-[65] absolute md:relative h-full bg-white dark:bg-slate-800">
+        <div class="p-6 border-b flex items-center space-x-3"
+            :class="isDarkMode ? 'border-slate-700' : 'border-gray-100'">
+            <div
+                class="w-11 h-11 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-blue-500/30 transition-transform hover:scale-105 transform-gpu">
+                <i class="fas fa-pills"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-lg leading-tight tracking-tight"
+                    :class="isDarkMode ? 'text-white' : 'text-gray-800'">Gudang Farmasi</h1>
+                <p class="text-xs font-medium" :class="isDarkMode ? 'text-slate-400' : 'text-gray-400'">Puskesmas Sekar
+                </p>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto py-4 pb-6 md:pb-4">
+            <!-- Public Menus -->
+            <div class="px-4 mb-2">
+                <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
+                    :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Menu Utama</p>
+                <a x-show="loginData.role !== 'jejaring'" @click="navigateTo('dashboard')"
+                    :class="currentPage === 'dashboard' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-chart-pie w-5 text-center"></i>
+                    <span class="text-sm">Dashboard</span>
+                </a>
+                <a @click="navigateTo('public-inventori')"
+                    :class="currentPage === 'public-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-th-large w-5 text-center"></i>
+                    <span class="text-sm">Katalog Gudang</span>
+                </a>
+                <a @click="navigateTo('public-sbbk')"
+                    :class="currentPage === 'public-sbbk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-receipt w-5 text-center"></i>
+                    <span class="text-sm">SBBK</span>
+                </a>
+            </div>
+
+            <!-- Jejaring Menu (Untuk Desa/Jejaring yang login) -->
+            <div x-show="isLoggedIn && loginData.role === 'jejaring'" class="px-4 mb-2 mt-4 pt-4"
+                :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100/80'">
+                <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
+                    :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Menu Jejaring</p>
+                <a @click="navigateTo('jejaring-dashboard')"
+                    :class="currentPage === 'jejaring-dashboard' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-chart-pie w-5 text-center"></i>
+                    <span class="text-sm">Dashboard</span>
+                </a>
+                <a @click="navigateTo('jejaring-inventori')"
+                    :class="currentPage === 'jejaring-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-boxes w-5 text-center"></i>
+                    <span class="text-sm">Inventori</span>
+                </a>
+                <a @click="navigateTo('jejaring-sbbk')"
+                    :class="currentPage === 'jejaring-sbbk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-receipt w-5 text-center"></i>
+                    <span class="text-sm">Stok Masuk</span>
+                </a>
+                <a @click="navigateTo('stok-opname')"
+                    :class="currentPage === 'stok-opname' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-clipboard-check w-5 text-center"></i>
+                    <span class="text-sm">Stok Opname</span>
+                </a>
+                <a @click="navigateTo('jejaring-permintaan')"
+                    :class="currentPage === 'jejaring-permintaan' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-clipboard-list w-5 text-center"></i>
+                    <span class="text-sm">Permintaan</span>
+                </a>
+            </div>
+
+            <!-- Admin Menus -->
+            <div x-show="isLoggedIn && loginData.role !== 'jejaring'" class="px-4 mb-2 mt-4 pt-4"
+                :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100/80'">
+                <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
+                    :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Manajemen Admin</p>
+                <a @click="currentPage = 'admin-permintaan'; sidebarOpen = false"
+                    :class="currentPage === 'admin-permintaan' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-clipboard-list w-5 text-center"></i>
+                    <span class="text-sm">Daftar Permintaan</span>
+                </a>
+                <a @click="currentPage = 'admin-inventori'; sidebarOpen = false"
+                    :class="currentPage === 'admin-inventori' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-boxes w-5 text-center"></i>
+                    <span class="text-sm">Inventori Obat</span>
+                </a>
+                <a @click="currentPage = 'admin-stok-masuk'; sidebarOpen = false"
+                    :class="currentPage === 'admin-stok-masuk' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-truck-loading w-5 text-center"></i>
+                    <span class="text-sm">Stok Masuk</span>
+                </a>
+                <a @click="currentPage = 'admin-stok-keluar'; sidebarOpen = false"
+                    :class="currentPage === 'admin-stok-keluar' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-dolly text-center w-5"></i>
+                    <span class="text-sm">Stok Keluar</span>
+                </a>
+                <a @click="currentPage = 'admin-analisa-stok'; sidebarOpen = false"
+                    :class="currentPage === 'admin-analisa-stok' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-chart-line text-center w-5"></i>
+                    <span class="text-sm">Laporan Analisa Stok</span>
+                </a>
+                <a x-show="loginData.role === 'admin'"
+                    @click="currentPage = 'admin-laporan-penerimaan'; sidebarOpen = false"
+                    :class="currentPage === 'admin-laporan-penerimaan' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-file-invoice-dollar w-5 text-center"
+                        :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
+                    <span class="text-sm">Laporan Penerimaan Obat</span>
+                </a>
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-menus'; sidebarOpen = false"
+                    :class="currentPage === 'admin-menus' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-bars-staggered w-5 text-center"></i>
+                    <span class="text-sm">Pengaturan Menu</span>
+                </a>
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-pengaturan-cetak'; initSettingsForm(); sidebarOpen = false"
+                    :class="currentPage === 'admin-pengaturan-cetak' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-print w-5 text-center"
+                        :class="isDarkMode ? 'text-violet-400' : 'text-violet-500'"></i>
+                    <span class="text-sm">Pengaturan Cetak</span>
+                </a>
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-users'; sidebarOpen = false"
+                    :class="currentPage === 'admin-users' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mt-2 pt-2"
+                    :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100'">
+                    <i class="fas fa-user-cog w-5 text-center"
+                        :class="isDarkMode ? 'text-blue-400' : 'text-blue-500'"></i>
+                    <span class="font-medium text-sm" :class="isDarkMode ? 'text-blue-400' : 'text-blue-600'">Manajemen
+                        User</span>
+                </a>
+                <a x-show="loginData.role === 'admin'" @click="currentPage = 'admin-jejaring'; sidebarOpen = false"
+                    :class="currentPage === 'admin-jejaring' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1"
+                    :class="isDarkMode ? '' : ''">
+                    <i class="fas fa-network-wired w-5 text-center"
+                        :class="isDarkMode ? 'text-amber-400' : 'text-amber-500'"></i>
+                    <span class="text-sm">Manajemen Jejaring</span>
+                </a>
+                <a x-show="loginData.role === 'admin'"
+                    @click="currentPage = 'admin-laporan-jejaring'; sidebarOpen = false"
+                    :class="currentPage === 'admin-laporan-jejaring' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-table-list w-5 text-center"
+                        :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
+                    <span class="text-sm">Laporan Stok Jejaring</span>
+                </a>
+                <a x-show="loginData.role === 'admin'"
+                    @click="currentPage = 'admin-pemantauan-opname'; sidebarOpen = false"
+                    :class="currentPage === 'admin-pemantauan-opname' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
+                    class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <i class="fas fa-clipboard-check w-5 text-center"
+                        :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-500'"></i>
+                    <span class="text-sm">Pantau Opname Jejaring</span>
+                </a>
+            </div>
+
+            <!-- Custom Menus -->
+            <div x-show="customMenus.length > 0" class="px-4 mb-2 mt-4 pt-4"
+                :class="isDarkMode ? 'border-t border-slate-700' : 'border-t border-gray-100'">
+                <p class="text-[10px] font-bold uppercase tracking-widest mb-3 pl-3"
+                    :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'">Menu Lainnya</p>
+                <template x-for="menu in customMenus" :key="menu.id">
+                    <div class="mb-1">
+                        <!-- Render if multiple links or valid array format -->
+                        <template x-if="menu.links && menu.links.length > 0">
+                            <a @click="openCustomMenuPage(menu)"
+                                :class="currentPage === 'custom-' + menu.id ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-gray-50')"
+                                class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition">
+                                <i :class="menu.icon || 'fas fa-folder'" class="w-5 text-center flex-shrink-0"></i>
+                                <span x-text="menu.nama" class="truncate text-sm whitespace-nowrap"></span>
+                            </a>
+                        </template>
+                        <!-- Fallback for legacy single link without array -->
+                        <template x-if="!menu.links || menu.links.length === 0">
+                            <a :href="menu.link" target="_blank"
+                                :class="isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-gray-50'"
+                                class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl transition">
+                                <i :class="menu.icon || 'fas fa-link'" class="w-5 text-center flex-shrink-0"
+                                    :class="isDarkMode ? 'text-slate-500' : 'text-gray-400'"></i>
+                                <span x-text="menu.nama" class="truncate text-sm whitespace-nowrap"></span>
+                            </a>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </aside>
