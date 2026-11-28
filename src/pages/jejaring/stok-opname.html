@@ -22,7 +22,7 @@
                                             </span>
                                         </div>
                                         <p class="text-[11px] sm:text-xs text-amber-900/80 dark:text-amber-300/90 leading-relaxed max-w-3xl">
-                                            Semua obat yang memiliki stok di sistem (<strong class="text-amber-950 dark:text-amber-100 font-bold">Obat Tersedia</strong>) <strong class="text-amber-950 dark:text-amber-100">wajib diisi</strong> nilai fisik nyatanya (<span class="font-bold text-emerald-700 dark:text-emerald-400">Real APBD & Real JKN</span>), meskipun jumlah stoknya masih sama / tidak berubah. Setelah lengkap, klik <strong class="font-black text-emerald-700 dark:text-emerald-300">"Simpan Opname"</strong> untuk menyimpan ke database.
+                                            Semua obat yang memiliki stok di sistem (<strong class="text-amber-950 dark:text-amber-100 font-bold">Obat Tersedia</strong>) <strong class="text-amber-950 dark:text-amber-100">wajib diisi</strong> nilai fisik nyatanya (<span class="font-bold text-emerald-700 dark:text-emerald-400">Stok Real APBD &amp; Stok Real JKN</span>), meskipun jumlah stoknya masih sama / tidak berubah. Setelah lengkap, klik <strong class="font-black text-emerald-700 dark:text-emerald-300">"Simpan Opname"</strong> untuk menyimpan ke database.
                                         </p>
                                     </div>
                                 </div>
@@ -153,19 +153,19 @@
                                                     class="px-4 py-3 text-left bg-gray-50 border-r border-gray-200 min-w-[20rem] md:min-w-[24rem]">
                                                     Nama Obat</th>
                                                 <th class="px-3 py-3 text-center w-28 max-w-[7rem]">Satuan</th>
-                                                <th class="px-3 py-3 text-center text-green-700 bg-green-50">Stok APBD
+                                                <th class="px-3 py-3 text-center text-green-700 bg-green-50">Stok Sistem APBD
                                                 </th>
-                                                <th class="px-3 py-3 text-center text-emerald-700 bg-emerald-50">Real
+                                                <th class="px-3 py-3 text-center text-emerald-700 bg-emerald-50 border-r border-gray-200">Stok Real
                                                     APBD
                                                 </th>
                                                 <th
-                                                    class="px-3 py-3 text-center text-emerald-800 bg-emerald-100/50 border-r border-gray-200">
+                                                    class="hidden px-3 py-3 text-center text-emerald-800 bg-emerald-100/50 border-r border-gray-200">
                                                     Selisih</th>
-                                                <th class="px-3 py-3 text-center text-purple-700 bg-purple-50">Stok JKN
+                                                <th class="px-3 py-3 text-center text-purple-700 bg-purple-50">Stok Sistem JKN
                                                 </th>
-                                                <th class="px-3 py-3 text-center text-teal-700 bg-teal-50">Real JKN</th>
+                                                <th class="px-3 py-3 text-center text-teal-700 bg-teal-50">Stok Real JKN</th>
                                                 <th
-                                                    class="px-3 py-3 text-center text-teal-800 bg-teal-100/50 border-r border-gray-200">
+                                                    class="hidden px-3 py-3 text-center text-teal-800 bg-teal-100/50 border-r border-gray-200">
                                                     Selisih</th>
                                             </tr>
                                         </thead>
@@ -189,13 +189,13 @@
                                                     <!-- APBD -->
                                                     <td class="px-2 py-2 text-center font-bold text-green-700 bg-green-50/30"
                                                         x-text="item.stokAPBD || 0"></td>
-                                                    <td class="px-2 py-2 text-center">
+                                                    <td class="px-2 py-2 text-center border-r border-gray-200">
                                                         <input type="number" x-model="item.realAPBD" min="0"
                                                             class="w-16 text-center border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition"
                                                             :class="item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined ? 'bg-emerald-50 border-emerald-300' : 'bg-gray-50'"
                                                             placeholder="0">
                                                     </td>
-                                                    <td class="px-2 py-2 text-center font-bold border-r border-gray-200"
+                                                    <td class="hidden px-2 py-2 text-center font-bold border-r border-gray-200"
                                                         x-text="getSelisihText(item.stokAPBD, item.realAPBD)"
                                                         :class="getSelisihClass(item.stokAPBD, item.realAPBD)">
                                                     </td>
@@ -209,14 +209,14 @@
                                                             :class="item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined ? 'bg-teal-50 border-teal-300' : 'bg-gray-50'"
                                                             placeholder="0">
                                                     </td>
-                                                    <td class="px-2 py-2 text-center font-bold"
+                                                    <td class="hidden px-2 py-2 text-center font-bold"
                                                         x-text="getSelisihText(item.stokJKN, item.realJKN)"
                                                         :class="getSelisihClass(item.stokJKN, item.realJKN)">
                                                     </td>
                                                 </tr>
                                             </template>
                                             <tr x-show="filteredListOpname.length === 0">
-                                                <td colspan="8" class="px-4 py-12 text-center text-gray-500">
+                                                <td colspan="6" class="px-4 py-12 text-center text-gray-500">
                                                     <i class="fas fa-box-open text-3xl mb-3 text-gray-300"></i>
                                                     <p>Tidak ada data obat.</p>
                                                 </td>
@@ -257,21 +257,21 @@
                                                     <div class="flex items-center justify-between">
                                                         <span
                                                             class="text-[10px] font-extrabold text-green-700 dark:text-green-400 uppercase tracking-wider">APBD</span>
-                                                        <span class="text-xs font-bold text-gray-500">Stok: <strong
+                                                        <span class="text-xs font-bold text-gray-500">Stok Sistem: <strong
                                                                 class="text-green-700 dark:text-green-400"
                                                                 x-text="item.stokAPBD || 0"></strong></span>
                                                     </div>
                                                     <div class="flex items-center gap-2">
                                                         <div class="flex-1">
                                                             <label
-                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Fisik
-                                                                (Real)</label>
+                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Stok Real
+                                                                APBD</label>
                                                             <input type="number" x-model="item.realAPBD" min="0"
                                                                 placeholder="0"
                                                                 class="w-full text-center border rounded-lg px-2 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition"
                                                                 :class="item.realAPBD !== null && item.realAPBD !== '' && item.realAPBD !== undefined ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-extrabold' : 'bg-white border-gray-300 text-gray-700'">
                                                         </div>
-                                                        <div class="w-20 text-right">
+                                                        <div class="hidden w-20 text-right">
                                                             <label
                                                                 class="text-[9px] font-bold text-gray-400 block mb-0.5">Selisih</label>
                                                             <span class="text-xs font-extrabold block"
@@ -287,21 +287,21 @@
                                                     <div class="flex items-center justify-between">
                                                         <span
                                                             class="text-[10px] font-extrabold text-purple-700 dark:text-purple-400 uppercase tracking-wider">JKN</span>
-                                                        <span class="text-xs font-bold text-gray-500">Stok: <strong
+                                                        <span class="text-xs font-bold text-gray-500">Stok Sistem: <strong
                                                                 class="text-purple-700 dark:text-purple-400"
                                                                 x-text="item.stokJKN || 0"></strong></span>
                                                     </div>
                                                     <div class="flex items-center gap-2">
                                                         <div class="flex-1">
                                                             <label
-                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Fisik
-                                                                (Real)</label>
+                                                                class="text-[9px] font-bold text-gray-400 block mb-0.5">Stok Real
+                                                                JKN</label>
                                                             <input type="number" x-model="item.realJKN" min="0"
                                                                 placeholder="0"
                                                                 class="w-full text-center border rounded-lg px-2 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition"
                                                                 :class="item.realJKN !== null && item.realJKN !== '' && item.realJKN !== undefined ? 'bg-teal-50 border-teal-400 text-teal-900 font-extrabold' : 'bg-white border-gray-300 text-gray-700'">
                                                         </div>
-                                                        <div class="w-20 text-right">
+                                                        <div class="hidden w-20 text-right">
                                                             <label
                                                                 class="text-[9px] font-bold text-gray-400 block mb-0.5">Selisih</label>
                                                             <span class="text-xs font-extrabold block"

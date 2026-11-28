@@ -149,9 +149,11 @@
             listOpname: [],
             filterBulanInventori: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), // Default current month YYYY-MM
             filterSatuTahun: false,
-            filterBulanPermintaan: '', // Filter bulan untuk permintaan
-            filterBulanStokMasuk: '',
-            filterBulanStokKeluar: '',
+            filterBulanPermintaan: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), // Default bulan aktif (Admin)
+            filterBulanStokMasuk: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), // Default bulan aktif (Admin)
+            filterBulanStokKeluar: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), // Default bulan aktif (Admin)
+            filterBulanJejaringPermintaan: '',
+            filterBulanSbbk: '',
             filterAnalisaBulan: '1',
             filterAnalisaJenis: 'kekurangan',
 

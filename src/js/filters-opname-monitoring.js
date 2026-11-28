@@ -162,14 +162,15 @@
             },
             get filteredGroupedStokKeluar() {
                 if (this.currentPage !== 'admin-stok-keluar' && this.currentPage !== 'public-sbbk' && this.currentPage !== 'jejaring-sbbk') return this._cachedFilteredStokKeluar || [];
-                const depKey = `${this.currentPage}_${this.filterBulanStokKeluar}_${this.searchStokKeluar}_${this._dataUpdateToken}`;
+                const activeMonthFilter = this.currentPage === 'admin-stok-keluar' ? this.filterBulanStokKeluar : this.filterBulanSbbk;
+                const depKey = `${this.currentPage}_${activeMonthFilter}_${this.searchStokKeluar}_${this._dataUpdateToken}`;
                 if (this._filteredStokKeluarKey === depKey && this._cachedFilteredStokKeluar) {
                     return this._cachedFilteredStokKeluar;
                 }
                 let result = this.groupedStokKeluar;
 
-                if (this.filterBulanStokKeluar) {
-                    const [selYear, selMonth] = this.filterBulanStokKeluar.split('-').map(Number);
+                if (activeMonthFilter) {
+                    const [selYear, selMonth] = activeMonthFilter.split('-').map(Number);
                     result = result.filter(g => {
                         if (!g.tanggal) return false;
                         const parts = g.tanggal.split(' ')[0].split('/');
@@ -287,7 +288,7 @@
 
             get filteredJejaringPermintaan() {
                 if (this.currentPage !== 'jejaring-permintaan') return this._cachedFilteredJejaringPermintaan || [];
-                const depKey = `${this.currentPage}_${this.filterBulanPermintaan}_${this.searchPermintaan}_${this.statusPermintaan}_${this._dataUpdateToken}`;
+                const depKey = `${this.currentPage}_${this.filterBulanJejaringPermintaan}_${this.searchPermintaan}_${this.statusPermintaan}_${this._dataUpdateToken}`;
                 if (this._filteredPermintaanKey === depKey && this._cachedFilteredJejaringPermintaan) {
                     return this._cachedFilteredJejaringPermintaan;
                 }
@@ -316,8 +317,8 @@
                     return getTime(b) - getTime(a);
                 });
 
-                if (this.filterBulanPermintaan) {
-                    const [selYear, selMonth] = this.filterBulanPermintaan.split('-').map(Number);
+                if (this.filterBulanJejaringPermintaan) {
+                    const [selYear, selMonth] = this.filterBulanJejaringPermintaan.split('-').map(Number);
                     result = result.filter(req => {
                         if (!req['Tanggal']) return false;
                         const parts = req['Tanggal'].split(' ')[0].split('/');
