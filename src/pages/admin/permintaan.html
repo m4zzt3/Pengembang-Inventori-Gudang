@@ -71,12 +71,18 @@
                                                 </span>
                                             </td>
                                             <td class="px-4 py-3 text-right flex justify-end space-x-2">
-                                                <!-- Action: Cetak (Hanya Selesai/Divalidasi) -->
+                                                <!-- Action: Cetak & Simpan Gambar (Hanya Selesai/Divalidasi) -->
                                                 <button x-show="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi'"
                                                     @click="printSBBK(req)"
                                                     class="text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded"
                                                     title="Cetak SBBK">
                                                     <i class="fas fa-print"></i>
+                                                </button>
+                                                <button x-show="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi'"
+                                                    @click="downloadSBBKImage(req)"
+                                                    class="text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded"
+                                                    title="Simpan Gambar SBBK (PNG / ZIP)">
+                                                    <i class="fas fa-image"></i>
                                                 </button>
                                                 <!-- Action: Validasi (Hanya Menunggu) -->
                                                 <button x-show="req['Status'] === 'Menunggu' && loginData.role === 'admin'"
@@ -146,6 +152,12 @@
                                             class="btn-ripple flex-1 py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200/80 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
                                             <i class="fas fa-print"></i>
                                             <span>Cetak SBBK</span>
+                                        </button>
+                                        <button x-show="req['Status'] === 'Selesai' || req['Status'] === 'Divalidasi'"
+                                            @click="downloadSBBKImage(req)"
+                                            class="btn-ripple flex-1 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200/80 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+                                            <i class="fas fa-image"></i>
+                                            <span>Simpan Gambar</span>
                                         </button>
                                     </div>
                                 </div>

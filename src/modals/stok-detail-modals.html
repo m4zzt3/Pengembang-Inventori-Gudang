@@ -519,11 +519,16 @@
             <div
                 class="px-4 py-3.5 sm:px-6 sm:py-4 border-t bg-gray-50 rounded-b-2xl flex flex-col sm:flex-row sm:justify-end shrink-0 gap-2 sm:gap-3">
                 <div class="flex items-center gap-2 w-full sm:w-auto">
-                    <!-- Cetak Bukti (Khusus Keluar/SBBK) -->
+                    <!-- Cetak Bukti & Simpan Gambar (Khusus Keluar/SBBK) -->
                     <button x-show="modalDetailStok.isKeluar && modalDetailStok.currentGroup"
                         @click="printStokKeluar(modalDetailStok.currentGroup)"
                         class="flex-1 sm:flex-initial px-4 py-2.5 sm:py-2 bg-emerald-600 text-white rounded-xl sm:rounded-lg hover:bg-emerald-700 text-xs sm:text-sm font-semibold shadow-sm active:scale-95 transform-gpu transition flex items-center justify-center whitespace-nowrap">
                         <i class="fas fa-print mr-1.5"></i> Cetak Bukti
+                    </button>
+                    <button x-show="modalDetailStok.isKeluar && modalDetailStok.currentGroup"
+                        @click="downloadSBBKImageFromGroup(modalDetailStok.currentGroup)"
+                        class="flex-1 sm:flex-initial px-4 py-2.5 sm:py-2 bg-indigo-600 text-white rounded-xl sm:rounded-lg hover:bg-indigo-700 text-xs sm:text-sm font-semibold shadow-sm active:scale-95 transform-gpu transition flex items-center justify-center whitespace-nowrap">
+                        <i class="fas fa-image mr-1.5"></i> Simpan Gambar
                     </button>
 
                     <!-- Tombol Hapus Muncul Hanya Untuk Admin -->

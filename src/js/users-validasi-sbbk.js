@@ -1079,3 +1079,483 @@
                 const html = this.generateSBBKHtml(dataToPrint);
                 this.printHtmlViaIframe(html);
             },
+
+            _loadExternalScriptOnce(src, globalName) {
+                return new Promise((resolve, reject) => {
+                    if (window[globalName]) return resolve(window[globalName]);
+                    const existing = document.querySelector(`script[src="${src}"]`);
+                    if (existing) {
+                        const wait = setInterval(() => {
+                            if (window[globalName]) {
+                                clearInterval(wait);
+                                resolve(window[globalName]);
+                            }
+                        }, 50);
+                        setTimeout(() => {
+                            clearInterval(wait);
+                            if (window[globalName]) resolve(window[globalName]);
+                            else reject(new Error('Gagal memuat library ' + globalName));
+                        }, 15000);
+                        return;
+                    }
+                    const s = document.createElement('script');
+                    s.src = src;
+                    s.onload = () => window[globalName] ? resolve(window[globalName]) : reject(new Error(globalName + ' tidak tersedia'));
+                    s.onerror = () => reject(new Error('Gagal mengunduh library ' + globalName));
+                    document.head.appendChild(s);
+                });
+            },
+
+            async _fetchImageAsDataUrl(url) {
+                window.__SBBK_LOGO_CACHE__ = window.__SBBK_LOGO_CACHE__ || {};
+                if (window.__SBBK_LOGO_CACHE__[url]) return window.__SBBK_LOGO_CACHE__[url];
+                try {
+                    const res = await fetch(url, { mode: 'cors' });
+                    if (!res.ok) return url;
+                    const blob = await res.blob();
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(blob);
+                    });
+                    window.__SBBK_LOGO_CACHE__[url] = dataUrl;
+                    return dataUrl;
+                } catch (e) {
+                    return url;
+                }
+            },
+
+            _escapeSBBKHtml(val) {
+                return String(val === null || val === undefined ? '' : val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            },
+
+            _sanitizeFilename(str) {
+                return String(str || '')
+                    .trim()
+                    .replace(/[\/\\:*?"<>|]+/g, '-')
+                    .replace(/\s+/g, '_')
+                    .replace(/_+/g, '_')
+                    .replace(/^[-_]+|[-_]+$/g, '') || 'SBBK';
+            },
+
+            _buildSBBKCaptureRowHtml(item, index) {
+                if (item._isCategoryHeader) {
+                    return `
+                        <tr style="border: 1px solid #000; background-color: #f3f4f6;">
+                            <td colspan="7" style="border: 1px solid #000; padding: 6px 8px; font-weight: bold; font-size: 13px; text-transform: uppercase; background-color: #f3f4f6; color: #000;">
+                                ${this._escapeSBBKHtml(item.kategori || '')} <span style="font-size: 11px; font-weight: normal; color: #555;">(${item.count || 0} obat)</span>
+                            </td>
+                        </tr>
+                    `;
+                }
+                const sumberColor = item.sumberDana === 'APBD' ? '#16a34a' : (item.sumberDana === 'JKN' ? '#9333ea' : '#000000');
+                return `
+                    <tr style="border: 1px solid #000; background-color: #ffffff;">
+                        <td style="border: 1px solid #000; padding: 6px 4px; text-align: center; color: #000;">${this._escapeSBBKHtml(item.no || (index + 1))}</td>
+                        <td style="border: 1px solid #000; padding: 6px 6px; font-weight: 500; font-size: 12px; color: #000; word-break: break-word; line-height: 1.25;">${this._escapeSBBKHtml(item.namaObat || '')}</td>
+                        <td style="border: 1px solid #000; padding: 6px 4px; text-align: center; color: #000;">${this._escapeSBBKHtml(item.satuan || '')}</td>
+                        <td style="border: 1px solid #000; padding: 6px 4px; text-align: center; color: #000;">${item.jumlah !== undefined ? this._escapeSBBKHtml(item.jumlah) : ''}</td>
+                        <td style="border: 1px solid #000; padding: 6px 4px; text-align: center; color: #1e3a8a; font-weight: bold;">${item.pemberian !== undefined ? this._escapeSBBKHtml(item.pemberian) : ''}</td>
+                        <td style="border: 1px solid #000; padding: 6px 4px; text-align: center; font-weight: bold; color: ${sumberColor};">${this._escapeSBBKHtml(item.sumberDana || '')}</td>
+                        <td style="border: 1px solid #000; padding: 6px 4px; font-size: 11px; text-align: center; white-space: nowrap; color: #000;">${this._escapeSBBKHtml(item.noBatch || '-')} / ${this._escapeSBBKHtml(this.formatDisplayED(item.ed))}</td>
+                    </tr>
+                `;
+            },
+
+            _crc32Bytes(bytes) {
+                let crc = 0xffffffff;
+                for (let i = 0; i < bytes.length; i++) {
+                    crc ^= bytes[i];
+                    for (let j = 0; j < 8; j++) {
+                        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+                    }
+                }
+                return (crc ^ 0xffffffff) >>> 0;
+            },
+
+            async _setPngDpi(pngBlob, dpi = 300) {
+                try {
+                    const buf = await pngBlob.arrayBuffer();
+                    const src = new Uint8Array(buf);
+                    // Validasi signature PNG (89 50 4E 47 0D 0A 1A 0A)
+                    if (src.length < 33 || src[0] !== 0x89 || src[1] !== 0x50 || src[2] !== 0x4e || src[3] !== 0x47) {
+                        return pngBlob;
+                    }
+
+                    // Buat chunk pHYs (21 byte: 4 length + 4 type + 9 data + 4 crc)
+                    const ppm = Math.round(dpi / 0.0254); // 300 DPI = 11811 px/meter
+                    const physChunk = new Uint8Array(21);
+                    const physView = new DataView(physChunk.buffer);
+                    physView.setUint32(0, 9, false); // panjang data = 9 byte
+                    physChunk[4] = 0x70; // 'p'
+                    physChunk[5] = 0x48; // 'H'
+                    physChunk[6] = 0x59; // 'Y'
+                    physChunk[7] = 0x73; // 's'
+                    physView.setUint32(8, ppm, false);  // X px/meter
+                    physView.setUint32(12, ppm, false); // Y px/meter
+                    physChunk[16] = 1;                  // unit: meter
+                    const crc = this._crc32Bytes(physChunk.subarray(4, 17));
+                    physView.setUint32(17, crc, false);
+
+                    // Sisipkan pHYs tepat setelah IHDR (dan ganti jika sudah ada pHYs)
+                    const srcView = new DataView(buf);
+                    const parts = [src.subarray(0, 8)];
+                    let offset = 8;
+                    let inserted = false;
+
+                    while (offset + 12 <= src.length) {
+                        const chunkLen = srcView.getUint32(offset, false);
+                        const chunkTotal = 12 + chunkLen;
+                        if (offset + chunkTotal > src.length) {
+                            return pngBlob;
+                        }
+                        const type = String.fromCharCode(src[offset + 4], src[offset + 5], src[offset + 6], src[offset + 7]);
+                        if (type === 'pHYs') {
+                            if (!inserted) {
+                                parts.push(physChunk);
+                                inserted = true;
+                            }
+                        } else {
+                            parts.push(src.subarray(offset, offset + chunkTotal));
+                            if (type === 'IHDR' && !inserted) {
+                                parts.push(physChunk);
+                                inserted = true;
+                            }
+                        }
+                        offset += chunkTotal;
+                    }
+
+                    return new Blob(parts, { type: 'image/png' });
+                } catch (e) {
+                    return pngBlob;
+                }
+            },
+
+            _triggerBlobDownload(blob, filename) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            },
+
+            async downloadSBBKImageFromData(data) {
+                const idPermintaan = data['ID Permintaan'] || '-';
+                const tanggal = data['Tanggal'] || '-';
+                const unitTujuan = data['Unit/Jejaring'] || '-';
+                const items = Array.isArray(data['Detail Obat (JSON)']) ? data['Detail Obat (JSON)'] : [];
+
+                Swal.fire({
+                    title: 'Menyiapkan Gambar SBBK...',
+                    text: 'Sedang merender lembar SBBK, mohon tunggu sebentar.',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
+                    heightAuto: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                let captureRoot = null;
+                try {
+                    const logoKiriUrl = 'https://lh3.googleusercontent.com/u/0/d/1OcAlBObUw6Xa_tU5mAx8U2lLv55VDtyw';
+                    const logoKananUrl = 'https://lh3.googleusercontent.com/u/0/d/1DXv6uRXIm4gJ_uCtvAYb2r_qBx39UHn4';
+
+                    const [html2canvasFn, JSZipCtor, logoKiriSrc, logoKananSrc] = await Promise.all([
+                        this._loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'html2canvas'),
+                        this._loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'JSZip'),
+                        this._fetchImageAsDataUrl(logoKiriUrl),
+                        this._fetchImageAsDataUrl(logoKananUrl)
+                    ]);
+
+                    // Dimensi standar A4 Portrait pada 96 DPI (210mm x 297mm)
+                    const PAGE_W = 794;
+                    const PAGE_H = 1123;
+                    const PAD_Y = 38;
+                    const PAD_X = 56;
+                    const CONTENT_W = PAGE_W - (PAD_X * 2);
+                    const CONTENT_H = PAGE_H - (PAD_Y * 2) - 24; // Sisakan ruang untuk nomor halaman saat >1 lembar
+
+                    const headerHtml = `
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px double #000; padding-bottom: 10px; margin-bottom: 18px;">
+                            <div style="width: 76px; flex-shrink: 0;">
+                                <img src="${logoKiriSrc}" crossorigin="anonymous" alt="Logo Pemkab" style="width: 76px; height: auto; display: block;">
+                            </div>
+                            <div style="flex-grow: 1; text-align: center; padding: 0 12px; color: #000;">
+                                <div style="font-size: 19px; font-weight: bold; margin: 0; line-height: 1.2;">${this._escapeSBBKHtml(this.appSettings.pemerintahKabupaten || 'PEMERINTAH KABUPATEN BOJONEGORO')}</div>
+                                <div style="font-size: 17px; font-weight: bold; margin: 2px 0; line-height: 1.2;">${this._escapeSBBKHtml(this.appSettings.dinasKesehatan || 'DINAS KESEHATAN')}</div>
+                                <div style="font-size: 17px; font-weight: bold; margin: 2px 0 4px 0; line-height: 1.2;">${this._escapeSBBKHtml(this.appSettings.namaPuskesmas || 'PUSKESMAS SEKAR')}</div>
+                                <div style="margin: 0; font-size: 12px;">${this._escapeSBBKHtml(this.appSettings.alamatPuskesmas || 'Jl. Raya Sekar No. 01 Kec. Sekar - Bojonegoro')}</div>
+                            </div>
+                            <div style="width: 76px; flex-shrink: 0;">
+                                <img src="${logoKananSrc}" crossorigin="anonymous" alt="Logo Bakti Husada" style="width: 76px; height: auto; display: block;">
+                            </div>
+                        </div>
+                        <div style="text-align: center; margin-bottom: 16px;">
+                            <div style="font-size: 17px; font-weight: bold; text-decoration: underline; margin: 0; color: #000;">SURAT BUKTI BARANG KELUAR (SBBK)</div>
+                        </div>
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 13.5px; color: #000;">
+                            <tr>
+                                <td style="width: 155px; padding: 3px 0; border: none; color: #000;"><strong>No. Permintaan</strong></td>
+                                <td style="width: 10px; padding: 3px 0; border: none; color: #000;">:</td>
+                                <td style="padding: 3px 0; border: none; color: #000;">${this._escapeSBBKHtml(idPermintaan)}</td>
+                                <td style="width: 75px; padding: 3px 0; border: none; color: #000;"><strong>Tanggal</strong></td>
+                                <td style="width: 10px; padding: 3px 0; border: none; color: #000;">:</td>
+                                <td style="padding: 3px 0; border: none; color: #000;">${this._escapeSBBKHtml(tanggal)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 3px 0; border: none; color: #000;"><strong>Unit / Jejaring Tujuan</strong></td>
+                                <td style="padding: 3px 0; border: none; color: #000;">:</td>
+                                <td colspan="4" style="padding: 3px 0; font-weight: bold; border: none; color: #000;">${this._escapeSBBKHtml(unitTujuan)}</td>
+                            </tr>
+                        </table>
+                    `;
+
+                    const contHeaderHtml = `
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 12px; font-size: 12px; color: #000;">
+                            <div style="font-weight: bold;">SURAT BUKTI BARANG KELUAR (SBBK) — LANJUTAN</div>
+                            <div>${this._escapeSBBKHtml(unitTujuan)} &bull; ${this._escapeSBBKHtml(tanggal)}</div>
+                        </div>
+                    `;
+
+                    const tableHeadHtml = `
+                        <thead>
+                            <tr>
+                                <th style="border: 1px solid #000; padding: 7px 4px; width: 34px; text-align: center; font-weight: bold; background-color: #ffffff; color: #000;">No.</th>
+                                <th style="border: 1px solid #000; padding: 7px 6px; text-align: left; font-weight: bold; background-color: #ffffff; color: #000;">Nama Obat / Barang</th>
+                                <th style="border: 1px solid #000; padding: 7px 4px; width: 56px; text-align: center; font-weight: bold; background-color: #ffffff; color: #000;">Satuan</th>
+                                <th style="border: 1px solid #000; padding: 7px 4px; width: 60px; text-align: center; font-weight: bold; background-color: #ffffff; color: #000;">Jml Diminta</th>
+                                <th style="border: 1px solid #000; padding: 7px 4px; width: 64px; text-align: center; font-weight: bold; background-color: #ffffff; color: #000;">Pemberian</th>
+                                <th style="border: 1px solid #000; padding: 7px 4px; width: 58px; text-align: center; font-weight: bold; background-color: #ffffff; color: #000;">Sumber</th>
+                                <th style="border: 1px solid #000; padding: 7px 4px; width: 145px; text-align: center; font-weight: bold; background-color: #ffffff; color: #000; white-space: nowrap;">No. Batch &amp; ED</th>
+                            </tr>
+                        </thead>
+                    `;
+
+                    const signatureHtml = `
+                        <table style="width: 100%; border-collapse: collapse; border: none; margin-top: 24px; font-size: 13.5px; color: #000;">
+                            <tr>
+                                <td style="width: 33%; border: none; text-align: center; vertical-align: top; color: #000;">
+                                    Mengetahui,<br>${this._escapeSBBKHtml(this.appSettings.jabatanKepalaPuskesmas || 'Kepala Puskesmas')}<br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this._escapeSBBKHtml(this.appSettings.namaKepalaPuskesmas || 'SUKIR, S.Kep, Ns,. M.M')}</span><br>
+                                    ${this.appSettings.nipKepalaPuskesmas ? 'NIP. ' + this._escapeSBBKHtml(this.appSettings.nipKepalaPuskesmas) : ''}
+                                </td>
+                                <td style="width: 33%; border: none; text-align: center; vertical-align: top; color: #000;">
+                                    ${this._escapeSBBKHtml(this.appSettings.jabatanPetugas || 'Petugas Gudang Farmasi')},<br><br><br><br><br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this._escapeSBBKHtml(this.appSettings.namaPetugas || 'TEGUH BUDIONO')}</span>
+                                    ${this.appSettings.nipPetugas ? '<br>NIP. ' + this._escapeSBBKHtml(this.appSettings.nipPetugas) : ''}
+                                </td>
+                                <td style="width: 33%; border: none; text-align: center; vertical-align: top; color: #000;">
+                                    Penerima Barang,<br>
+                                    <span style="font-weight: bold; text-decoration: underline;">${this._escapeSBBKHtml(unitTujuan)}</span><br><br><br><br>
+                                    (.............................................)
+                                </td>
+                            </tr>
+                        </table>
+                    `;
+
+                    // 1. Mount container offscreen untuk mengukur tinggi tiap bagian secara presisi
+                    captureRoot = document.createElement('div');
+                    captureRoot.id = 'sbbk-capture-root';
+                    captureRoot.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${PAGE_W}px; background: #ffffff; color: #000000; font-family: 'Times New Roman', serif; z-index: -1; pointer-events: none;`;
+                    document.body.appendChild(captureRoot);
+
+                    const rowHtmlList = items.map((item, idx) => this._buildSBBKCaptureRowHtml(item, idx));
+                    const measureBox = document.createElement('div');
+                    measureBox.style.cssText = `width: ${CONTENT_W}px; box-sizing: border-box; font-family: 'Times New Roman', serif; color: #000; background: #fff;`;
+                    measureBox.innerHTML = `
+                        <div data-m="header">${headerHtml}</div>
+                        <div data-m="cont-header">${contHeaderHtml}</div>
+                        <table data-m="table" style="width: 100%; border-collapse: collapse; font-size: 13px; color: #000;">
+                            ${tableHeadHtml}
+                            <tbody>${rowHtmlList.join('')}</tbody>
+                        </table>
+                        <div data-m="signature">${signatureHtml}</div>
+                    `;
+                    captureRoot.appendChild(measureBox);
+
+                    // Tunggu logo selesai dimuat agar tinggi kop surat akurat
+                    const imgs = Array.from(measureBox.querySelectorAll('img'));
+                    await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
+                        img.onload = res;
+                        img.onerror = res;
+                        setTimeout(res, 3000);
+                    })));
+
+                    const headerH = measureBox.querySelector('[data-m="header"]').getBoundingClientRect().height;
+                    const contHeaderH = measureBox.querySelector('[data-m="cont-header"]').getBoundingClientRect().height;
+                    const theadH = measureBox.querySelector('[data-m="table"] thead').getBoundingClientRect().height;
+                    const sigH = measureBox.querySelector('[data-m="signature"]').getBoundingClientRect().height;
+                    const trEls = Array.from(measureBox.querySelectorAll('[data-m="table"] tbody tr'));
+                    const rowHeights = trEls.map(tr => tr.getBoundingClientRect().height);
+
+                    // 2. Bagi baris menjadi beberapa lembar A4 tanpa memotong baris atau meninggalkan header kategori sendirian
+                    const pages = [{ isFirstPage: true, rowsHtml: [], includeSignature: false }];
+                    let usedH = headerH + theadH;
+
+                    for (let i = 0; i < items.length; i++) {
+                        const rowH = rowHeights[i] || 28;
+                        const currentPage = pages[pages.length - 1];
+                        const isCat = !!items[i]._isCategoryHeader;
+                        const nextRowH = (isCat && i + 1 < items.length) ? (rowHeights[i + 1] || 28) : 0;
+                        const neededH = isCat ? (rowH + nextRowH) : rowH;
+
+                        if (currentPage.rowsHtml.length > 0 && (usedH + neededH > CONTENT_H)) {
+                            pages.push({ isFirstPage: false, rowsHtml: [], includeSignature: false });
+                            usedH = contHeaderH + theadH;
+                        }
+
+                        pages[pages.length - 1].rowsHtml.push(rowHtmlList[i]);
+                        usedH += rowH;
+                    }
+
+                    // Tempatkan blok tanda tangan di halaman terakhir jika muat, atau buat halaman baru
+                    if (usedH + sigH <= CONTENT_H) {
+                        pages[pages.length - 1].includeSignature = true;
+                    } else {
+                        pages.push({ isFirstPage: false, rowsHtml: [], includeSignature: true });
+                    }
+
+                    // 3. Render setiap lembar A4 dan capture sebagai PNG 300 DPI (~2481 x 3509 px)
+                    captureRoot.innerHTML = '';
+                    const TARGET_DPI = 300;
+                    const CAPTURE_SCALE = TARGET_DPI / 96; // 3.125x dari 96 DPI -> 300 DPI
+                    const totalPages = pages.length;
+                    const blobs = [];
+
+                    for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+                        const page = pages[pIdx];
+                        const pageEl = document.createElement('div');
+                        pageEl.style.cssText = `
+                            width: ${PAGE_W}px;
+                            height: ${PAGE_H}px;
+                            box-sizing: border-box;
+                            padding: ${PAD_Y}px ${PAD_X}px;
+                            background: #ffffff;
+                            color: #000000;
+                            font-family: 'Times New Roman', serif;
+                            position: relative;
+                            overflow: hidden;
+                        `;
+
+                        const tableBlockHtml = page.rowsHtml.length > 0 ? `
+                            <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #000;">
+                                ${tableHeadHtml}
+                                <tbody>${page.rowsHtml.join('')}</tbody>
+                            </table>
+                        ` : '';
+
+                        const footerHtml = totalPages > 1 ? `
+                            <div style="position: absolute; bottom: 16px; right: ${PAD_X}px; left: ${PAD_X}px; display: flex; justify-content: space-between; font-size: 11px; color: #475569;">
+                                <span>SBBK — ${this._escapeSBBKHtml(unitTujuan)}</span>
+                                <span>Halaman ${pIdx + 1} dari ${totalPages}</span>
+                            </div>
+                        ` : '';
+
+                        pageEl.innerHTML = `
+                            ${page.isFirstPage ? headerHtml : contHeaderHtml}
+                            ${tableBlockHtml}
+                            ${page.includeSignature ? signatureHtml : ''}
+                            ${footerHtml}
+                        `;
+
+                        captureRoot.appendChild(pageEl);
+
+                        // Pastikan gambar pada halaman sudah siap sebelum capture
+                        const pageImgs = Array.from(pageEl.querySelectorAll('img'));
+                        await Promise.all(pageImgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
+                            img.onload = res;
+                            img.onerror = res;
+                            setTimeout(res, 2000);
+                        })));
+
+                        const canvas = await html2canvasFn(pageEl, {
+                            scale: CAPTURE_SCALE,
+                            useCORS: true,
+                            backgroundColor: '#ffffff',
+                            width: PAGE_W,
+                            height: PAGE_H,
+                            windowWidth: PAGE_W,
+                            logging: false
+                        });
+
+                        const rawPngBlob = await new Promise((resolve, reject) => {
+                            canvas.toBlob(b => b ? resolve(b) : reject(new Error('Gagal mengonversi gambar PNG')), 'image/png');
+                        });
+                        const pngBlob = await this._setPngDpi(rawPngBlob, TARGET_DPI);
+                        blobs.push(pngBlob);
+                        captureRoot.removeChild(pageEl);
+                    }
+
+                    // 4. Download: 1 lembar -> PNG langsung, 2+ lembar -> ZIP langsung
+                    const safeUnit = this._sanitizeFilename(unitTujuan);
+                    const safeDate = this._sanitizeFilename(String(tanggal).split(' ')[0]);
+                    const baseName = `SBBK_${safeUnit}_${safeDate}`;
+
+                    if (blobs.length === 1) {
+                        this._triggerBlobDownload(blobs[0], `${baseName}.png`);
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Gambar SBBK Disimpan',
+                            text: `${baseName}.png berhasil diunduh.`,
+                            toast: true,
+                            position: 'top-end',
+                            showConfirmButton: false,
+                            timer: 2500
+                        });
+                    } else {
+                        const zip = new JSZipCtor();
+                        blobs.forEach((blob, idx) => {
+                            zip.file(`${baseName}_Lembar-${idx + 1}.png`, blob);
+                        });
+                        const zipBlob = await zip.generateAsync({ type: 'blob' });
+                        this._triggerBlobDownload(zipBlob, `${baseName}.zip`);
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'SBBK Disimpan (ZIP)',
+                            text: `${blobs.length} lembar SBBK dikemas ke ${baseName}.zip.`,
+                            toast: true,
+                            position: 'top-end',
+                            showConfirmButton: false,
+                            timer: 3000
+                        });
+                    }
+                } catch (err) {
+                    console.error('Gagal menyimpan gambar SBBK:', err);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Menyimpan Gambar',
+                        text: err.message || 'Terjadi kesalahan saat membuat gambar SBBK.',
+                        confirmButtonColor: '#dc2626'
+                    });
+                } finally {
+                    if (captureRoot && captureRoot.parentNode) {
+                        captureRoot.parentNode.removeChild(captureRoot);
+                    }
+                }
+            },
+
+            downloadSBBKImage(reqData) {
+                const dataToPrint = JSON.parse(JSON.stringify(reqData));
+                const rawList = dataToPrint['Detail Obat (JSON)'] || [];
+                dataToPrint['Detail Obat (JSON)'] = this.buildGroupedDetailObat(rawList);
+                return this.downloadSBBKImageFromData(dataToPrint);
+            },
+
+            downloadSBBKImageFromGroup(group) {
+                const rawList = (group && group.obatList) ? group.obatList : [];
+                const dataToPrint = {
+                    'ID Permintaan': (group && group.allIds && group.allIds.length > 0) ? group.allIds[0].split('-').join('') : '-',
+                    'Tanggal': (group && group.tanggal) || '',
+                    'Unit/Jejaring': (group && group.unitTujuan) || '-',
+                    'Detail Obat (JSON)': this.buildGroupedDetailObat(rawList)
+                };
+                return this.downloadSBBKImageFromData(dataToPrint);
+            },
