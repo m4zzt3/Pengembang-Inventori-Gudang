@@ -1,49 +1,54 @@
 # AGENTS.md — Gudang Farmasi PKM Sekar
 
-Gudang Farmasi (pharmacy warehouse) inventory app for Puskesmas Sekar. One Google Apps Script backend (`Kode.js`) against Google Sheets, three frontends compiled to `dist/` and hosted statically.
+Gudang Farmasi (pharmacy warehouse) inventory app for Puskesmas Sekar. One Google Apps Script backend (`apps-script/Kode.js`) against Google Sheets, modular frontend in `src/` compiled to `dist/` and hosted statically.
+
+## Folder Structure
+
+- `apps-script/` — Google Apps Script backend (`apps-script/Kode.js`).
+- `src/` — Frontend entry files (`src/Index.html`, `src/Stylesheet.html`, `src/JavaScript.html`) and modular partials (`src/js/`, `src/layout/`, `src/modals/`, `src/pages/`, `src/print/`).
+- `public/` — Static & PWA assets (`logo.png`, `manifest.json`, `sw.js`), copied to `dist/` during build.
+- `scripts/` — Build & deployment scripts (`scripts/build.js`, `scripts/deploy-firebase.bat`, `scripts/push.bat`).
+- `docs/` — Project documentation (`docs/CONFIG_PRODUKSI.md`, `docs/plans/`).
+- Root — Mandatory tooling/hosting config (`package.json`, `firebase.json`, `.firebaserc`, `vercel.json`, `.gitignore`, `AGENTS.md`, `CLAUDE.md`).
 
 ## Architecture
 
-- Backend: `Kode.js` (Google Apps Script), database: Google Sheets.
-- Three frontends sharing the same backend. Only **Gudang** uses the build-time includes; the other two are fully self-contained single files (no `<?= include(...) ?>`):
-  - **Gudang** (`Index.html` → `dist/index.html`) — Alpine.js; uses `<?= include('Stylesheet') ?>` + `<?= include('JavaScript') ?>`. Root `<body x-data="appData()">`; `appData()` lives in `JavaScript.html`. Inventory, stock in/out, requests, user management.
-  - **Apotek** (`Index Apotek.html` → `dist/apotek.html`) — React 18 via unpkg CDN, all JS inline in the file. E-Resep pharmacy app. Has its **own copy** of the API layer (`gasRun`, not `runApi`).
-  - **Jejaring demo** (`demo-jejaring.html` → `dist/demo-jejaring.html`) — self-contained Alpine.js prototype with its own `demoApp()` (does not use `appData()`).
-- Shared CSS fragment: `Stylesheet.html`. Shared JS fragment: `JavaScript.html` (Gudang only).
-- Runtime: `google.script.run` inside Apps Script, or `runApi()` → `fetchFromAppsScript()` on Vercel/localhost, which POSTs `{ action, args }` to the Web App URL.
-- `doGet()` (`Kode.js:4`) serves `Index` or `Index Apotek` via `?p=`, whitelisted against `validPages = ['Index', 'Index Apotek']` (`Kode.js:7`). `demo-jejaring.html` is **not** served by `doGet`. `doPost()` (`Kode.js:2864`) is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` (`Kode.js:2865`, 53 unique entries) are permitted. `getWebAppUrl()` is at `Kode.js:24`. Line numbers drift — grep for `function doPost` / `ALLOWED_ACTIONS` rather than trusting a hardcoded number.
+- Backend: `apps-script/Kode.js` (Google Apps Script), database: Google Sheets.
+- **Gudang** (`src/Index.html` → `dist/index.html`) — Alpine.js; uses `<?= include('Stylesheet') ?>` + `<?= include('JavaScript') ?>` + modular `src/*` partials. Root `<body x-data="appData()">`; `appData()` is assembled in `src/JavaScript.html` from `src/js/*.js`.
+- Shared CSS fragment: `src/Stylesheet.html`. Shared JS fragment: `src/JavaScript.html` + `src/js/*`.
+- Runtime: `google.script.run` inside Apps Script, or `runApi()` → `fetchFromAppsScript()` (in `src/js/api.js`) on Firebase/Vercel/localhost, which POSTs `{ action, args }` to the Web App URL.
+- `doGet()` (`apps-script/Kode.js`) serves `Index` or `Index Apotek` via `?p=`, whitelisted against `validPages`. `doPost()` is the JSON API entrypoint; only actions in `ALLOWED_ACTIONS` are permitted. Line numbers drift — grep for `function doPost` / `ALLOWED_ACTIONS` rather than trusting a hardcoded number.
 
 ## Commands
 
 ```bash
 npm install
-npm run build             # node build.js → dist/
+npm run build             # node scripts/build.js → dist/
 npm run dev               # serve dist/ locally (static only)
 npm run deploy:firebase   # build, then firebase deploy
 ```
 
-No test runner, linter, formatter, or typecheck. `npm run build` is the primary verification step. There is no dev server for the Apps Script backend — test backend logic only by deploying `Kode.js` to the Apps Script editor and loading the Web App URL. `npm run deploy:firebase` is `npm run build && firebase deploy --project gudangfarmasi-pkmsekar`.
+No test runner, linter, formatter, or typecheck. `npm run build` is the primary verification step. There is no dev server for the Apps Script backend — test backend logic only by deploying `apps-script/Kode.js` to the Apps Script editor and loading the Web App URL. `npm run deploy:firebase` is `npm run build && firebase deploy --project gudangfarmasi-pkmsekar`.
 
-Root-level `fix_sidebar.py` is a one-off historical artifact, **not** part of the build. `implementation_plan.md` and `.claude/plans/laporan-stok-jejaring.md` are completed planning docs. Do not wire any of these into tooling.
+`docs/plans/laporan-stok-jejaring.md` is a completed planning doc. Do not wire it into tooling.
 
 ## Build & deploy
 
-- **Never edit `dist/` directly**. Change source files in root and rebuild. `dist/` is gitignored.
-- `build.js` does only static assembly (there is no environment switching — see below). It: sets up PWA icons/favicon (copy local `logo-*.png`/`favicon.png`, else download from a CDN fallback), copies `manifest.json` + `sw.js` to `dist/`, injects `Stylesheet.html` + `JavaScript.html` into any `*.html` containing the `<?= include(...) ?>` / `<?!= include(...) ?>` directives (currently only `Index.html`), replaces `<?= serverData ?>` with `{}`, and writes outputs with lowercased names: `Index.html` → `index.html`, `Index Apotek.html` → `apotek.html`, other names lowercased with spaces → hyphens.
-- Only `Index.html` (capital I) exists in the repo; on Windows the filesystem is case-insensitive so `index.html` may appear — do not create a second lowercase copy.
+- **Never edit `dist/` directly**. Change source files in `src/` or `public/` and rebuild. `dist/` is gitignored.
+- `scripts/build.js` does only static assembly (there is no environment switching — see below). It: sets up PWA icons/favicon from `public/` (copy local `logo-*.png`/`favicon.png`/`logo.png`, else download from a CDN fallback), copies `public/manifest.json` + `public/sw.js` to `dist/`, resolves recursive `<?= include(...) ?>` / `<?!= include(...) ?>` directives for `src/*.html` entries (excluding `Stylesheet.html` and `JavaScript.html`), replaces `<?= serverData ?>` with `{}`, and writes outputs with lowercased names (`src/Index.html` → `dist/index.html`).
+- Only `src/Index.html` (capital I) exists in the repo; on Windows the filesystem is case-insensitive so `index.html` may appear — do not create a second lowercase copy.
 - Two hosting targets, both serving `dist/` with clean URLs: **Vercel** (`vercel.json`, `outputDirectory: dist`) and **Firebase Hosting** (`firebase.json`, `public: dist`, project `gudangfarmasi-pkmsekar` in `.firebaserc`).
-- `push.bat` runs `git add .` → commit → `git push origin main` (Vercel auto-deploys). It commits **all** untracked changes — review the staged diff first.
-- `deploy-firebase.bat` runs `node build.js` then `firebase deploy --project gudangfarmasi-pkmsekar` (falls back to the global `firebase` CLI). It has a build-failure guard.
-- `sw.js` uses stale-while-revalidate for GET requests and bypasses `script.google.com` / `script.googleusercontent.com`. **Bump `CACHE_NAME` in `sw.js`** (currently `gudang-farmasi-v7`) on releases that change cached assets.
+- `scripts/push.bat` runs `git add .` → commit → `git push origin main` + `git push dev main`. It commits **all** untracked changes — review the staged diff first.
+- `scripts/deploy-firebase.bat` runs `node scripts/build.js` then `firebase deploy --project gudangfarmasi-pkmsekar` (falls back to the global `firebase` CLI). It has a build-failure guard.
+- `public/sw.js` uses network-first for navigation and stale-while-revalidate for GET assets, bypassing `script.google.com` / `script.googleusercontent.com`. **Bump `CACHE_NAME` in `public/sw.js`** on releases that change cached assets.
 
 ## Environment switching (DEV vs PROD backend URL)
 
-**There is no automated DEV/PROD switch anymore — `build.js` ignores the `prod` argument and has no `applyEnvironment()`.** (Older docs and `CONFIG_PRODUKSI.md` describe a `node build.js prod` workflow and a `build:prod` npm script; neither exists. `CONFIG_PRODUKSI.md` documents the *manual* switch procedure and is the accurate, current reference.)
+**There is no automated DEV/PROD switch — `scripts/build.js` ignores extra arguments and has no `applyEnvironment()`.** (`docs/CONFIG_PRODUKSI.md` documents the manual switch procedure.)
 
-The active backend URL is a hardcoded source constant, so the checked-in source determines what every deploy serves:
+The active backend URL is a hardcoded source constant in `src/js/api.js`:
 
-- `JavaScript.html:42-49` — `DEV_WEB_APP_URL` / `PROD_WEB_APP_URL` constants; `WEB_APP_URLS = [ PROD_WEB_APP_URL ]` selects which one is used. Currently set to **PROD**.
-- `Index Apotek.html:48-50` — same pattern; `const webAppUrl = prodWebAppUrl;`. Currently set to **PROD**.
+- `src/js/api.js` — `DEV_WEB_APP_URL` / `PROD_WEB_APP_URL` constants; `WEB_APP_URLS = [ PROD_WEB_APP_URL ]` selects which one is used. Currently set to **PROD** (used for both production and dev/backup repos).
 
 To switch environments, edit those two selection lines, rebuild, then deploy. The `.bat` scripts do **not** switch the DB for you; whatever the source says is what ships. Flag this explicitly if the user asks about promoting DEV→PROD or vice-versa.
 

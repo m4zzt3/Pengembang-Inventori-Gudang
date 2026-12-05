@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0.."
 title Deploy Gudang Farmasi ke Firebase Hosting
 echo ========================================================
 echo   BUILD ^& DEPLOY GUDANG FARMASI PKM SEKAR KE FIREBASE
@@ -6,8 +7,8 @@ echo   Target Project: gudangfarmasi-pkmsekar
 echo ========================================================
 echo.
 
-echo [1/2] Memulai kompilasi proyek (build.js)...
-node build.js
+echo [1/2] Memulai kompilasi proyek (scripts/build.js)...
+node scripts/build.js
 if %ERRORLEVEL% NEQ 0 (
     echo.
     echo [ERROR] Build gagal! Proses deploy dibatalkan.

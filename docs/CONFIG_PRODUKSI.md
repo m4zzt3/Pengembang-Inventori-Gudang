@@ -28,10 +28,8 @@ Dokumen ini mencatat link konfigurasi **Produksi** dan **Pengembang (Development
 
 ### Cara Berpindah ke Lingkungan PRODUKSI (Production Mode)
 1. **Atur Endpoint Backend di Codebase**:
-   - Buka `JavaScript.html` line 18:
+   - Buka `src/js/api.js`:
      Ubah `const WEB_APP_URLS = [ PROD_WEB_APP_URL ];`
-   - Buka `Index Apotek.html` line 47:
-     Ubah `const webAppUrl = prodWebAppUrl;`
 2. **Build Ulang**:
    `npm run build`
 3. **Commit & Push ke GitHub Produksi**:
@@ -45,10 +43,8 @@ Dokumen ini mencatat link konfigurasi **Produksi** dan **Pengembang (Development
 
 ### Cara Berpindah ke Lingkungan PENGEMBANG (Development Mode)
 1. **Atur Endpoint Backend di Codebase**:
-   - Buka `JavaScript.html` line 18:
+   - Buka `src/js/api.js`:
      Ubah `const WEB_APP_URLS = [ DEV_WEB_APP_URL ];`
-   - Buka `Index Apotek.html` line 47:
-     Ubah `const webAppUrl = devWebAppUrl;`
 2. **Build Ulang**:
    `npm run build`
 3. **Commit & Push ke GitHub Pengembang**:

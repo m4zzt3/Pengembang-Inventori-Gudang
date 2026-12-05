@@ -4,26 +4,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 > **Referensi kanonik:** `AGENTS.md` adalah referensi utama dan terverifikasi untuk repo ini (arsitektur, perintah, build/deploy, peralihan environment, caching, model data, konvensi). Dokumen ini adalah ringkasan operasional berbahasa Indonesia; jika keduanya berbeda, **`AGENTS.md` yang berlaku** — perbarui keduanya agar tidak melenceng.
 
+## Struktur Folder
+
+- `apps-script/` — Backend Google Apps Script (`apps-script/Kode.js`).
+- `src/` — Seluruh source frontend (`src/Index.html`, `src/Stylesheet.html`, `src/JavaScript.html`, `src/js/`, `src/layout/`, `src/modals/`, `src/pages/`, `src/print/`).
+- `public/` — Aset statis & PWA (`logo.png`, `manifest.json`, `sw.js`).
+- `scripts/` — Script build & deploy (`scripts/build.js`, `scripts/deploy-firebase.bat`, `scripts/push.bat`).
+- `docs/` — Dokumentasi proyek (`docs/CONFIG_PRODUKSI.md`, `docs/plans/`).
+
 ## Ringkasan Proyek
 
-Aplikasi inventori **Gudang Farmasi Puskesmas Sekar**. Satu backend Google Apps Script (`Kode.js`) dengan database Google Sheets, melayani tiga frontend yang dikompilasi ke `dist/` lalu di-host statis.
+Aplikasi inventori **Gudang Farmasi Puskesmas Sekar**. Satu backend Google Apps Script (`apps-script/Kode.js`) dengan database Google Sheets, dan frontend modular di `src/` yang dikompilasi ke `dist/` lalu di-host statis.
 
-- **Backend:** `Kode.js` (Google Apps Script), database: Google Sheets.
-- **Gudang** (`Index.html` → `dist/index.html`) — Alpine.js. **Satu-satunya** frontend yang memakai direktif build-time `<?= include('Stylesheet') ?>` + `<?= include('JavaScript') ?>`. Root `<body x-data="appData()">`; `appData()` ada di `JavaScript.html`.
-- **Apotek** (`Index Apotek.html` → `dist/apotek.html`) — React 18 via CDN unpkg, seluruh JS inline. Aplikasi E-Resep; punya **salinan sendiri** lapisan API (`gasRun`, bukan `runApi`).
-- **Jejaring demo** (`demo-jejaring.html` → `dist/demo-jejaring.html`) — prototipe Alpine.js mandiri dengan `demoApp()` sendiri (tidak memakai `appData()`).
+- **Backend:** `apps-script/Kode.js` (Google Apps Script), database: Google Sheets.
+- **Gudang** (`src/Index.html` → `dist/index.html`) — Alpine.js; memakai direktif build-time `<?= include(...) ?>` untuk menggabungkan `src/Stylesheet.html`, `src/JavaScript.html`, `src/js/*`, dan partial HTML di `src/`.
 
 ## Perintah
 
 ```bash
 npm install
-npm run build             # node build.js → dist/
+npm run build             # node scripts/build.js → dist/
 npm run dev               # serve dist/ lokal (statis saja)
 npm run deploy:firebase   # build, lalu firebase deploy
 ```
 
 - Tidak ada test runner, linter, formatter, maupun typecheck. **`npm run build` adalah langkah verifikasi utama.**
-- Tidak ada dev server untuk backend Apps Script — uji logika backend hanya dengan meng-deploy `Kode.js` ke editor Apps Script lalu memuat Web App URL.
+- Tidak ada dev server untuk backend Apps Script — uji logika backend hanya dengan meng-deploy `apps-script/Kode.js` ke editor Apps Script lalu memuat Web App URL.
 - `npm run deploy:firebase` = `npm run build && firebase deploy --project gudangfarmasi-pkmsekar`.
 
 ## Arsitektur Backend
@@ -35,22 +41,20 @@ npm run deploy:firebase   # build, lalu firebase deploy
 
 ## Build & Deploy
 
-- **Jangan pernah mengedit `dist/` langsung.** Ubah sumber di root lalu rebuild. `dist/` di-gitignore.
-- `build.js` hanya melakukan perakitan statis (tidak ada peralihan environment otomatis). Langkahnya: menyiapkan ikon PWA/favicon (salin `logo-*.png`/`favicon.png` lokal, jika tidak ada unduh dari CDN fallback), menyalin `manifest.json` + `sw.js` ke `dist/`, menyuntikkan `Stylesheet.html` + `JavaScript.html` ke setiap `*.html` yang memuat direktif `<?= include(...) ?>`, mengganti `<?= serverData ?>` menjadi `{}`, dan menulis output dengan nama huruf kecil: `Index.html` → `index.html`, `Index Apotek.html` → `apotek.html`, nama lain di-lowercase dan spasi → tanda hubung.
-- Hanya `Index.html` (I kapital) yang ada di repo; di Windows filesystem tidak case-sensitive sehingga `index.html` bisa tampak — jangan membuat salinan huruf kecil kedua.
+- **Jangan pernah mengedit `dist/` langsung.** Ubah sumber di `src/` atau `public/` lalu rebuild. `dist/` di-gitignore.
+- `scripts/build.js` melakukan perakitan statis dari `src/` dan menyalin aset PWA dari `public/` ke `dist/`.
 - Dua target hosting, keduanya menyajikan `dist/` dengan clean URL: **Vercel** (`vercel.json`) dan **Firebase Hosting** (`firebase.json`, proyek `gudangfarmasi-pkmsekar` di `.firebaserc`).
-- `push.bat` menjalankan `git add .` → commit → `git push origin main` (Vercel auto-deploy). Ia meng-commit **semua** perubahan untracked — tinjau diff ter-staging dulu.
-- `deploy-firebase.bat` menjalankan `node build.js` lalu `firebase deploy` (fallback ke `npx firebase-tools`), dengan guard jika build gagal.
-- `sw.js` memakai stale-while-revalidate untuk request GET dan mem-bypass `script.google.com`/`script.googleusercontent.com`. **Naikkan `CACHE_NAME` di `sw.js`** (saat ini `gudang-farmasi-v6`) pada rilis yang mengubah aset ter-cache.
+- `scripts/push.bat` menjalankan `git add .` → commit → `git push origin main` + `git push dev main`. Ia meng-commit **semua** perubahan untracked — tinjau diff ter-staging dulu.
+- `scripts/deploy-firebase.bat` menjalankan `node scripts/build.js` lalu `firebase deploy` (fallback ke `npx firebase-tools`), dengan guard jika build gagal.
+- `public/sw.js` memakai network-first untuk navigasi dan stale-while-revalidate untuk aset GET, mem-bypass `script.google.com`/`script.googleusercontent.com`. **Naikkan `CACHE_NAME` di `public/sw.js`** pada rilis yang mengubah aset ter-cache.
 
 ## Peralihan Environment (DEV vs PROD)
 
-**Tidak ada lagi sakelar DEV/PROD otomatis — `build.js` mengabaikan argumen `prod` dan tidak punya `applyEnvironment()`.** URL backend aktif adalah konstanta sumber yang di-hardcode, jadi source yang di-commit menentukan apa yang dikirim setiap deploy:
+**Tidak ada sakelar DEV/PROD otomatis — `scripts/build.js` tidak mengubah URL backend.** URL backend aktif ada di `src/js/api.js`:
 
-- `JavaScript.html:42-49` — konstanta `DEV_WEB_APP_URL` / `PROD_WEB_APP_URL`; `WEB_APP_URLS = [ PROD_WEB_APP_URL ]` memilih mana yang dipakai. Saat ini **PROD**.
-- `Index Apotek.html:48-50` — pola sama; `const webAppUrl = prodWebAppUrl;`. Saat ini **PROD**.
+- `src/js/api.js` — konstanta `DEV_WEB_APP_URL` / `PROD_WEB_APP_URL`; `WEB_APP_URLS = [ PROD_WEB_APP_URL ]` memilih mana yang dipakai. Saat ini **PROD**.
 
-Untuk berpindah environment: edit dua baris pemilihan itu, rebuild, lalu deploy. Skrip `.bat` **tidak** mengalihkan DB untuk Anda. Prosedur manual ada di `CONFIG_PRODUKSI.md`.
+Prosedur manual ada di `docs/CONFIG_PRODUKSI.md`.
 
 - PROD: `AKfycbxbiO7QEnEQPoNZO_Zyrp8epYxRUFErg_8yoWN48SX74JYzcIImyzp418szDQmoDSWrKA/exec`
 - DEV: `AKfycbzjzqAXG0M4LJ_Jpnh19eg0pzO5efCURXx5Z9vjhzLhrXJXLMj2sQUpGuxTGVIgBLzJBQ/exec`

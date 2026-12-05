@@ -2,8 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const srcDir = __dirname;
-const distDir = path.join(__dirname, 'dist');
+const rootDir = path.resolve(__dirname, '..');
+const srcDir = path.join(rootDir, 'src');
+const publicDir = path.join(rootDir, 'public');
+const distDir = path.join(rootDir, 'dist');
 
 // Ensure dist directory exists
 if (!fs.existsSync(distDir)) {
@@ -35,10 +37,10 @@ async function main() {
     console.log('Starting build process...');
 
     // 1. Setup App Logo & Favicon
-    const localLogo192 = path.join(srcDir, 'logo-192.png');
-    const localLogo512 = path.join(srcDir, 'logo-512.png');
-    const localFavicon = path.join(srcDir, 'favicon.png');
-    const localLogo = path.join(srcDir, 'logo.png');
+    const localLogo192 = path.join(publicDir, 'logo-192.png');
+    const localLogo512 = path.join(publicDir, 'logo-512.png');
+    const localFavicon = path.join(publicDir, 'favicon.png');
+    const localLogo = path.join(publicDir, 'logo.png');
     const logoUrl = 'https://cdn-icons-png.flaticon.com/512/754/754877.png';
 
     const logo512Path = path.join(distDir, 'logo-512.png');
@@ -89,14 +91,14 @@ async function main() {
     }
 
     // 2. Copy manifest.json and sw.js to dist
-    const manifestSrc = path.join(srcDir, 'manifest.json');
+    const manifestSrc = path.join(publicDir, 'manifest.json');
     const manifestDest = path.join(distDir, 'manifest.json');
     if (fs.existsSync(manifestSrc)) {
         fs.copyFileSync(manifestSrc, manifestDest);
         console.log('Copied manifest.json to dist');
     }
 
-    const swSrc = path.join(srcDir, 'sw.js');
+    const swSrc = path.join(publicDir, 'sw.js');
     const swDest = path.join(distDir, 'sw.js');
     if (fs.existsSync(swSrc)) {
         fs.copyFileSync(swSrc, swDest);
@@ -108,7 +110,9 @@ async function main() {
         const hasExt = path.extname(target) !== '';
         const candidates = [
             path.join(srcDir, hasExt ? target : `${target}.html`),
-            path.join(srcDir, target)
+            path.join(srcDir, target),
+            path.join(rootDir, hasExt ? target : `${target}.html`),
+            path.join(rootDir, target)
         ];
         for (const candidate of candidates) {
             if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -136,7 +140,7 @@ async function main() {
         }
     });
 
-    // Find all root HTML entry files to compile (exclude Stylesheet.html and JavaScript.html)
+    // Find all HTML entry files in src/ to compile (exclude Stylesheet.html and JavaScript.html)
     const files = fs.readdirSync(srcDir);
     files.forEach(file => {
         if (file.endsWith('.html') && file !== 'Stylesheet.html' && file !== 'JavaScript.html') {

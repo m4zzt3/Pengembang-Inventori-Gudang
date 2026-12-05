@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0.."
 echo ==============================================
 echo       AUTOMATIC GIT PUSH TO GITHUB
 echo ==============================================
@@ -19,12 +20,16 @@ echo Membuat commit dengan pesan: "%commit_msg%"
 git commit -m "%commit_msg%"
 
 echo.
-echo Melakukan push ke GitHub (branch main)...
+echo Melakukan push ke GitHub Produksi (origin/main)...
 git push origin main
 
 echo.
+echo Melakukan push ke GitHub Pengembang/Backup (dev/main)...
+git push dev main
+
+echo.
 echo ==============================================
-echo    Push selesai! Vercel akan otomatis deploy.
+echo  Push ke origin & dev selesai! Vercel akan otomatis deploy.
 echo ==============================================
 echo.
 pause
