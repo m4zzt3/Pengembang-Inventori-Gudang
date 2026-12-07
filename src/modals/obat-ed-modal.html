@@ -1,0 +1,169 @@
+    <!-- Modal Catat Obat ED / Rusak -->
+    <div x-show="modalObatEd.show"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-center justify-center backdrop-blur-sm p-3 sm:p-4"
+        style="display: none;">
+        <div class="bg-white rounded-2xl w-full max-w-4xl shadow-2xl relative flex flex-col max-h-[92vh]">
+            <!-- Header -->
+            <div class="px-5 py-4 border-b bg-rose-50/70 flex justify-between items-center rounded-t-2xl shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                        <i class="fas fa-calendar-times"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-sm sm:text-base text-gray-800">Catat Obat Kadaluarsa (ED) / Rusak</h3>
+                        <p class="text-[11px] text-gray-500">Stok langsung dikeluarkan dari Inventori dan dicatat terpisah (tidak masuk SBBK).</p>
+                    </div>
+                </div>
+                <button @click="modalObatEd.show = false"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-white">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <!-- Info Umum -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200/80">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal Pencatatan</label>
+                        <input type="date" x-model="modalObatEd.tanggal"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Status Awal</label>
+                        <select x-model="modalObatEd.statusUmum"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400">
+                            <option value="Karantina">Karantina (Di Gudang)</option>
+                            <option value="Dimusnahkan">Dimusnahkan</option>
+                            <option value="Dikembalikan">Dikembalikan ke Dinkes / IFK</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Keterangan Umum</label>
+                        <input type="text" x-model="modalObatEd.keteranganUmum"
+                            placeholder="Misal: Karantina ED Des 2026..."
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400">
+                    </div>
+                </div>
+
+                <!-- Daftar Item Obat ED -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-600">Daftar Obat yang Dikeluarkan</h4>
+                        <button type="button" @click="addObatEdRow()"
+                            class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                            <i class="fas fa-plus"></i> Tambah Baris
+                        </button>
+                    </div>
+
+                    <template x-for="(row, rIdx) in modalObatEd.items" :key="rIdx">
+                        <div class="p-3.5 rounded-xl border border-gray-200 bg-white shadow-xs space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-rose-600" x-text="'Item #' + (rIdx + 1)"></span>
+                                <button x-show="modalObatEd.items.length > 1" type="button" @click="removeObatEdRow(rIdx)"
+                                    class="text-xs text-red-500 hover:text-red-700 font-semibold flex items-center gap-1">
+                                    <i class="fas fa-trash-alt"></i> Hapus Baris
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                                <!-- Pilih Obat (Searchable) -->
+                                <div class="md:col-span-5 relative" @click.away="row.showDropdown = false">
+                                    <label class="block text-[11px] font-bold text-gray-600 mb-1">Nama Obat</label>
+                                    <input type="text" x-model="row.tempNamaObat"
+                                        @focus="row.showDropdown = true"
+                                        @input="row.showDropdown = true; row.namaObat = ''"
+                                        placeholder="Ketik nama obat..."
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-semibold outline-none focus:border-rose-400">
+                                    <div x-show="row.showDropdown"
+                                        class="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-xl max-h-52 overflow-y-auto z-50">
+                                        <template x-for="ob in inventoriObat.filter(o => !row.tempNamaObat || String(o['Nama Obat'] || '').toLowerCase().includes(row.tempNamaObat.toLowerCase())).slice(0, 40)" :key="ob['ID'] || ob['Nama Obat']">
+                                            <div @click="selectObatForEdRow(row, ob)"
+                                                class="px-3 py-2 hover:bg-rose-50 cursor-pointer border-b border-gray-100 last:border-0 text-xs">
+                                                <div class="font-bold text-gray-800" x-text="ob['Nama Obat']"></div>
+                                                <div class="text-[10px] text-gray-500">
+                                                    APBD: <strong class="text-green-700" x-text="ob['Stok APBD'] || 0"></strong> &bull;
+                                                    JKN: <strong class="text-purple-700" x-text="ob['Stok JKN'] || 0"></strong>
+                                                    <span x-text="' (' + (ob['Satuan'] || '') + ')'"></span>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- Pilih Batch & ED -->
+                                <div class="md:col-span-4">
+                                    <label class="block text-[11px] font-bold text-gray-600 mb-1">Batch &amp; ED</label>
+                                    <template x-if="row._batches && row._batches.length > 0">
+                                        <select x-model="row.selectedBatchKey" @change="onObatEdBatchChange(row)"
+                                            class="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-xs bg-white outline-none focus:border-rose-400">
+                                            <template x-for="b in row._batches" :key="b.batch + '|' + b.ed + '|' + b.sumber">
+                                                <option :value="b.batch + '|' + b.ed + '|' + b.sumber"
+                                                    x-text="(isExpired(b.ed) ? '[EXPIRED] ' : '') + b.batch + ' • ED ' + formatDisplayED(b.ed) + ' (' + b.sumber + ': ' + b.jumlah + ')'"></option>
+                                            </template>
+                                            <option value="">Tanpa Batch Spesifik</option>
+                                        </select>
+                                    </template>
+                                    <template x-if="!row._batches || row._batches.length === 0">
+                                        <div class="grid grid-cols-2 gap-1.5">
+                                            <input type="text" x-model="row.noBatch" placeholder="No. Batch"
+                                                class="border border-gray-300 rounded-lg px-2 py-2 text-xs outline-none">
+                                            <input type="date" x-model="row.ed"
+                                                class="border border-gray-300 rounded-lg px-2 py-2 text-xs outline-none">
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <!-- Kondisi -->
+                                <div class="md:col-span-3">
+                                    <label class="block text-[11px] font-bold text-gray-600 mb-1">Kondisi</label>
+                                    <select x-model="row.kondisi"
+                                        class="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-xs bg-white outline-none">
+                                        <option value="ED">Kadaluarsa (ED)</option>
+                                        <option value="Rusak">Rusak</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 md:grid-cols-12 gap-2.5 items-end">
+                                <div class="md:col-span-3">
+                                    <label class="block text-[11px] font-bold text-gray-600 mb-1">Sumber Dana</label>
+                                    <select x-model="row.sumberDana" :disabled="!!row.selectedBatchKey" @change="onObatEdSumberChange(row)"
+                                        class="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-xs bg-white outline-none disabled:bg-gray-100">
+                                        <option value="APBD">APBD</option>
+                                        <option value="JKN">JKN</option>
+                                    </select>
+                                </div>
+
+                                <div class="md:col-span-3">
+                                    <label class="block text-[11px] font-bold text-gray-600 mb-1">
+                                        Jumlah <span x-show="row.maxStok > 0" class="text-rose-600" x-text="'(Maks: ' + row.maxStok + ')'"></span>
+                                    </label>
+                                    <input type="number" x-model.number="row.jumlah" min="1" :max="row.maxStok > 0 ? row.maxStok : null"
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-extrabold text-rose-700 outline-none focus:border-rose-400">
+                                </div>
+
+                                <div class="col-span-2 md:col-span-6">
+                                    <label class="block text-[11px] font-bold text-gray-600 mb-1">Catatan Item (Opsional)</label>
+                                    <input type="text" x-model="row.keterangan" placeholder="Kosongkan untuk pakai keterangan umum..."
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-rose-400">
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-5 py-3.5 border-t bg-gray-50 rounded-b-2xl flex items-center justify-end gap-2 shrink-0">
+                <button type="button" @click="modalObatEd.show = false"
+                    class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl text-xs sm:text-sm font-bold transition">
+                    Batal
+                </button>
+                <button type="button" @click="simpanObatEd()"
+                    class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                    <i class="fas fa-save"></i> Simpan &amp; Keluarkan dari Inventori
+                </button>
+            </div>
+        </div>
+    </div>

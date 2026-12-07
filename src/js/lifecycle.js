@@ -304,6 +304,7 @@
                     'admin-inventori': 'Data Inventori Obat',
                     'admin-stok-masuk': 'Riwayat Stok Masuk',
                     'admin-stok-keluar': 'Riwayat Stok Keluar',
+                    'admin-obat-ed': 'Catatan Obat ED / Rusak',
                     'admin-menus': 'Pengaturan Menu Eksternal',
                     'admin-users': 'Manajemen Akun User',
                     'admin-analisa-stok': 'Laporan Analisa Stok',
@@ -474,6 +475,14 @@
                     if (!this.loadedTabs.stokKeluar || this.stokKeluarList.length === 0) {
                         await this.lazyLoadStokKeluar();
                     }
+                } else if (page === 'admin-obat-ed') {
+                    if (!this.loadedTabs.obatEd) {
+                        await this.lazyLoadObatEd();
+                    }
+                } else if (page === 'admin-inventori') {
+                    if (!this.loadedTabs.obatEd && this.obatEdList.length === 0) {
+                        this.lazyLoadObatEd();
+                    }
                 } else if (page === 'admin-permintaan') {
                     if (!this.loadedTabs.permintaan || this.permintaanList.length === 0) {
                         await this.lazyLoadPermintaan();
@@ -523,6 +532,19 @@
                         this._dataUpdateToken++;
                     }
                 } catch (e) { console.warn('Lazy load Stok Keluar failed:', e); }
+                this.isSyncing = false;
+            },
+
+            async lazyLoadObatEd() {
+                this.isSyncing = true;
+                try {
+                    const data = await runApi('getObatEdList');
+                    if (Array.isArray(data)) {
+                        this.obatEdList = data.reverse();
+                        this.loadedTabs.obatEd = true;
+                        this._dataUpdateToken++;
+                    }
+                } catch (e) { console.warn('Lazy load Obat ED failed:', e); }
                 this.isSyncing = false;
             },
 
@@ -793,6 +815,11 @@
                 if (this.isLoggedIn) {
                     this.stokMasukList = Array.isArray(resData.stokMasukList) ? resData.stokMasukList : [];
                     this.stokMasukList.reverse();
+
+                    if (Array.isArray(resData.obatEdList)) {
+                        this.obatEdList = resData.obatEdList.slice().reverse();
+                        this.loadedTabs.obatEd = true;
+                    }
 
                     this.usersList = Array.isArray(resData.usersList) ? resData.usersList : [];
                     this.jejaringList = Array.isArray(resData.jejaringList) ? resData.jejaringList : [];

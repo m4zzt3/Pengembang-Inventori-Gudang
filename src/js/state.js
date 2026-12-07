@@ -7,7 +7,7 @@
             // True saat aksi stok masuk/keluar berjalan lewat startProgress() —
             // membuat indikator "Memuat" navbar tersembunyi (digantikan notif mengambang).
             actionInProgress: false,
-            loadedTabs: { stokMasuk: false, stokKeluar: false, permintaan: false, users: false, jejaring: false },
+            loadedTabs: { stokMasuk: false, stokKeluar: false, obatEd: false, permintaan: false, users: false, jejaring: false },
             loadingMessage: 'Memuat...',
             // Notif proses mengambang di pojok kanan atas (selain indikator navbar)
             progressNotif: { visible: false, message: '', subMessage: '', startedAt: 0, timerId: null, _tick: 0 },
@@ -100,6 +100,7 @@
             groupedStokMasuk: [], // Added for grouped display
             stokKeluarList: [],
             groupedStokKeluar: [], // Added for grouped display
+            obatEdList: [],
             customMenus: [],
             informasiList: [],
             usersList: [], // Data User Admin
@@ -123,6 +124,10 @@
             statusPermintaan: 'semua', // Filter status permintaan: semua/menunggu/selesai
             searchStokMasuk: '',
             searchStokKeluar: '',
+            searchObatEd: '',
+            filterBulanObatEd: '',
+            filterStatusObatEd: 'semua',
+            filterKondisiObatEd: 'semua',
             searchUser: '', // Search filter user
             searchOpname: '',
             filterStokOpname: 'tersedia',
@@ -260,6 +265,16 @@
                 oldItems: [],
                 unitTujuanUmum: '',
                 tanggal: '',
+                items: []
+            },
+
+            // Modal Catatan Obat ED / Rusak
+            modalObatEd: {
+                show: false,
+                tanggal: '',
+                kondisiUmum: 'ED',
+                statusUmum: 'Karantina',
+                keteranganUmum: '',
                 items: []
             },
 

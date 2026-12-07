@@ -1,0 +1,286 @@
+        <!-- Admin: Catatan Obat ED / Rusak -->
+        <div x-show="currentPage === 'admin-obat-ed'" x-cloak
+            class="absolute inset-0 overflow-y-auto p-3 sm:p-6 pb-28 md:pb-6" style="display: none;">
+            <template x-if="currentPage === 'admin-obat-ed'">
+                <div class="max-w-6xl mx-auto space-y-4">
+
+                    <!-- Stat Cards -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
+                                :class="obatEdStats.expiredInStock > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'">
+                                <i class="fas" :class="obatEdStats.expiredInStock > 0 ? 'fa-exclamation-triangle' : 'fa-check-circle'"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-bold uppercase text-gray-400 truncate">Batch ED di Inventori</p>
+                                <p class="text-lg font-black leading-tight"
+                                    :class="obatEdStats.expiredInStock > 0 ? 'text-rose-600' : 'text-emerald-600'"
+                                    x-text="obatEdStats.expiredInStock + ' batch'"></p>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-base shrink-0">
+                                <i class="fas fa-box-archive"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-bold uppercase text-gray-400 truncate">Status Karantina</p>
+                                <p class="text-lg font-black text-amber-600 leading-tight"
+                                    x-text="obatEdStats.karantina + ' catatan'"></p>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base shrink-0">
+                                <i class="fas fa-clipboard-check"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-bold uppercase text-gray-400 truncate">Selesai Tindak Lanjut</p>
+                                <p class="text-lg font-black text-blue-600 leading-tight"
+                                    x-text="obatEdStats.selesai + ' catatan'"></p>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-base shrink-0">
+                                <i class="fas fa-cubes"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-bold uppercase text-gray-400 truncate">Total Qty Tercatat</p>
+                                <p class="text-lg font-black text-gray-800 leading-tight"
+                                    x-text="obatEdStats.totalQty.toLocaleString('id-ID') + ' pcs'"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Deteksi Otomatis Batch Sudah ED di Inventori -->
+                    <div x-show="expiredInventoryBatches.length > 0"
+                        class="bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-4 shadow-sm space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div class="flex items-start gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                                    <i class="fas fa-calendar-times"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs sm:text-sm font-extrabold text-rose-900 dark:text-rose-200">
+                                        Terdeteksi <span x-text="expiredInventoryBatches.length"></span> Batch Sudah Lewat ED di Inventori
+                                    </h4>
+                                    <p class="text-[11px] text-rose-700/90 dark:text-rose-300/90">
+                                        Batch di bawah ini masih memiliki stok aktif di Inventori Obat. Klik <strong>Keluarkan</strong> untuk langsung memotong inventori &amp; memindahkan ke Catatan Obat ED.
+                                    </p>
+                                </div>
+                            </div>
+                            <button x-show="loginData.role === 'admin'" @click="openModalObatEdAllExpired()"
+                                class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fas fa-bolt"></i>
+                                <span>Keluarkan Semua (<span x-text="expiredInventoryBatches.length"></span>)</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                            <template x-for="(b, idx) in expiredInventoryBatches" :key="b.batchKey + '_' + idx">
+                                <div class="bg-white dark:bg-slate-800 rounded-xl p-3 border border-rose-200/80 dark:border-rose-800/50 flex items-center justify-between gap-2 shadow-xs">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs font-bold text-gray-800 truncate" x-text="b.namaObat" :title="b.namaObat"></div>
+                                        <div class="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                            <span>Batch: <strong class="text-gray-700" x-text="b.noBatch"></strong></span>
+                                            <span class="text-rose-600 font-bold">ED: <span x-text="formatDisplayED(b.ed)"></span></span>
+                                        </div>
+                                        <div class="mt-1 flex items-center gap-1.5">
+                                            <span :class="b.sumberDana === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                                class="px-1.5 py-0.5 rounded text-[10px] font-bold" x-text="b.sumberDana"></span>
+                                            <span class="text-[11px] font-extrabold text-gray-700"
+                                                x-text="b.jumlah + ' ' + (b.satuan || 'pcs')"></span>
+                                        </div>
+                                    </div>
+                                    <button x-show="loginData.role === 'admin'" @click="openModalObatEd(b)"
+                                        class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition shrink-0">
+                                        Keluarkan
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Card Utama Daftar Catatan Obat ED -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+                        <!-- Toolbar -->
+                        <div class="p-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white flex flex-col gap-3">
+                            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+                                <div class="flex items-center gap-2 flex-wrap flex-1">
+                                    <div class="relative flex items-center flex-1 min-w-[11rem] sm:max-w-xs">
+                                        <i class="fas fa-search absolute left-3 text-gray-400 text-xs pointer-events-none"></i>
+                                        <input type="text" x-model.debounce.300ms="searchObatEd"
+                                            placeholder="Cari obat / batch / ket..."
+                                            class="border-gray-300 rounded-lg text-xs sm:text-sm border focus:ring-rose-500 pl-8 pr-8 py-1.5 text-gray-700 bg-white shadow-sm outline-none w-full">
+                                        <button x-show="searchObatEd" @click="searchObatEd = ''"
+                                            class="absolute right-2.5 text-gray-400 hover:text-gray-600 leading-none">
+                                            <i class="fas fa-times text-xs"></i>
+                                        </button>
+                                    </div>
+                                    <input type="month" x-model="filterBulanObatEd"
+                                        title="Filter Bulan Pencatatan"
+                                        class="border-gray-300 rounded-lg text-xs sm:text-sm border focus:ring-rose-500 px-2.5 py-1.5 text-gray-700 bg-white shadow-sm outline-none">
+                                    <select x-model="filterKondisiObatEd"
+                                        class="border-gray-300 rounded-lg text-xs sm:text-sm border px-2.5 py-1.5 text-gray-700 bg-white shadow-sm outline-none cursor-pointer">
+                                        <option value="semua">Semua Kondisi</option>
+                                        <option value="ED">Kadaluarsa (ED)</option>
+                                        <option value="Rusak">Rusak</option>
+                                    </select>
+                                    <select x-model="filterStatusObatEd"
+                                        class="border-gray-300 rounded-lg text-xs sm:text-sm border px-2.5 py-1.5 text-gray-700 bg-white shadow-sm outline-none cursor-pointer">
+                                        <option value="semua">Semua Status</option>
+                                        <option value="Karantina">Karantina</option>
+                                        <option value="Dimusnahkan">Dimusnahkan</option>
+                                        <option value="Dikembalikan">Dikembalikan</option>
+                                    </select>
+                                </div>
+
+                                <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                                    <button @click="lazyLoadObatEd()"
+                                        class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5"
+                                        title="Refresh Data">
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                    <button @click="printLaporanObatEd()"
+                                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                                        <i class="fas fa-print"></i> Cetak Laporan
+                                    </button>
+                                    <button x-show="loginData.role === 'admin'" @click="openModalObatEd()"
+                                        class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                                        <i class="fas fa-plus"></i> Catat Obat ED
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Desktop Table -->
+                        <div class="hidden md:block overflow-x-auto">
+                            <table class="w-full min-w-[820px] text-left text-sm text-gray-600">
+                                <thead class="bg-gray-100 text-gray-700 uppercase text-xs">
+                                    <tr>
+                                        <th class="px-4 py-3">Tgl Catat</th>
+                                        <th class="px-4 py-3">Nama Obat</th>
+                                        <th class="px-3 py-3 text-center">Jumlah</th>
+                                        <th class="px-3 py-3 text-center">Sumber</th>
+                                        <th class="px-3 py-3 text-center">Batch / ED</th>
+                                        <th class="px-3 py-3 text-center">Kondisi</th>
+                                        <th class="px-3 py-3 text-center">Status</th>
+                                        <th class="px-4 py-3">Keterangan</th>
+                                        <th class="px-4 py-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(item, idx) in filteredObatEdList" :key="item['ID ED'] || idx">
+                                        <tr class="border-b hover:bg-gray-50">
+                                            <td class="px-4 py-3 whitespace-nowrap text-xs font-medium" x-text="item['Tanggal'] || '-'"></td>
+                                            <td class="px-4 py-3">
+                                                <div class="font-bold text-gray-800 text-xs uppercase" x-text="item['Nama Obat'] || '-'"></div>
+                                                <div class="text-[10px] text-gray-400" x-text="item['Satuan'] || ''"></div>
+                                            </td>
+                                            <td class="px-3 py-3 text-center font-extrabold text-rose-600 whitespace-nowrap"
+                                                x-text="(parseInt(item['Jumlah']) || 0).toLocaleString('id-ID')"></td>
+                                            <td class="px-3 py-3 text-center">
+                                                <span :class="item['Sumber Dana'] === 'APBD' ? 'bg-green-100 text-green-800' : 'bg-purple-100 text-purple-800'"
+                                                    class="px-2 py-0.5 rounded text-[11px] font-bold" x-text="item['Sumber Dana'] || 'APBD'"></span>
+                                            </td>
+                                            <td class="px-3 py-3 text-center text-xs whitespace-nowrap">
+                                                <div class="font-semibold text-gray-700" x-text="item['No. Batch'] || '-'"></div>
+                                                <div class="text-[11px] text-rose-600 font-bold" x-text="formatDisplayED(item['ED'])"></div>
+                                            </td>
+                                            <td class="px-3 py-3 text-center">
+                                                <span :class="(item['Kondisi'] || 'ED') === 'Rusak' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'"
+                                                    class="px-2 py-0.5 rounded-full text-[11px] font-bold" x-text="item['Kondisi'] || 'ED'"></span>
+                                            </td>
+                                            <td class="px-3 py-3 text-center">
+                                                <span :class="(item['Status'] || 'Karantina') === 'Dimusnahkan' ? 'bg-emerald-100 text-emerald-800' : ((item['Status'] || '') === 'Dikembalikan' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800')"
+                                                    class="px-2.5 py-1 rounded-full text-[11px] font-bold" x-text="item['Status'] || 'Karantina'"></span>
+                                            </td>
+                                            <td class="px-4 py-3 text-xs text-gray-600 max-w-[12rem] truncate"
+                                                x-text="item['Keterangan'] || '-'" :title="item['Keterangan'] || ''"></td>
+                                            <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                                                <button x-show="loginData.role === 'admin'" @click="ubahStatusObatEd(item)"
+                                                    class="text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 w-8 h-8 rounded transition-colors"
+                                                    title="Ubah Status / Keterangan">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                                <button x-show="loginData.role === 'admin'" @click="hapusObatEd(item)"
+                                                    class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 w-8 h-8 rounded transition-colors"
+                                                    title="Hapus & Kembalikan Stok ke Inventori">
+                                                    <i class="fas fa-trash-alt"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="filteredObatEdList.length === 0">
+                                        <td colspan="9" class="px-4 py-12 text-center text-gray-500">
+                                            <i class="fas fa-calendar-check text-3xl text-gray-300 mb-2 block"></i>
+                                            Belum ada catatan obat ED / rusak yang sesuai filter.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Mobile Card List -->
+                        <div class="block md:hidden p-3 space-y-3 bg-gray-50/50 border-t border-gray-100">
+                            <template x-for="(item, idx) in filteredObatEdList" :key="'med_' + (item['ID ED'] || idx)">
+                                <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm space-y-2.5">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-extrabold text-gray-800 uppercase leading-snug break-words"
+                                                x-text="item['Nama Obat'] || '-'"></div>
+                                            <div class="text-[11px] text-gray-400 mt-0.5 flex items-center gap-1.5">
+                                                <i class="far fa-calendar-alt text-[10px]"></i>
+                                                <span x-text="item['Tanggal'] || '-'"></span>
+                                                <span>&bull;</span>
+                                                <span x-text="item['Kondisi'] || 'ED'"></span>
+                                            </div>
+                                        </div>
+                                        <span :class="(item['Status'] || 'Karantina') === 'Dimusnahkan' ? 'bg-emerald-100 text-emerald-800' : ((item['Status'] || '') === 'Dikembalikan' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800')"
+                                            class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                                            x-text="item['Status'] || 'Karantina'"></span>
+                                    </div>
+
+                                    <div class="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-gray-50 border border-gray-100 text-xs">
+                                        <div>
+                                            <span class="text-[9px] text-gray-400 uppercase font-bold block">Jumlah</span>
+                                            <span class="font-extrabold text-rose-600"
+                                                x-text="(parseInt(item['Jumlah']) || 0) + ' ' + (item['Satuan'] || '')"></span>
+                                        </div>
+                                        <div>
+                                            <span class="text-[9px] text-gray-400 uppercase font-bold block">Sumber</span>
+                                            <span class="font-bold text-gray-700" x-text="item['Sumber Dana'] || 'APBD'"></span>
+                                        </div>
+                                        <div>
+                                            <span class="text-[9px] text-gray-400 uppercase font-bold block">Batch / ED</span>
+                                            <span class="font-bold text-rose-600 block truncate"
+                                                x-text="(item['No. Batch'] || '-') + ' / ' + formatDisplayED(item['ED'])"></span>
+                                        </div>
+                                    </div>
+
+                                    <p x-show="item['Keterangan']" class="text-xs text-gray-500 italic"
+                                        x-text="'Ket: ' + item['Keterangan']"></p>
+
+                                    <div x-show="loginData.role === 'admin'" class="flex items-center gap-2 pt-1">
+                                        <button @click="ubahStatusObatEd(item)"
+                                            class="flex-1 py-1.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200/80 text-xs font-bold flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-edit"></i> Status
+                                        </button>
+                                        <button @click="hapusObatEd(item)"
+                                            class="flex-1 py-1.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/80 text-xs font-bold flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-trash-alt"></i> Hapus
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                            <div x-show="filteredObatEdList.length === 0"
+                                class="text-center py-10 text-sm text-gray-400">
+                                <i class="fas fa-calendar-check text-2xl text-gray-300 mb-2 block"></i>
+                                Belum ada catatan obat ED / rusak.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>

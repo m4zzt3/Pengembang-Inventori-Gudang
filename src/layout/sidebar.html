@@ -107,6 +107,18 @@
                     <i class="fas fa-dolly text-center w-5"></i>
                     <span class="text-sm">Stok Keluar</span>
                 </a>
+                <a @click="currentPage = 'admin-obat-ed'; sidebarOpen = false"
+                    :class="currentPage === 'admin-obat-ed' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-red-50/50')"
+                    class="menu-item flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <i class="fas fa-calendar-times text-center w-5"
+                            :class="currentPage === 'admin-obat-ed' ? '' : (isDarkMode ? 'text-rose-400' : 'text-rose-500')"></i>
+                        <span class="text-sm truncate">Catatan Obat ED</span>
+                    </div>
+                    <span x-show="expiredInventoryBatches.length > 0"
+                        x-text="expiredInventoryBatches.length"
+                        class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-500 text-white leading-none shrink-0"></span>
+                </a>
                 <a @click="currentPage = 'admin-analisa-stok'; sidebarOpen = false"
                     :class="currentPage === 'admin-analisa-stok' ? 'sidebar-active' : (isDarkMode ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-600 hover:bg-blue-50/50')"
                     class="menu-item flex items-center space-x-3 px-3 py-2.5 rounded-xl cursor-pointer transition mb-1">

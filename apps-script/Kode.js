@@ -34,12 +34,13 @@ function include(filename) {
 function setupDatabase() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheets = ['Inventori Obat', 'Permintaan Obat', 'Stok Masuk', 'Stok Keluar', 'Informasi', 'Settings', 'CustomMenus', 'Users', 'Jejaring'];
+    const sheets = ['Inventori Obat', 'Permintaan Obat', 'Stok Masuk', 'Stok Keluar', 'Obat ED', 'Informasi', 'Settings', 'CustomMenus', 'Users', 'Jejaring'];
     const headers = [
         ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok', 'Kategori'],
         ['ID Permintaan', 'Tanggal', 'Unit/Jejaring', 'Detail Obat (JSON)', 'Status', 'Catatan'],
         ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'],
         ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'],
+        ['ID ED', 'Tanggal', 'Nama Obat', 'Satuan', 'Jumlah', 'Sumber Dana', 'No. Batch', 'ED', 'Kondisi', 'Status', 'Keterangan'],
         ['ID Info', 'Tanggal', 'Judul', 'Isi'],
         ['Kunci', 'Nilai'],
         ['ID Menu', 'Nama', 'Icon', 'Link Eksternal'],
@@ -791,6 +792,7 @@ function getAllData(isAdmin) {
         let headers = data[0].map(h => String(h || '').trim());
         if (sheetName === 'Stok Masuk') headers = ['ID Masuk', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Keterangan', 'Harga', 'Total', 'No. Batch', 'ED'];
         else if (sheetName === 'Stok Keluar') headers = ['ID Keluar', 'Tanggal', 'Nama Obat', 'Jumlah', 'Sumber Dana', 'Unit/Tujuan', 'No. Batch', 'ED'];
+        else if (sheetName === 'Obat ED') headers = ['ID ED', 'Tanggal', 'Nama Obat', 'Satuan', 'Jumlah', 'Sumber Dana', 'No. Batch', 'ED', 'Kondisi', 'Status', 'Keterangan'];
         else if (sheetName === 'Permintaan Obat') headers = ['ID Permintaan', 'Tanggal', 'Unit/Jejaring', 'Detail Obat (JSON)', 'Status', 'Catatan'];
         else if (sheetName === 'Inventori Obat') {
             headers = ['ID', 'Nama Obat', 'Satuan', 'Stok APBD', 'Stok JKN', 'Total Stok', 'Keterangan Obat', 'Rincian Stok', 'Kategori'];
@@ -880,6 +882,7 @@ function getAllData(isAdmin) {
 
     if (isAdmin) {
         result.stokMasukList = fetchSheetData('Stok Masuk');
+        result.obatEdList = fetchSheetData('Obat ED');
 
         result.usersList = fetchSheetData('Users').map(u => ({
             username: u['Username'],
@@ -914,6 +917,7 @@ function clearDataCache(specificSheet) {
         "GF_SH_INVENTORI_OBAT",
         "GF_SH_STOK_MASUK",
         "GF_SH_STOK_KELUAR",
+        "GF_SH_OBAT_ED",
         "GF_SH_PERMINTAAN_OBAT",
         "GF_SH_INFORMASI",
         "GF_SH_CUSTOMMENUS",
@@ -1732,6 +1736,237 @@ function saveStokKeluar(paramData) {
     }
 
     return { success: true, message: 'Stok keluar berhasil dicatat!' };
+}
+
+// =========================================================
+// 5.5 API: Catatan Obat ED / Rusak (Keluar dari Inventori, Terpisah dari SBBK)
+// =========================================================
+function getOrCreateObatEdSheet(ss) {
+    ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+    const headers = ['ID ED', 'Tanggal', 'Nama Obat', 'Satuan', 'Jumlah', 'Sumber Dana', 'No. Batch', 'ED', 'Kondisi', 'Status', 'Keterangan'];
+    let sheet = ss.getSheetByName('Obat ED');
+    if (!sheet) {
+        sheet = ss.insertSheet('Obat ED');
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold").setBackground("#fee2e2");
+    } else if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold").setBackground("#fee2e2");
+    }
+    return sheet;
+}
+
+function getObatEdList() {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getOrCreateObatEdSheet(ss);
+    const data = sheet.getDataRange().getValues();
+    if (data.length <= 1) return [];
+
+    const headers = ['ID ED', 'Tanggal', 'Nama Obat', 'Satuan', 'Jumlah', 'Sumber Dana', 'No. Batch', 'ED', 'Kondisi', 'Status', 'Keterangan'];
+    const tz = Session.getScriptTimeZone();
+    return data.slice(1).map(function (row) {
+        let obj = {};
+        headers.forEach(function (header, i) {
+            let val = row[i];
+            if (val instanceof Date) {
+                val = Utilities.formatDate(val, tz, "dd/MM/yyyy");
+            } else if (val === null || val === undefined) {
+                val = "";
+            } else {
+                val = String(val);
+            }
+            if (header === 'ED' && val && val !== '-') {
+                val = formatEDDateStr(val);
+            } else if (header === 'No. Batch' && typeof val === 'string' && val.startsWith("'")) {
+                val = val.substring(1);
+            }
+            obj[header] = val;
+        });
+        return obj;
+    });
+}
+
+function saveObatEd(paramData) {
+    // paramData: array of { idObat, namaObat, satuan, jumlah, sumberDana, noBatch, ed, kondisi, status, keterangan, tanggal }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetEd = getOrCreateObatEdSheet(ss);
+    const sheetInventori = ss.getSheetByName('Inventori Obat');
+    if (!sheetInventori) return { success: false, message: 'Sheet Inventori Obat tidak ditemukan.' };
+
+    const dataList = Array.isArray(paramData) ? paramData : [paramData];
+    const rowsInventori = sheetInventori.getDataRange().getValues();
+
+    const invMap = {};
+    for (let i = 1; i < rowsInventori.length; i++) {
+        const id = String(rowsInventori[i][0] || '').trim();
+        const nama = String(rowsInventori[i][1] || '').trim().toUpperCase();
+        if (id) invMap['ID_' + id] = i;
+        if (nama) invMap['NAME_' + nama] = i;
+    }
+
+    let savedCount = 0;
+    const rowsToAppend = [];
+
+    dataList.forEach(function (data) {
+        const jumlahKeluar = parseInt(data.jumlah) || 0;
+        if (jumlahKeluar <= 0) return;
+
+        const namaObatClean = String(data.namaObat || '').trim().toUpperCase();
+        let invRowIdx = data.idObat ? invMap['ID_' + String(data.idObat).trim()] : undefined;
+        if (invRowIdx === undefined && namaObatClean) {
+            invRowIdx = invMap['NAME_' + namaObatClean];
+        }
+
+        const newId = 'ED-' + new Date().getTime() + Math.floor(Math.random() * 1000);
+        let dateStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy");
+        if (data.tanggal) {
+            const parts = String(data.tanggal).split('-');
+            if (parts.length === 3) {
+                dateStr = parts[2] + '/' + parts[1] + '/' + parts[0];
+            }
+        }
+
+        const resolvedNamaObat = invRowIdx !== undefined ? String(rowsInventori[invRowIdx][1]).trim().toUpperCase() : (namaObatClean || 'OBAT');
+        const resolvedSatuan = invRowIdx !== undefined ? String(rowsInventori[invRowIdx][2] || '').trim() : String(data.satuan || '').trim();
+        const sumberDana = String(data.sumberDana || 'APBD').trim().toUpperCase() === 'JKN' ? 'JKN' : 'APBD';
+        const batchClean = String(data.noBatch || '').trim();
+        const batchToSave = (batchClean && batchClean !== '-') ? ("'" + batchClean) : '-';
+        const edFormatted = data.ed ? formatEDDateStr(data.ed) : '-';
+        const kondisi = String(data.kondisi || 'ED').trim() || 'ED';
+        const status = String(data.status || 'Karantina').trim() || 'Karantina';
+        const keterangan = String(data.keterangan || '').trim();
+
+        rowsToAppend.push([newId, dateStr, resolvedNamaObat, resolvedSatuan, jumlahKeluar, sumberDana, batchToSave, edFormatted, kondisi, status, keterangan]);
+
+        // Potong stok langsung di Inventori Obat (APBD/JKN, Total, dan Rincian Batch)
+        if (invRowIdx !== undefined) {
+            const isAPBD = sumberDana === 'APBD';
+            const colIndex = isAPBD ? 4 : 5;
+            const currentStok = parseInt(rowsInventori[invRowIdx][colIndex - 1]) || 0;
+            rowsInventori[invRowIdx][colIndex - 1] = Math.max(0, currentStok - jumlahKeluar);
+
+            const stokAPBD = parseInt(rowsInventori[invRowIdx][3]) || 0;
+            const stokJKN = parseInt(rowsInventori[invRowIdx][4]) || 0;
+            rowsInventori[invRowIdx][5] = stokAPBD + stokJKN;
+
+            if (batchClean && batchClean !== '-') {
+                const newRincian = deductFromRincianStok(sheetInventori, invRowIdx + 1, batchClean, jumlahKeluar, sumberDana, rowsInventori[invRowIdx][7]);
+                if (newRincian !== undefined) {
+                    rowsInventori[invRowIdx][7] = newRincian;
+                }
+            }
+        }
+        savedCount++;
+    });
+
+    if (savedCount === 0) {
+        return { success: false, message: 'Tidak ada item obat ED yang valid untuk disimpan.' };
+    }
+
+    if (rowsToAppend.length > 0) {
+        sheetEd.getRange(sheetEd.getLastRow() + 1, 1, rowsToAppend.length, rowsToAppend[0].length).setValues(rowsToAppend);
+    }
+
+    if (rowsInventori.length > 1) {
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
+
+    SpreadsheetApp.flush();
+    clearDataCache();
+    return { success: true, message: savedCount + ' item obat ED berhasil dicatat dan dikeluarkan dari inventori!' };
+}
+
+function updateStatusObatEd(id, newStatus, newKeterangan) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetEd = ss.getSheetByName('Obat ED');
+    if (!sheetEd) return { success: false, message: 'Sheet Obat ED tidak ditemukan.' };
+
+    const targetIds = Array.isArray(id) ? id.map(String) : [String(id)];
+    const rows = sheetEd.getDataRange().getValues();
+    let updatedCount = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+        const rowId = String(rows[i][0] || '').trim();
+        if (targetIds.includes(rowId)) {
+            if (newStatus) rows[i][9] = String(newStatus).trim(); // Kolom J = Status
+            if (newKeterangan !== undefined && newKeterangan !== null) {
+                rows[i][10] = String(newKeterangan).trim(); // Kolom K = Keterangan
+            }
+            updatedCount++;
+        }
+    }
+
+    if (updatedCount > 0) {
+        sheetEd.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+        SpreadsheetApp.flush();
+        clearDataCache();
+    }
+
+    return {
+        success: updatedCount > 0,
+        message: updatedCount > 0 ? ('Status ' + updatedCount + ' catatan obat ED berhasil diperbarui!') : 'Data obat ED tidak ditemukan!'
+    };
+}
+
+function deleteObatEd(id) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetEd = ss.getSheetByName('Obat ED');
+    const sheetInventori = ss.getSheetByName('Inventori Obat');
+    if (!sheetEd || !sheetInventori) return { success: false, message: 'Sheet Obat ED / Inventori tidak ditemukan.' };
+
+    const rowsEd = sheetEd.getDataRange().getValues();
+    const rowsInventori = sheetInventori.getDataRange().getValues();
+    const targetIds = Array.isArray(id) ? id.map(String) : [String(id)];
+    let deletedCount = 0;
+
+    const invMap = {};
+    for (let j = 1; j < rowsInventori.length; j++) {
+        const namaObat = String(rowsInventori[j][1] || '').trim().toUpperCase();
+        if (namaObat) invMap['NAME_' + namaObat] = j;
+    }
+
+    for (let i = rowsEd.length - 1; i >= 1; i--) {
+        const rowId = String(rowsEd[i][0] || '').trim();
+        if (targetIds.includes(rowId)) {
+            const namaObatUpper = String(rowsEd[i][2] || '').trim().toUpperCase();
+            const jumlahBatal = parseInt(rowsEd[i][4]) || 0;
+            const sumberDana = String(rowsEd[i][5] || 'APBD').trim().toUpperCase();
+            let noBatchRow = String(rowsEd[i][6] || '').trim();
+            if (noBatchRow.startsWith("'")) noBatchRow = noBatchRow.substring(1);
+            const edRow = String(rowsEd[i][7] || '').trim();
+
+            const j = invMap['NAME_' + namaObatUpper];
+            if (j !== undefined && jumlahBatal > 0) {
+                const isAPBD = sumberDana === 'APBD';
+                const colIndex = isAPBD ? 4 : 5;
+                const currentStokSource = parseInt(rowsInventori[j][colIndex - 1]) || 0;
+                rowsInventori[j][colIndex - 1] = currentStokSource + jumlahBatal;
+
+                const stokAPBD = parseInt(rowsInventori[j][3]) || 0;
+                const stokJKN = parseInt(rowsInventori[j][4]) || 0;
+                rowsInventori[j][5] = stokAPBD + stokJKN;
+
+                if (noBatchRow && noBatchRow !== '-') {
+                    const newRincian = addToRincianStok(sheetInventori, j + 1, noBatchRow, edRow, jumlahBatal, sumberDana, rowsInventori[j][7]);
+                    if (newRincian !== undefined) {
+                        rowsInventori[j][7] = newRincian;
+                    }
+                }
+            }
+
+            sheetEd.deleteRow(i + 1);
+            deletedCount++;
+        }
+    }
+
+    if (rowsInventori.length > 1) {
+        sheetInventori.getRange(1, 1, rowsInventori.length, rowsInventori[0].length).setValues(rowsInventori);
+    }
+
+    SpreadsheetApp.flush();
+    clearDataCache();
+    return {
+        success: deletedCount > 0,
+        message: deletedCount > 0 ? (deletedCount + ' catatan obat ED dihapus dan stok dikembalikan ke inventori!') : 'Data tidak ditemukan!'
+    };
 }
 
 function generateSBBKNumber() {
@@ -3003,7 +3238,11 @@ function doPost(e) {
         'saveResepToSheet',
         'saveStokMasukToSheet',
         'getWebAppUrl',
-        'updateTanggalStokKeluar'
+        'updateTanggalStokKeluar',
+        'getObatEdList',
+        'saveObatEd',
+        'updateStatusObatEd',
+        'deleteObatEd'
     ];
 
     try {

@@ -57,7 +57,8 @@
         'saveInformasi', 'deleteInformasi', 'saveSettings', 'saveJejaring', 'deleteJejaring',
         'saveStokOpnameJejaring', 'reverseJejaringStock', 'syncDrugsToJejaring',
         'saveResepToSheet', 'saveStokMasukToSheet', 'setupDatabase',
-        'createPharmacySheets', 'createJejaringSheets', 'updateTanggalStokKeluar'
+        'createPharmacySheets', 'createJejaringSheets', 'updateTanggalStokKeluar',
+        'saveObatEd', 'updateStatusObatEd', 'deleteObatEd'
     ];
 
     async function fetchFromAppsScript(funcName, args, retries = 3) {

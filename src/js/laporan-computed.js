@@ -118,6 +118,26 @@
                     }
                 });
 
+                // Parse Catatan Obat ED / Rusak (ikut pengurang stok agar saldo Awal-Akhir akurat, terpisah dari Analisa Stok)
+                (this.obatEdList || []).forEach(ed => {
+                    const nama = ed['Nama Obat'];
+                    if (!calcMap[nama]) return;
+
+                    let y = 0, m = 0;
+                    if (ed['Tanggal']) {
+                        const [dStr, mStr, yStr] = String(ed['Tanggal']).split(' ')[0].split('/');
+                        y = parseInt(yStr); m = parseInt(mStr);
+                    }
+                    const isAPBD = String(ed['Sumber Dana'] || 'APBD').trim().toUpperCase() === 'APBD';
+                    const qty = parseInt(ed['Jumlah']) || 0;
+
+                    if (y === selYear && (isTahunan || m === selMonth)) {
+                        if (isAPBD) calcMap[nama].keluarAPBD += qty; else calcMap[nama].keluarJKN += qty;
+                    } else if (y > selYear || (y === selYear && !isTahunan && m > selMonth)) {
+                        if (isAPBD) calcMap[nama].keluarAfterAPBD += qty; else calcMap[nama].keluarAfterJKN += qty;
+                    }
+                });
+
                 // Perhitungan Stok Awal dan Stok Akhir untuk bulan terpilih
                 const result = Object.values(calcMap).map(item => {
                     // Stok Akhir = Live Stok - Transaksi Setelah Bulan Terpilih

@@ -17,6 +17,7 @@
         'admin-inventori': { path: '/admin/inventori', title: 'Inventori Obat', role: 'admin' },
         'admin-stok-masuk': { path: '/admin/stok-masuk', title: 'Stok Masuk', role: 'admin' },
         'admin-stok-keluar': { path: '/admin/stok-keluar', title: 'Stok Keluar', role: 'admin' },
+        'admin-obat-ed': { path: '/admin/obat-ed', title: 'Catatan Obat ED', role: 'admin' },
         'admin-analisa-stok': { path: '/admin/analisa-stok', title: 'Analisa Stok', role: 'admin' },
         'admin-laporan-penerimaan': { path: '/admin/laporan-penerimaan', title: 'Laporan Penerimaan', role: 'admin' },
         'admin-menus': { path: '/admin/menus', title: 'Pengaturan Menu', role: 'admin' },

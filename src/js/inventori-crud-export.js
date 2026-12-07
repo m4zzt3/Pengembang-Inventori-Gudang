@@ -99,6 +99,32 @@
                     }
                 });
 
+                // Filter Catatan Obat ED / Rusak (tetap dihitung keluar di Kartu Stok agar saldo klop)
+                (this.obatEdList || []).forEach(ed => {
+                    if (String(ed['Nama Obat'] || '').trim().toUpperCase() === String(obat['Nama Obat'] || '').trim().toUpperCase()) {
+                        const ts = this.parseTanggalToTimestamp(ed['Tanggal']);
+                        const dt = ts ? new Date(ts) : null;
+                        const y = dt ? dt.getFullYear() : 0;
+                        const m = dt ? (dt.getMonth() + 1) : 0;
+                        if (y === selYear && (isTahunan || m === selMonth)) {
+                            const kondisi = ed['Kondisi'] || 'ED';
+                            const status = ed['Status'] || 'Karantina';
+                            const batchInfo = ed['No. Batch'] && ed['No. Batch'] !== '-' ? `Batch ${ed['No. Batch']}` : '';
+                            const ketExtra = [status, batchInfo, ed['Keterangan'] || ''].filter(Boolean).join(' • ');
+                            riwayat.push({
+                                tanggal: ed['Tanggal'],
+                                _ts: ts,
+                                _order: 2,
+                                jenis: `Keluar (${kondisi})`,
+                                sumberTujuan: `Catatan Obat ${kondisi}${ketExtra ? ' — ' + ketExtra : ''}`,
+                                jumlah: parseInt(ed['Jumlah']) || 0,
+                                sumberDana: ed['Sumber Dana'] || 'APBD',
+                                keterangan: ed['Keterangan'] || '-'
+                            });
+                        }
+                    }
+                });
+
                 // Urutkan kronologis berdasarkan tanggal (jika tanggal sama, Masuk di atas Keluar)
                 riwayat.sort((a, b) => (a._ts - b._ts) || (a._order - b._order));
 
