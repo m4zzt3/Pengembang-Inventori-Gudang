@@ -48,16 +48,23 @@
 
     <!-- Modal Form Obat -->
     <div x-show="modalObat.show"
-        class="fixed inset-0 bg-black bg-opacity-50 z-[70] flex items-start justify-center backdrop-blur-sm overflow-y-auto py-10"
+        class="fixed inset-0 bg-black bg-opacity-50 z-[80] flex items-start justify-center backdrop-blur-sm overflow-y-auto py-10"
         style="display: none;">
         <div class="bg-white rounded-xl w-full max-w-4xl shadow-2xl relative">
             <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
                 <h3 class="text-lg font-bold text-gray-800"
-                    x-text="modalObat.data.id ? 'Edit Obat' : 'Tambah Obat Baru'"></h3>
-                <button @click="modalObat.show = false" class="text-gray-400 hover:text-gray-600"><i
+                    x-text="modalObat.data.id ? 'Edit Obat' : (modalObat.fromStokMasuk ? 'Tambah Obat Baru (Stok Masuk)' : 'Tambah Obat Baru')"></h3>
+                <button type="button" @click="closeModalObat()" class="text-gray-400 hover:text-gray-600"><i
                         class="fas fa-times"></i></button>
             </div>
             <div class="p-6 space-y-4">
+                <div x-show="modalObat.fromStokMasuk"
+                    class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs sm:text-sm text-emerald-800">
+                    <i class="fas fa-info-circle text-emerald-600 mt-0.5 shrink-0"></i>
+                    <div>
+                        Obat akan disimpan ke Inventori dengan <b>stok awal 0</b> lalu <b>otomatis dipilih</b> di form Stok Masuk (data baris yang sudah Anda isi tetap aman). Jumlah, harga, batch, dan ED diisi di form Stok Masuk.
+                    </div>
+                </div>
                 <div x-show="modalObat.data.id && modalObat.data.sisaStok !== undefined"
                     class="grid grid-cols-3 gap-3 bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-2">
                     <div>
@@ -83,15 +90,16 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Obat</label>
-                    <input type="text" x-model="modalObat.data.nama"
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Obat <span class="text-red-500">*</span></label>
+                    <input type="text" x-ref="inputNamaObatModal" x-model="modalObat.data.nama"
+                        @input="modalObat.data.nama = $event.target.value.toUpperCase()"
                         class="w-full border px-3 py-2 rounded focus:ring-blue-500 focus:border-blue-500 uppercase"
                         placeholder="Ketik Nama Obat">
                 </div>
                 <div class="flex space-x-4">
                     <div class="w-1/2">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Satuan</label>
-                        <input type="text" list="satuanList" x-model="modalObat.data.satuan"
+                        <input type="text" x-ref="inputSatuanObatModal" list="satuanList" x-model="modalObat.data.satuan"
                             class="w-full border px-3 py-2 rounded bg-white focus:ring-blue-500 focus:border-blue-500 uppercase"
                             placeholder="Ketik Satuan">
                         <datalist id="satuanList">
@@ -118,7 +126,7 @@
                         </datalist>
                     </div>
                 </div>
-                <div class="flex space-x-4">
+                <div x-show="!modalObat.fromStokMasuk" class="flex space-x-4">
                     <div class="w-1/2">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Stok Awal APBD</label>
                         <input type="number" x-model="modalObat.data.stokAPBD" min="0"
@@ -136,7 +144,7 @@
                 </div>
 
                 <!-- Rincian Detail Stok (Batch & ED) -->
-                <div class="mt-4 border rounded-xl p-4 bg-gray-50 border-gray-200">
+                <div x-show="!modalObat.fromStokMasuk" class="mt-4 border rounded-xl p-4 bg-gray-50 border-gray-200">
                     <div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-200">
                         <label class="block text-sm font-bold text-gray-700">Rincian Detail Stok (Batch & ED)</label>
                         <button type="button" @click="tambahRincianStok()"
@@ -190,13 +198,13 @@
                 </div>
             </div>
             <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-end space-x-3">
-                <button @click="modalObat.show = false"
+                <button type="button" @click="closeModalObat()"
                     class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100 font-medium">Batal</button>
-                <button @click="simpanObatAction()" :disabled="isLoading"
+                <button type="button" @click="simpanObatAction()" :disabled="isLoading"
                     :class="{'opacity-60 cursor-not-allowed': isLoading}"
                     class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium flex items-center transition">
                     <i class="fas mr-1.5" :class="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                    <span x-text="isLoading ? 'Menyimpan...' : 'Simpan'"></span>
+                    <span x-text="isLoading ? 'Menyimpan...' : (modalObat.fromStokMasuk ? 'Simpan & Pilih Obat' : 'Simpan')"></span>
                 </button>
             </div>
         </div>

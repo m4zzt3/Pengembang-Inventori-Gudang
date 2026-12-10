@@ -212,7 +212,9 @@
             // Modal Obat
             modalObat: {
                 show: false,
-                data: { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', rincianStok: [] }
+                fromStokMasuk: false,
+                stokMasukTargetUid: null,
+                data: { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', kategori: '', rincianStok: [] }
             },
 
             // Modal Detail Stok Masuk/Keluar Groups

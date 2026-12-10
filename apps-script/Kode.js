@@ -1107,7 +1107,7 @@ function saveObat(data) {
         sheet.appendRow([newId, namaObat, satuanObat, stokAPBD, stokJKN, totalStok, data.keterangan || '', rincianJson, kategoriVal]);
         clearDataCache();
         syncDrugsToJejaring(); // Sync to all jejaring when drug added
-        return { success: true, message: 'Obat berhasil ditambahkan!' };
+        return { success: true, id: newId, nama: namaObat, message: 'Obat berhasil ditambahkan!' };
     }
 }
 

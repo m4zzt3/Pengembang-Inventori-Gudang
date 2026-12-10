@@ -27,12 +27,20 @@
                         required>
                 </div>
 
-                <div class="mb-4 flex justify-between items-center border-b pb-2 mt-6">
+                <div class="mb-4 flex flex-wrap justify-between items-center gap-2 border-b pb-2 mt-6">
                     <h4 class="font-bold text-gray-800">Daftar Obat Masuk</h4>
-                    <button @click="addStokRow()"
-                        class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center">
-                        <i class="fas fa-plus mr-1.5"></i> Tambah Baris
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" x-show="hasAccess('action_tambah_obat')"
+                            @click="openModalObatFromStokMasuk()"
+                            class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center"
+                            title="Tambah master obat baru ke Inventori tanpa menutup form Stok Masuk">
+                            <i class="fas fa-pills mr-1.5"></i> + Obat Baru
+                        </button>
+                        <button type="button" @click="addStokRow()"
+                            class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center">
+                            <i class="fas fa-plus mr-1.5"></i> Tambah Baris
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-3">
@@ -86,10 +94,25 @@
                                                 </li>
                                             </template>
                                             <li x-show="inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).length === 0"
-                                                class="px-4 py-3 text-sm text-gray-500 text-center">
-                                                Obat tidak ditemukan
+                                                class="px-4 py-3 text-sm text-gray-500 text-center space-y-2">
+                                                <div>Obat tidak ditemukan di Inventori</div>
+                                                <button type="button" x-show="hasAccess('action_tambah_obat')"
+                                                    @click.stop="const q = ($refs.searchInput ? $refs.searchInput.value : searchQuery); open = false; searchQuery = ''; openModalObatFromStokMasuk(q, item.uid)"
+                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                                                    <i class="fas fa-plus-circle"></i>
+                                                    <span x-text="searchQuery && searchQuery.trim() ? 'Tambah &quot;' + searchQuery.trim().toUpperCase() + '&quot; ke Inventori' : 'Tambah Obat Baru ke Inventori'"></span>
+                                                </button>
                                             </li>
                                         </ul>
+                                        <div x-show="hasAccess('action_tambah_obat') && inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).length > 0"
+                                            class="border-t border-gray-100 bg-gray-50/80 px-3 py-2">
+                                            <button type="button"
+                                                @click.stop="const q = ($refs.searchInput ? $refs.searchInput.value : searchQuery); open = false; searchQuery = ''; openModalObatFromStokMasuk(q, item.uid)"
+                                                class="w-full text-left text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center justify-center gap-1.5 py-1 rounded-md hover:bg-emerald-50 transition-colors">
+                                                <i class="fas fa-plus-circle"></i>
+                                                <span>Obat belum ada? Tambah Obat Baru</span>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="w-full md:w-[110px] min-w-[100px]">

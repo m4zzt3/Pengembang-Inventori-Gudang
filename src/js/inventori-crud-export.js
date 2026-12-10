@@ -263,10 +263,69 @@
             },
 
             openModalObat(isEdit = false) {
+                this.modalObat.fromStokMasuk = false;
+                this.modalObat.stokMasukTargetUid = null;
                 if (!isEdit) {
                     this.modalObat.data = { id: null, nama: '', satuan: 'Tablet', stokAPBD: 0, stokJKN: 0, keterangan: '', kategori: '', rincianStok: [] };
                 }
                 this.modalObat.show = true;
+            },
+            openModalObatFromStokMasuk(prefillName = '', targetUid = null) {
+                const cleanName = String(prefillName || '').trim().toUpperCase();
+                this.modalObat.fromStokMasuk = true;
+                this.modalObat.stokMasukTargetUid = targetUid;
+                this.modalObat.data = {
+                    id: null,
+                    nama: cleanName,
+                    satuan: 'TABLET',
+                    stokAPBD: 0,
+                    stokJKN: 0,
+                    keterangan: '',
+                    kategori: '',
+                    rincianStok: []
+                };
+                this.modalObat.show = true;
+                this.$nextTick(() => {
+                    if (cleanName && this.$refs.inputSatuanObatModal) {
+                        this.$refs.inputSatuanObatModal.focus();
+                        this.$refs.inputSatuanObatModal.select();
+                    } else if (this.$refs.inputNamaObatModal) {
+                        this.$refs.inputNamaObatModal.focus();
+                    }
+                });
+            },
+            closeModalObat() {
+                this.modalObat.show = false;
+                this.modalObat.fromStokMasuk = false;
+                this.modalObat.stokMasukTargetUid = null;
+            },
+            assignObatToStokMasukRow(obat, targetUid = null) {
+                if (!obat || !this.modalStok || !Array.isArray(this.modalStok.items)) return;
+                let targetIdx = -1;
+                if (targetUid !== null && targetUid !== undefined) {
+                    targetIdx = this.modalStok.items.findIndex(it => it.uid === targetUid);
+                }
+                if (targetIdx === -1) {
+                    targetIdx = this.modalStok.items.findIndex(it => !it.idObat);
+                }
+                if (targetIdx === -1) {
+                    this.modalStok.items.unshift({
+                        uid: Date.now() + Math.random(),
+                        idObat: obat['ID'],
+                        tempNamaObat: obat['Nama Obat'],
+                        namaObat: obat['Nama Obat'],
+                        jumlah: '',
+                        sumberDana: 'APBD',
+                        harga: 0,
+                        noBatch: '',
+                        ed: ''
+                    });
+                } else {
+                    const row = this.modalStok.items[targetIdx];
+                    row.idObat = obat['ID'];
+                    row.tempNamaObat = obat['Nama Obat'];
+                    row.namaObat = obat['Nama Obat'];
+                }
             },
             editObat(obat, fullObatData = null) {
                 let rincian = [];
@@ -357,14 +416,96 @@
                 this.modalObat.data.stokJKN = jkn;
             },
             async simpanObatAction() {
-                if (!this.modalObat.data.nama) return;
+                const namaObat = String(this.modalObat.data.nama || '').trim().toUpperCase();
+                if (!namaObat) {
+                    return Swal.fire('Perhatian', 'Nama obat wajib diisi.', 'warning');
+                }
+                this.modalObat.data.nama = namaObat;
+
+                const isFromStokMasuk = !!this.modalObat.fromStokMasuk;
+                const targetUid = this.modalObat.stokMasukTargetUid;
+
+                // Cek duplikat saat tambah obat baru
+                if (!this.modalObat.data.id) {
+                    const existing = this.inventoriObat.find(o => String(o['Nama Obat'] || '').trim().toUpperCase() === namaObat);
+                    if (existing) {
+                        if (isFromStokMasuk) {
+                            this.assignObatToStokMasukRow(existing, targetUid);
+                            this.closeModalObat();
+                            Swal.fire({
+                                icon: 'info',
+                                title: 'Obat sudah ada & otomatis dipilih',
+                                text: existing['Nama Obat'],
+                                toast: true,
+                                position: 'top-end',
+                                showConfirmButton: false,
+                                timer: 2000
+                            });
+                            return;
+                        }
+                        return Swal.fire('Perhatian', `Obat "${namaObat}" sudah ada di Inventori.`, 'warning');
+                    }
+                }
+
+                const payload = Object.assign({}, this.modalObat.data, { nama: namaObat });
+                if (isFromStokMasuk) {
+                    payload.stokAPBD = 0;
+                    payload.stokJKN = 0;
+                    payload.rincianStok = [];
+                }
+
+                this.closeModalObat();
+
+                if (isFromStokMasuk) {
+                    this.startProgress('Menyimpan obat baru...', 'Menambahkan ke Inventori & memilih di Stok Masuk');
+                    try {
+                        const res = await runApi('saveObat', payload);
+                        if (res && res.success) {
+                            this.updateProgress('Menyinkronkan daftar obat...', 'Memilih obat baru di form Stok Masuk');
+                            await this.fetchData(true);
+                            const createdObat = (res.id ? this.inventoriObat.find(o => String(o['ID']) === String(res.id)) : null)
+                                || this.inventoriObat.find(o => String(o['Nama Obat'] || '').trim().toUpperCase() === namaObat);
+                            if (createdObat) {
+                                this.assignObatToStokMasukRow(createdObat, targetUid);
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Obat ditambahkan & dipilih',
+                                    text: createdObat['Nama Obat'],
+                                    toast: true,
+                                    position: 'top-end',
+                                    showConfirmButton: false,
+                                    timer: 2000
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Obat tersimpan',
+                                    text: 'Silakan pilih obat dari daftar pencarian.',
+                                    toast: true,
+                                    position: 'top-end',
+                                    showConfirmButton: false,
+                                    timer: 2000
+                                });
+                            }
+                        } else {
+                            Swal.fire('Gagal', (res && res.message) || 'Gagal menyimpan obat baru.', 'error');
+                        }
+                    } catch (e) {
+                        Swal.fire('Error', 'Gagal menyimpan obat baru.', 'error');
+                    } finally {
+                        this.stopProgress();
+                    }
+                    return;
+                }
+
                 this.isLoading = true;
-                this.modalObat.show = false;
                 try {
-                    const res = await runApi('saveObat', this.modalObat.data);
-                    if (res.success) {
+                    const res = await runApi('saveObat', payload);
+                    if (res && res.success) {
                         Swal.fire({ icon: 'success', title: 'Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
-                        this.fetchData();
+                        await this.fetchData(true);
+                    } else {
+                        Swal.fire('Gagal', (res && res.message) || 'Gagal menyimpan.', 'error');
                     }
                 } catch (e) {
                     Swal.fire('Error', 'Gagal menyimpan.', 'error');
