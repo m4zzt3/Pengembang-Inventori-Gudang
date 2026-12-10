@@ -12,9 +12,20 @@
                 this.modalStok.oldIds = [];
                 this.modalStok.oldItems = [];
                 this.modalStok.sumberUmum = '';
+                this.modalStok.sumberDanaUmum = 'APBD';
+                this.modalStok.hasMixedSumberDana = false;
                 this.modalStok.tanggal = '';
-                this.modalStok.items = [{ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', harga: 0 }];
+                this.modalStok.items = [{ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', harga: 0, noBatch: '', ed: '' }];
                 this.modalStok.show = true;
+            },
+            setSumberDanaStokMasuk(sumber) {
+                const normalized = (sumber === 'JKN') ? 'JKN' : 'APBD';
+                this.modalStok.sumberDanaUmum = normalized;
+                if (Array.isArray(this.modalStok.items)) {
+                    this.modalStok.items.forEach(item => {
+                        item.sumberDana = normalized;
+                    });
+                }
             },
             editStokMasuk(group) {
                 this.modalStok.isEdit = true;
@@ -25,6 +36,11 @@
                     sumberDana: item['Sumber Dana']
                 }));
                 this.modalStok.sumberUmum = group.keterangan;
+
+                const uniqueSumber = [...new Set(group.obatList.map(item => (item['Sumber Dana'] || 'APBD').trim().toUpperCase()).filter(Boolean))];
+                const defaultSumber = uniqueSumber[0] === 'JKN' ? 'JKN' : 'APBD';
+                this.modalStok.sumberDanaUmum = defaultSumber;
+                this.modalStok.hasMixedSumberDana = uniqueSumber.length > 1;
 
                 if (group.tanggal) {
                     this.modalStok.tanggal = this.formatDateForInput(group.tanggal);
@@ -39,7 +55,7 @@
                         namaObat: item['Nama Obat'],
                         jumlah: this.parseNumberSafe(item['Jumlah']) || 1,
                         harga: this.parseNumberSafe(item['Harga']),
-                        sumberDana: item['Sumber Dana'] || 'APBD',
+                        sumberDana: defaultSumber,
                         noBatch: item['No. Batch'] || '',
                         ed: this.formatDateForInput(item['ED'] || item.ed || '')
                     };
@@ -47,7 +63,27 @@
                 this.modalStok.show = true;
             },
             addStokRow() {
-                this.modalStok.items.unshift({ uid: Date.now(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: 'APBD', harga: 0, noBatch: '', ed: '' });
+                const activeSumber = this.modalStok.sumberDanaUmum || 'APBD';
+                this.modalStok.items.unshift({ uid: Date.now() + Math.random(), idObat: '', tempNamaObat: '', namaObat: '', jumlah: '', sumberDana: activeSumber, harga: 0, noBatch: '', ed: '' });
+            },
+            handleStokMasukEnter(index) {
+                this.addStokRow();
+                this.$nextTick(() => this.focusStokMasukRowSearch(0));
+            },
+            focusStokMasukRowSearch(rowIndex) {
+                const container = document.getElementById('stokMasukRows');
+                if (!container) return;
+                const rows = container.querySelectorAll('[data-stok-masuk-row]');
+                const row = rows[rowIndex];
+                if (!row) return;
+                const trigger = row.querySelector('[data-search-trigger]');
+                if (trigger) {
+                    trigger.click();
+                    setTimeout(() => {
+                        const input = row.querySelector('input[data-field="search-obat"]');
+                        if (input) input.focus();
+                    }, 150);
+                }
             },
             removeStokRow(index) {
                 this.modalStok.items.splice(index, 1);
@@ -67,11 +103,12 @@
                 if (!isValid) return Swal.fire('Perhatian', 'Pastikan semua obat telah dipilih dan jumlah lebih dari 0', 'warning');
 
                 // Format data ke layout yang diminta backend API saveStokMasuk (yaitu array of objects)
+                const activeSumber = this.modalStok.sumberDanaUmum || 'APBD';
                 const payload = this.modalStok.items.map(item => ({
                     idObat: item.idObat,
                     namaObat: item.namaObat,
                     jumlah: item.jumlah,
-                    sumberDana: item.sumberDana,
+                    sumberDana: activeSumber,
                     harga: this.parseNumberSafe(item.harga),
                     total: (this.parseNumberSafe(item.jumlah) * this.parseNumberSafe(item.harga)),
                     keterangan: this.modalStok.sumberUmum,

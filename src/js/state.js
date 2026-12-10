@@ -256,6 +256,9 @@
                 oldIds: [],
                 oldItems: [],
                 sumberUmum: '',
+                sumberDanaUmum: 'APBD',
+                hasMixedSumberDana: false,
+                tanggal: '',
                 items: []
             },
 

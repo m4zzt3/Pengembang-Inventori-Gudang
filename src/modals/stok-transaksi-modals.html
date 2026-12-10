@@ -19,16 +19,39 @@
                         style="text-transform: uppercase"
                         class="w-full border px-4 py-2.5 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500">
                 </div>
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal Masuk <span
-                            class="text-red-500">*</span></label>
-                    <input type="date" x-model="modalStok.tanggal"
-                        class="w-full border px-4 py-2.5 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
-                        required>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal Masuk <span
+                                class="text-red-500">*</span></label>
+                        <input type="date" x-model="modalStok.tanggal"
+                            class="w-full border px-4 py-2.5 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
+                            required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Sumber Dana <span
+                                class="text-red-500">*</span></label>
+                        <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-1 w-full h-[46px]">
+                            <button type="button" @click="setSumberDanaStokMasuk('APBD')"
+                                :class="modalStok.sumberDanaUmum === 'APBD' ? 'bg-green-500 text-white shadow hover:bg-green-600' : 'text-gray-500 hover:text-gray-700'"
+                                class="flex-1 rounded-md h-full text-sm font-bold transition outline-none">APBD</button>
+                            <button type="button" @click="setSumberDanaStokMasuk('JKN')"
+                                :class="modalStok.sumberDanaUmum === 'JKN' ? 'bg-purple-500 text-white shadow hover:bg-purple-600' : 'text-gray-500 hover:text-gray-700'"
+                                class="flex-1 rounded-md h-full text-sm font-bold transition outline-none">JKN</button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">Semua obat di bawah otomatis mengikuti sumber dana ini.</p>
+                        <p x-show="modalStok.hasMixedSumberDana" class="text-xs text-amber-600 mt-1 font-medium">
+                            <i class="fas fa-exclamation-triangle mr-1"></i>Transaksi lama ini memiliki sumber dana campuran; jika disimpan ulang semua item akan diseragamkan ke pilihan di atas.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="mb-4 flex flex-wrap justify-between items-center gap-2 border-b pb-2 mt-6">
-                    <h4 class="font-bold text-gray-800">Daftar Obat Masuk</h4>
+                    <div class="flex items-center gap-2">
+                        <h4 class="font-bold text-gray-800">Daftar Obat Masuk</h4>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full"
+                            :class="modalStok.sumberDanaUmum === 'JKN' ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-green-100 text-green-700 border border-green-200'"
+                            x-text="modalStok.sumberDanaUmum || 'APBD'"></span>
+                    </div>
                     <div class="flex items-center gap-2">
                         <button type="button" x-show="hasAccess('action_tambah_obat')"
                             @click="openModalObatFromStokMasuk()"
@@ -43,12 +66,13 @@
                     </div>
                 </div>
 
-                <div class="space-y-3">
+                <div class="space-y-3" id="stokMasukRows">
                     <template x-for="(item, index) in modalStok.items" :key="item.uid">
-                        <div class="flex flex-col gap-3 bg-gray-50 p-3 rounded-lg border border-gray-100 relative">
+                        <div data-stok-masuk-row class="flex flex-col gap-3 bg-gray-50 p-3 rounded-lg border border-gray-100 relative">
                             <div class="flex flex-wrap md:flex-nowrap gap-3 items-center pr-8">
-                                <div class="w-full md:w-1/3 min-w-0 relative" x-data="{ open: false, searchQuery: '' }">
-                                    <div @click="open = !open; if(open) $nextTick(() => { $refs.searchInput.focus() })"
+                                <div class="w-full md:flex-1 min-w-0 relative" x-data="{ open: false, searchQuery: '', highlightIndex: -1 }">
+                                    <div data-search-trigger
+                                        @click="open = !open; if(open) $nextTick(() => { $refs.searchInput.focus(); highlightIndex = 0; const ul = $el.nextElementSibling.querySelector('ul'); if (ul) ul.scrollTop = 0 })"
                                         class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border flex justify-between items-center cursor-pointer text-sm">
                                         <span x-text="item.tempNamaObat || '-- Cari Obat --'"
                                             :class="!item.tempNamaObat ? 'text-gray-500' : 'text-gray-800'"
@@ -56,19 +80,51 @@
                                         <i class="fas fa-chevron-down text-gray-400 text-sm"
                                             :class="{'fa-chevron-up': open}"></i>
                                     </div>
-                                    <div x-show="open" @click.away="open = false"
+                                    <div x-show="open" @click.away="open = false; highlightIndex = -1"
                                         class="absolute z-50 left-0 w-full md:w-auto md:min-w-[24rem] md:max-w-[56rem] mt-1 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden"
                                         style="display: none; max-width: calc(100vw - 4rem);">
                                         <div class="p-2 bg-white">
                                             <div class="relative">
                                                 <i
                                                     class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
-                                                <input type="text" x-ref="searchInput"
-                                                    x-model.debounce.300ms="searchQuery"
+                                                <input type="text" data-field="search-obat" x-ref="searchInput"
+                                                    x-model.debounce.150ms="searchQuery"
+                                                    @input="highlightIndex = 0"
+                                                    @keydown.escape.stop="open = false; highlightIndex = -1"
+                                                    @keydown.down.prevent="
+                                                        const q = String(($refs.searchInput ? $refs.searchInput.value : searchQuery) || '').toLowerCase();
+                                                        const fl = inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(q)).slice(0, 15);
+                                                        if (highlightIndex < fl.length - 1) { highlightIndex++; $nextTick(() => { const el = $el.closest('[x-data]').querySelector('li.bg-blue-100'); if (el) el.scrollIntoView({ block: 'nearest' }) }) }
+                                                    "
+                                                    @keydown.up.prevent="
+                                                        if (highlightIndex > 0) { highlightIndex--; $nextTick(() => { const el = $el.closest('[x-data]').querySelector('li.bg-blue-100'); if (el) el.scrollIntoView({ block: 'nearest' }) }) }
+                                                    "
+                                                    @keydown.enter.prevent="
+                                                        const q = String(($refs.searchInput ? $refs.searchInput.value : searchQuery) || '').toLowerCase();
+                                                        const fl = inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(q)).slice(0, 15);
+                                                        const picked = (highlightIndex >= 0 && fl[highlightIndex]) ? fl[highlightIndex] : (fl.length === 1 ? fl[0] : null);
+                                                        if (picked) {
+                                                            item.tempNamaObat = picked['Nama Obat']; item.idObat = picked['ID']; open = false; highlightIndex = -1; searchQuery = '';
+                                                            updateObatDetailStok(index);
+                                                            $nextTick(() => { const row = $el.closest('[data-stok-masuk-row]'); if (row) { const j = row.querySelector('input[data-field=jumlah]'); if (j) j.focus() } });
+                                                        }
+                                                    "
+                                                    @keydown.tab.prevent="
+                                                        const q = String(($refs.searchInput ? $refs.searchInput.value : searchQuery) || '').toLowerCase();
+                                                        const fl = inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(q)).slice(0, 15);
+                                                        const picked = (highlightIndex >= 0 && fl[highlightIndex]) ? fl[highlightIndex] : (fl.length === 1 ? fl[0] : null);
+                                                        if (picked) {
+                                                            item.tempNamaObat = picked['Nama Obat']; item.idObat = picked['ID']; open = false; highlightIndex = -1; searchQuery = '';
+                                                            updateObatDetailStok(index);
+                                                            $nextTick(() => { const row = $el.closest('[data-stok-masuk-row]'); if (row) { const j = row.querySelector('input[data-field=jumlah]'); if (j) j.focus() } });
+                                                        } else {
+                                                            open = false; highlightIndex = -1;
+                                                        }
+                                                    "
                                                     placeholder="Ketik nama obat..."
                                                     class="w-full pl-9 pr-8 py-2 border-2 border-green-500 rounded-lg focus:outline-none focus:border-green-500 text-sm"
                                                     @click.stop>
-                                                <button x-show="searchQuery" @click.stop="searchQuery = ''"
+                                                <button x-show="searchQuery" @click.stop="searchQuery = ''; highlightIndex = 0"
                                                     class="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600 focus:outline-none leading-none">
                                                     <i class="fas fa-times text-sm"></i>
                                                 </button>
@@ -76,9 +132,10 @@
                                         </div>
                                         <ul class="max-h-96 overflow-y-auto py-1">
                                             <template
-                                                x-for="obat in inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).slice(0, 15)"
+                                                x-for="(obat, obatIndex) in inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).slice(0, 15)"
                                                 :key="obat['ID']">
-                                                <li @click.stop="item.tempNamaObat = obat['Nama Obat']; item.idObat = obat['ID']; open = false; updateObatDetailStok(index)"
+                                                <li @click.stop="item.tempNamaObat = obat['Nama Obat']; item.idObat = obat['ID']; open = false; highlightIndex = -1; searchQuery = ''; updateObatDetailStok(index); $nextTick(() => { const row = $el.closest('[data-stok-masuk-row]'); if (row) { const j = row.querySelector('input[data-field=jumlah]'); if (j) j.focus() } })"
+                                                    :class="obatIndex === highlightIndex ? 'bg-blue-100' : ''"
                                                     class="px-4 py-2 hover:bg-gray-50 cursor-pointer transition-colors">
                                                     <div class="text-sm text-gray-800 font-semibold"
                                                         x-text="obat['Nama Obat']"></div>
@@ -97,7 +154,7 @@
                                                 class="px-4 py-3 text-sm text-gray-500 text-center space-y-2">
                                                 <div>Obat tidak ditemukan di Inventori</div>
                                                 <button type="button" x-show="hasAccess('action_tambah_obat')"
-                                                    @click.stop="const q = ($refs.searchInput ? $refs.searchInput.value : searchQuery); open = false; searchQuery = ''; openModalObatFromStokMasuk(q, item.uid)"
+                                                    @click.stop="const q = ($refs.searchInput ? $refs.searchInput.value : searchQuery); open = false; highlightIndex = -1; searchQuery = ''; openModalObatFromStokMasuk(q, item.uid)"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors">
                                                     <i class="fas fa-plus-circle"></i>
                                                     <span x-text="searchQuery && searchQuery.trim() ? 'Tambah &quot;' + searchQuery.trim().toUpperCase() + '&quot; ke Inventori' : 'Tambah Obat Baru ke Inventori'"></span>
@@ -107,7 +164,7 @@
                                         <div x-show="hasAccess('action_tambah_obat') && inventoriObat.filter(o => String(o['Nama Obat'] || '').toLowerCase().includes(String(searchQuery || '').toLowerCase())).length > 0"
                                             class="border-t border-gray-100 bg-gray-50/80 px-3 py-2">
                                             <button type="button"
-                                                @click.stop="const q = ($refs.searchInput ? $refs.searchInput.value : searchQuery); open = false; searchQuery = ''; openModalObatFromStokMasuk(q, item.uid)"
+                                                @click.stop="const q = ($refs.searchInput ? $refs.searchInput.value : searchQuery); open = false; highlightIndex = -1; searchQuery = ''; openModalObatFromStokMasuk(q, item.uid)"
                                                 class="w-full text-left text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center justify-center gap-1.5 py-1 rounded-md hover:bg-emerald-50 transition-colors">
                                                 <i class="fas fa-plus-circle"></i>
                                                 <span>Obat belum ada? Tambah Obat Baru</span>
@@ -116,41 +173,34 @@
                                     </div>
                                 </div>
                                 <div class="w-full md:w-[110px] min-w-[100px]">
-                                    <input type="number" x-model="item.jumlah" min="1"
+                                    <input type="number" data-field="jumlah" x-model="item.jumlah" min="1"
+                                        @keydown.enter.prevent="handleStokMasukEnter(index)"
                                         class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border text-sm"
                                         placeholder="Jml">
                                 </div>
                                 <div class="w-full md:w-[140px] min-w-[100px]">
                                     <input type="number" x-model="item.harga" min="0" step="any"
+                                        @keydown.enter.prevent="handleStokMasukEnter(index)"
                                         class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border text-sm"
                                         placeholder="Harga">
                                 </div>
                                 <div
-                                    class="w-full md:w-[150px] flex items-center bg-gray-100 rounded-lg px-3 py-2 border border-gray-300">
+                                    class="w-full md:w-[170px] flex items-center bg-gray-100 rounded-lg px-3 py-2 border border-gray-300">
                                     <span
                                         class="text-sm font-bold text-gray-700 whitespace-nowrap overflow-hidden text-ellipsis"
                                         x-text="'Rp ' + (parseNumberSafe(item.jumlah) * parseNumberSafe(item.harga)).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })"></span>
-                                </div>
-                                <div class="w-full md:w-[180px]">
-                                    <div
-                                        class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-1 w-full h-[38px]">
-                                        <button type="button" @click="item.sumberDana = 'APBD'"
-                                            :class="item.sumberDana === 'APBD' ? 'bg-green-500 text-white shadow hover:bg-green-600' : 'text-gray-500 hover:text-gray-700'"
-                                            class="flex-1 rounded-md h-full text-[11px] font-bold transition outline-none">APBD</button>
-                                        <button type="button" @click="item.sumberDana = 'JKN'"
-                                            :class="item.sumberDana === 'JKN' ? 'bg-purple-500 text-white shadow hover:bg-purple-600' : 'text-gray-500 hover:text-gray-700'"
-                                            class="flex-1 rounded-md h-full text-[11px] font-bold transition outline-none">JKN</button>
-                                    </div>
                                 </div>
                             </div>
                             <div class="flex flex-wrap md:flex-nowrap gap-3 items-center pr-8">
                                 <div class="w-full md:w-1/2">
                                     <input type="text" x-model="item.noBatch" placeholder="No. Batch (Opsional)"
+                                        @keydown.enter.prevent="handleStokMasukEnter(index)"
                                         class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border text-sm">
                                 </div>
                                 <div class="w-full md:w-1/2 flex items-center gap-2">
                                     <span class="text-sm text-gray-500 font-medium whitespace-nowrap">ED:</span>
                                     <input type="date" x-model="item.ed"
+                                        @keydown.enter.prevent="handleStokMasukEnter(index)"
                                         class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-white px-3 py-2 border text-sm">
                                 </div>
                             </div>

@@ -315,7 +315,7 @@
                         tempNamaObat: obat['Nama Obat'],
                         namaObat: obat['Nama Obat'],
                         jumlah: '',
-                        sumberDana: 'APBD',
+                        sumberDana: (this.modalStok && this.modalStok.sumberDanaUmum) || 'APBD',
                         harga: 0,
                         noBatch: '',
                         ed: ''
